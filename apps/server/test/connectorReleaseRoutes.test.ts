@@ -143,12 +143,14 @@ describe('GET /api/connector/users/{id}/release-state', () => {
     const { createToken, call, scope, repositories, db } = await harnessWithTopics();
     const { secret } = await createToken(1, 'connector');
     await call('GET', '/api/connector/users/2/release-state', secret);
+    let nextTmdbId = 1000;
     const readsFor = async (count: number): Promise<number> => {
       await scope.run(2, async () => {
         for (let i = 0; i < count; i += 1) {
+          nextTmdbId += 1;
           await repositories.series.create({
             ...emptySeries(),
-            tmdbId: 1000 + i + Math.floor(Math.random() * 1e6),
+            tmdbId: nextTmdbId,
             title: `Show ${i}`,
             follow: true,
           });
