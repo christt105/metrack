@@ -47,7 +47,14 @@ export class SeasonRefresher {
       provider = mapGroupSeasons(group);
     } else {
       provider = mapRegularSeasons(details.seasons);
-      const unknown = planSeasonRefresh(stored, provider)
+      const seasonNumbers = details.seasons && new Set(details.seasons.map((s) => s.season_number));
+      const candidates = stored.map((season) => {
+        const link = season.tmdbSeasonNumber;
+        return seasonNumbers && link !== null && !seasonNumbers.has(link)
+          ? { ...season, tmdbSeasonNumber: null }
+          : season;
+      });
+      const unknown = planSeasonRefresh(candidates, provider)
         .unlinked.map((s) => s.number)
         .filter((number) => !provider.some((p) => p.number === number));
       if (unknown.length > 0 && series.tmdbId !== null) {
