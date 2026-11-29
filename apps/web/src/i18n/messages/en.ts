@@ -415,6 +415,7 @@ export const en = {
       steam: 'Steam',
       steamgriddb: 'SteamGridDB',
       openlibrary: 'Open Library',
+      metrack: 'From other users',
     } as Record<string, string>,
     providerLabel(provider: string): string {
       return this.providers[provider] ?? provider;

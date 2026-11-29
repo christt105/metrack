@@ -30,4 +30,22 @@ export interface ImageRepository {
   usedBytes(userId: number): Promise<number>;
   /** Whether a shared catalog row (not someone's own entry) shows the image as its cover or banner. */
   isShownByCatalog(hash: string): Promise<boolean>;
+  /**
+   * The stored images other users keep in their own entry as the cover or banner (`column`) of the catalog
+   * row `entityId` in `table`, without those the user owns, oldest first. Only the per-user overrides
+   * count, never the shared catalog column.
+   */
+  usedByOthers(
+    table: string,
+    column: string,
+    entityId: number,
+    userId: number,
+  ): Promise<StoredImage[]>;
+  /**
+   * Whether the user, or another user on a title the user also has an entry for, keeps the image as its cover
+   * or banner, which is what lets the user see it.
+   */
+  isSharedWith(hash: string, userId: number): Promise<boolean>;
+  /** The stored images the user's own entries keep as covers or banners, whoever owns them, by hash. */
+  referencedBy(userId: number): Promise<StoredImage[]>;
 }

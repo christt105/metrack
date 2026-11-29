@@ -29,6 +29,7 @@ export class ArtworkService {
     collection: Collection,
     id: number,
     kind: ImageKind,
+    user: User,
   ): Promise<ImageCandidateList> {
     const subject = await this.subject(collection, id);
     this.assertKind(collection, kind);
@@ -36,7 +37,7 @@ export class ArtworkService {
     for (const provider of this.providers) {
       if (!provider.supports(subject.type, kind)) continue;
       try {
-        result.candidates.push(...(await provider.candidates(subject, kind)));
+        result.candidates.push(...(await provider.candidates(subject, kind, user.id)));
       } catch (error) {
         result.failures.push({
           provider: provider.name,
@@ -50,7 +51,8 @@ export class ArtworkService {
   /**
    * Points the entity at an image. A provider candidate is linked or copied as that provider requires;
    * owner and trusted users may also give a URL of any public site, copied as their own, or the reference
-   * of an image they uploaded.
+   * of an image they uploaded. Any user may pick an image of someone else that another user currently
+   * uses for that same title and kind, which stays owned by its uploader.
    */
   async choose(
     collection: Collection,
@@ -65,6 +67,8 @@ export class ArtworkService {
     let ref: string;
     if (fromProvider) {
       ref = await this.fetching(() => this.images.reference(url, kind));
+    } else if (await this.sharedImage(subject, kind, url, user)) {
+      ref = url;
     } else if (!canUseOwnArtwork(user.role)) {
       throw new ApiError(
         403,
@@ -83,6 +87,19 @@ export class ArtworkService {
       );
     }
     return this.editor.setImage(collection, id, kind, ref);
+  }
+
+  private async sharedImage(
+    subject: ImageSubject,
+    kind: ImageKind,
+    url: string,
+    user: User,
+  ): Promise<boolean> {
+    if (!url.startsWith(imageRef(''))) return false;
+    const hash = url.slice(imageRef('').length);
+    if (!isImageHash(hash)) return false;
+    const shared = await this.images.usedByOthers(subject.type, kind, subject.entity.id, user.id);
+    return shared.some((image) => image.hash === hash);
   }
 
   private async fetching(work: () => Promise<string>): Promise<string> {

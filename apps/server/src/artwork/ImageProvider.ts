@@ -5,6 +5,6 @@ import type { ImageSubject } from './ImageSubject.js';
 export interface ImageProvider {
   readonly name: string;
   supports(type: MediaType, kind: ImageKind): boolean;
-  candidates(subject: ImageSubject, kind: ImageKind): Promise<ImageCandidate[]>;
+  candidates(subject: ImageSubject, kind: ImageKind, userId: number): Promise<ImageCandidate[]>;
   owns(url: string): boolean;
 }

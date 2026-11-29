@@ -11,7 +11,7 @@ const DATA_FILE = 'data.json';
 
 /**
  * Collects what a user takes with them: `data.json` with everything they have and the list of the images they
- * own, and the ZIP that packs both with the image files under `images/`. Only that user's rows are read, so
+ * own plus those their own titles use as cover or banner that someone else owns, and the ZIP that packs both with the image files under `images/`. Only that user's rows are read, so
  * it must run with the user bound in scope. With `checkFiles` off an image counts as present without asking
  * the store, which saves one lookup per image; the client then drops the entries whose bytes it cannot fetch.
  */
@@ -27,13 +27,22 @@ export class AccountExporter {
     const data = await this.data(userId, exportedAt);
     const zip = new ZipArchive(exportedAt);
     const present = new Set(data.images.filter((entry) => entry.file !== null).map((e) => e.hash));
-    for (const image of await this.deps.images.ownedBy(userId)) {
+    for (const image of await this.exportable(userId)) {
       if (present.has(image.hash)) {
         zip.add(archivePath(image), await this.deps.images.read(image));
       }
     }
     zip.add(DATA_FILE, Buffer.from(JSON.stringify(data, null, 2), 'utf8'), true);
     return { fileName: fileNameFor(userId, exportedAt), bytes: zip.toBuffer() };
+  }
+
+  private async exportable(userId: number): Promise<StoredImage[]> {
+    const byHash = new Map<string, StoredImage>();
+    for (const image of await this.deps.images.ownedBy(userId)) byHash.set(image.hash, image);
+    for (const image of await this.deps.images.referencedBy(userId)) {
+      if (!byHash.has(image.hash)) byHash.set(image.hash, image);
+    }
+    return [...byHash.values()];
   }
 
   private async invites(): Promise<Invite[]> {
@@ -49,12 +58,14 @@ export class AccountExporter {
     const user = await deps.users.get(userId);
     if (!user) throw new Error(`There is no user ${userId}`);
     const images: ExportedImage[] = [];
-    for (const image of await deps.images.ownedBy(userId)) {
+    const owned = new Set((await deps.images.ownedBy(userId)).map((image) => image.hash));
+    for (const image of await this.exportable(userId)) {
       const present = !this.checkFiles || (await deps.images.hasFile(image));
       const file = present ? archivePath(image) : null;
       images.push({
         hash: image.hash,
         ref: image.ref,
+        owned: owned.has(image.hash),
         file,
         mimeType: image.mimeType,
         width: image.width,

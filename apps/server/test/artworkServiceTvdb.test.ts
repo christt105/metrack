@@ -12,6 +12,7 @@ import type { SeriesRepository } from '../src/storage/repositories/SeriesReposit
 import { pathFetch } from './support/pathFetch.js';
 import { tvdbFetch } from './support/tvdbFetch.js';
 
+const USER = { id: 1, name: 'Owner', email: null, role: 'owner' } as const;
 const series: Series = { id: 1, ...emptySeries(), tmdbId: 1396, tvdbId: 81189 };
 
 function service(tvdb: ReturnType<typeof tvdbFetch>): ArtworkService {
@@ -41,7 +42,7 @@ describe('ArtworkService with TheTVDB', () => {
         artworks: [{ id: 1, type: 2, image: 'https://artworks.thetvdb.com/1.jpg' }],
       },
     });
-    const result = await service(tvdb).candidates('series', 1, 'cover');
+    const result = await service(tvdb).candidates('series', 1, 'cover', USER);
     expect(result.candidates.map((c) => c.provider)).toEqual(['tmdb', 'tvdb']);
     expect(result.failures).toEqual([]);
   });
@@ -49,7 +50,7 @@ describe('ArtworkService with TheTVDB', () => {
   it('reports a failing TheTVDB and still returns the TMDB candidates', async () => {
     const tvdb = tvdbFetch({});
     tvdb.fail('/login', 503);
-    const result = await service(tvdb).candidates('series', 1, 'cover');
+    const result = await service(tvdb).candidates('series', 1, 'cover', USER);
     expect(result.candidates.map((c) => c.provider)).toEqual(['tmdb']);
     expect(result.failures).toEqual([{ provider: 'tvdb', error: expect.any(String) }]);
   });

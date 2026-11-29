@@ -32,6 +32,7 @@ export async function mockImageCandidates(page: Page): Promise<void> {
           candidate('tvdb', 1, 'es', '#27ae60'),
           candidate('tvdb', 2, 'en', '#2980b9'),
           candidate('tvdb', 3, 'ja', '#7f8c8d'),
+          candidate('metrack', 1, null, '#f39c12'),
         ],
         failures: [{ provider: 'steamgriddb', error: 'HTTP 503' }],
       },

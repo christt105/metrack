@@ -4,8 +4,10 @@ import {
   isLinkedImageUrl,
   sizedImageUrl,
   type ImageDisplay,
+  type ImageKind,
   type ImageEncodingSite,
   type ImageUsage,
+  type MediaType,
   type User,
 } from '@metrack/domain';
 import type { FetchFn } from '../http/FetchFn.js';
@@ -163,6 +165,32 @@ export class ImageStore {
     const owners = await this.rows.ownerIds(hash);
     if (owners.length === 0 || owners.includes(user.id)) return true;
     return this.rows.isShownByCatalog(hash);
+  }
+
+  /**
+   * Whether a user may see an image in the app: whatever `canRead` allows, plus an image the user keeps
+   * as the cover or banner of one of their titles, or another user does on a title they also track.
+   */
+  async canView(hash: string, user: User): Promise<boolean> {
+    return (await this.canRead(hash, user)) || this.rows.isSharedWith(hash, user.id);
+  }
+
+  /**
+   * The images other users currently use as the cover or banner of a catalog entity, leaving out the ones
+   * the requesting user owns. Reads only the entries' own choices.
+   */
+  usedByOthers(
+    type: MediaType,
+    kind: ImageKind,
+    entityId: number,
+    userId: number,
+  ): Promise<StoredImage[]> {
+    return this.rows.usedByOthers(type, kind, entityId, userId);
+  }
+
+  /** The images the user's own entries keep as covers or banners, whoever owns them. */
+  referencedBy(userId: number): Promise<StoredImage[]> {
+    return this.rows.referencedBy(userId);
   }
 
   /** The images the user owns. */

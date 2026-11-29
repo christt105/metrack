@@ -1,3 +1,4 @@
+import { MetrackImageProvider } from '../artwork/MetrackImageProvider.js';
 import type { ImageProvider } from '../artwork/ImageProvider.js';
 import { OpenLibraryImageProvider } from '../artwork/OpenLibraryImageProvider.js';
 import { SteamImageProvider } from '../artwork/SteamImageProvider.js';
@@ -39,6 +40,7 @@ export function createProviderRegistry(
   if (fakeProvider) {
     titleProviders.register(fakeProvider);
     const tmdb = new TmdbClient(fakeTmdbFetch, { apiKey: 'fake', language: 'es-ES' });
+    imageProviders.push(new MetrackImageProvider(imageStore));
     return { metadataCache, titleProviders, imageProviders, tmdb };
   }
 
@@ -68,6 +70,7 @@ export function createProviderRegistry(
   const openLibrary = new OpenLibraryClient(fetchFn, config.openLibraryLanguage);
   titleProviders.register(new OpenLibraryBookProvider(openLibrary, books, imageStore));
   imageProviders.push(new OpenLibraryImageProvider(openLibrary));
+  imageProviders.push(new MetrackImageProvider(imageStore));
 
   return { metadataCache, titleProviders, imageProviders, tmdb };
 }

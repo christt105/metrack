@@ -13,10 +13,11 @@ import type {
 } from '@metrack/domain';
 import type { ExportedEpisodeWatches } from './ExportedEpisodeWatches.js';
 
-/** One image a user owns, as listed in the export; `file` is its path inside the archive, or null when the bytes were missing. */
+/** One image of an export, owned by the user or used by one of their titles but owned by someone else; `file` is its path inside the archive, or null when the bytes were missing. */
 export interface ExportedImage {
   hash: string;
   ref: string;
+  owned: boolean;
   file: string | null;
   mimeType: string;
   width: number;

@@ -26,6 +26,7 @@ describe('groupCandidatesByProvider', () => {
     const groups = groupCandidatesByProvider([
       candidate('zeta', null),
       candidate('openlibrary', null),
+      candidate('metrack', null),
       candidate('alpha', null),
       candidate('tvdb', null),
       candidate('steamgriddb', null),
@@ -39,6 +40,7 @@ describe('groupCandidatesByProvider', () => {
       'steam',
       'steamgriddb',
       'openlibrary',
+      'metrack',
       'alpha',
       'zeta',
     ]);
