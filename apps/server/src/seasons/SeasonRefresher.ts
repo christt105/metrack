@@ -36,7 +36,7 @@ export class SeasonRefresher {
 
   /** Returns the episode group that was applied automatically, or null. */
   async refresh(series: Series, details: TmdbTitleResponse): Promise<string | null> {
-    const stored = await this.seasons.listBySeries(series.id);
+    const stored = await this.seasons.listCatalogBySeries(series.id);
     let provider: ProviderSeason[];
     let applied: string | null = null;
     if (series.tmdbEpisodeGroup !== null) {
@@ -94,7 +94,7 @@ export class SeasonRefresher {
    * the missing ones, removes the ones whose entries the episodes can reproduce and drops every cached episode catalog.
    */
   async reorganize(series: Series, provider: readonly ProviderSeason[]): Promise<void> {
-    const stored = await this.seasons.listBySeries(series.id);
+    const stored = await this.seasons.listCatalogBySeries(series.id);
     await this.seasons.unlinkProviderSeasons(series.id);
     const plan = planSeasonRefresh(
       stored.map((season) => ({ ...season, tmdbSeasonNumber: null })),

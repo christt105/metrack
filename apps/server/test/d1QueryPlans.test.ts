@@ -113,6 +113,8 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   const season = await owner.seasons.create({ ...emptySeason(), seriesId: series.id });
   await owner.seasons.listSeriesIds();
   await owner.seasons.listBySeries(series.id);
+  await owner.seasons.listCatalogBySeries(series.id);
+  await owner.seasons.listAllOrderings();
   await owner.seasons.unlinkProviderSeasons(series.id);
   await owner.seasons.get(season.id);
   await owner.seasons.getMany([season.id]);

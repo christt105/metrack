@@ -87,6 +87,10 @@ export const seriesTable: MediaTableSpec<Series> = {
         sql: 'UPDATE season SET episode_group = ? WHERE series_id = ?',
         params: [after.tmdb_episode_group ?? '', id],
       },
+      {
+        sql: 'UPDATE series_entry SET tmdb_episode_group = ? WHERE series_id = ?',
+        params: [after.tmdb_episode_group ?? null, id],
+      },
     ];
   },
   catalogKeys: [['tmdb_id'], ['tvdb_id']],

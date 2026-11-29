@@ -77,7 +77,7 @@ export class EpisodeGroupService {
   }
 
   private async suggest(series: Series): Promise<string | null> {
-    const unknown = (await this.seasons.listBySeries(series.id))
+    const unknown = (await this.seasons.listCatalogBySeries(series.id))
       .filter((s) => s.number >= 1 && s.tmdbSeasonNumber === null)
       .map((s) => s.number);
     if (unknown.length === 0) return null;
