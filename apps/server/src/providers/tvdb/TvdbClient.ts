@@ -76,7 +76,6 @@ export class TvdbClient {
   async movieArtworks(movieId: number): Promise<TvdbArtwork[]> {
     const movie = await this.get<{ artworks?: TvdbArtwork[] | null }>(
       `/movies/${movieId}/extended`,
-      { short: 'true' },
     );
     return movie.artworks ?? [];
   }

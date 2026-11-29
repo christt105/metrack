@@ -84,6 +84,17 @@ describe('TvdbClient', () => {
   });
 });
 
+describe('TvdbClient movie artworks', () => {
+  it('asks for the full movie record, since the short one carries no artworks', async () => {
+    const fake = tvdbFetch({
+      '/movies/169/extended': { artworks: [{ id: 1, image: 'x', type: 14 }] },
+    });
+    const client = new TvdbClient(fake.fetch, { apiKey: 'key' });
+    expect(await client.movieArtworks(169)).toHaveLength(1);
+    expect(fake.calls.find((c) => c.path === '/movies/169/extended')?.query).toBe('');
+  });
+});
+
 describe('TvdbClient not found', () => {
   it('treats a 404 from the remote id search as no match', async () => {
     const client = new TvdbClient(tvdbFetch({}).fetch, { apiKey: 'key' });
