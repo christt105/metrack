@@ -58,4 +58,32 @@ describe('ImagePicker', () => {
     expect(wrapper.find('[data-test="own-upload"]').exists()).toBe(false);
     expect(wrapper.find('[data-test="own-url"]').exists()).toBe(false);
   });
+
+  it('labels TVDB candidates and failures as TheTVDB', async () => {
+    const api = {
+      images: {
+        imageCandidates: vi.fn().mockResolvedValue({
+          candidates: [
+            {
+              provider: 'tvdb',
+              url: 'https://artworks.thetvdb.com/a.jpg',
+              thumbUrl: 'https://artworks.thetvdb.com/a_t.jpg',
+              width: 680,
+              height: 1000,
+              score: null,
+              language: 'en',
+            },
+          ],
+          failures: [{ provider: 'tvdb', error: 'down' }],
+        }),
+      },
+    };
+    const { wrapper } = await mountWithApi(ImagePicker, api, props, {
+      [sessionKey as symbol]: sessionOf('normal'),
+    });
+    await flushPromises();
+    expect(wrapper.get('.candidate small').text()).toContain('TheTVDB');
+    expect(wrapper.get('.candidate img').attributes('alt')).toBe('TheTVDB');
+    expect(wrapper.get('.notice').text()).toBe('TheTVDB: down');
+  });
 });

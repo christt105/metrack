@@ -65,4 +65,26 @@ describe('createProviderRegistry', () => {
     expect(metadataCache.supports('movie')).toBe(Boolean(apiKey));
     expect(metadataCache.supports('series')).toBe(Boolean(apiKey));
   });
+
+  it.each([
+    { label: 'with a TheTVDB key', tvdb: { apiKey: 'k' }, names: ['tmdb', 'tvdb', 'openlibrary'] },
+    { label: 'without a TheTVDB key', tvdb: undefined, names: ['tmdb', 'openlibrary'] },
+  ])('registers the TheTVDB images only $label', ({ tvdb, names }) => {
+    const db = openTestDatabase();
+    const dir = mkdtempSync(join(tmpdir(), 'metrack-provider-registry-'));
+    onTestFinished(() => {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+    const repositories = createSqliteRepositories(db, OWNER_SCOPE);
+    const { fetch } = fakeFetch({});
+    const { imageProviders } = createProviderRegistry(
+      { tmdbApiKey: 'k', tmdbLanguage: 'es-ES', openLibraryLanguage: 'es', tvdb },
+      fetch,
+      repositories,
+      createImageStore(db, dir, fetch),
+      {},
+    );
+    expect(imageProviders.map((provider) => provider.name)).toEqual(names);
+  });
 });

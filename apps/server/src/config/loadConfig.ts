@@ -58,6 +58,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (env.IGDB_CLIENT_ID && env.IGDB_CLIENT_SECRET) {
     config.igdb = { clientId: env.IGDB_CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET };
   }
+  if (env.TVDB_API_KEY) {
+    config.tvdb = { apiKey: env.TVDB_API_KEY, pin: env.TVDB_PIN || undefined };
+  }
   if (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) {
     if (!env.GOOGLE_CLIENT_ID)
       throw new Error('GOOGLE_CLIENT_SECRET is set but GOOGLE_CLIENT_ID is not');

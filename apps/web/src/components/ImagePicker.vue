@@ -93,9 +93,13 @@ async function choose(url: string): Promise<void> {
         :title="messages.artwork.choose"
         @click="choose(candidate.url)"
       >
-        <img :src="candidate.thumbUrl" :alt="candidate.provider" loading="lazy" />
+        <img
+          :src="candidate.thumbUrl"
+          :alt="messages.artwork.providerLabel(candidate.provider)"
+          loading="lazy"
+        />
         <small class="muted">
-          {{ candidate.provider
+          {{ messages.artwork.providerLabel(candidate.provider)
           }}<template v-if="candidate.width && candidate.height">
             {{ candidate.width }}x{{ candidate.height }}</template
           ><template v-if="candidate.language"> {{ candidate.language }}</template>
