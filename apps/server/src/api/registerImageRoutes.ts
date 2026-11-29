@@ -40,7 +40,7 @@ export function registerImageRoutes(routes: ApiRoutes, images: ImageStore): void
   routes.get<{ Params: { hash: string } }>('/api/images/:hash', async (request) => {
     const { hash } = request.params;
     const image = isImageHash(hash) ? await images.get(hash) : undefined;
-    if (!image || !(await images.canRead(hash, requireUser(request.user)))) {
+    if (!image || !(await images.canView(hash, requireUser(request.user)))) {
       throw ApiError.notFound();
     }
     return new Response(bytesBody(await images.read(image)), {

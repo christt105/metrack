@@ -20,6 +20,10 @@ test('groups the cover candidates by provider and filters them by language', asy
     'SteamGridDB: HTTP 503',
   );
 
+  const shared = page.locator('[data-test="provider-metrack"]');
+  await expect(shared.getByRole('heading', { name: /De otros usuarios/ })).toBeVisible();
+  await expect(shared.locator('[data-test="provider-count"]')).toHaveText('1');
+
   await page.locator('[data-test="language-all"]').click();
   await expect(tmdb.locator('[data-test="provider-count"]')).toHaveText('5');
   await expect(tvdb.locator('[data-test="provider-count"]')).toHaveText('3');

@@ -7,6 +7,8 @@ import {
   USER_IMAGE_REFERENCES,
   USER_IMAGE_TEXTS,
   catalogShowsSql,
+  sharedImagesSql,
+  sharedWithSql,
   userReferenceSql,
 } from '../mapping/imageSql.js';
 import type { ImageRepository } from '../repositories/ImageRepository.js';
@@ -204,6 +206,28 @@ export class D1ImageRepository implements ImageRepository {
         ({ table, column }) => `EXISTS (${catalogShowsSql(table, column)})`,
       ).join(' OR ')}`,
       ...IMAGE_COLUMNS.map(() => ref),
+    );
+    return row !== undefined;
+  }
+
+  async usedByOthers(
+    table: string,
+    column: string,
+    entityId: number,
+    userId: number,
+  ): Promise<StoredImage[]> {
+    const rows = await queryAll(this.db, sharedImagesSql(table, column), entityId, userId, userId);
+    return rows.map(imageFromRow);
+  }
+
+  async isSharedWith(hash: string, userId: number): Promise<boolean> {
+    const ref = imageRef(hash);
+    const row = await queryFirst(
+      this.db,
+      `SELECT 1 AS shared WHERE ${IMAGE_COLUMNS.map(
+        ({ table, column }) => `EXISTS (${sharedWithSql(table, column)})`,
+      ).join(' OR ')}`,
+      ...IMAGE_COLUMNS.flatMap(() => [ref, userId, userId]),
     );
     return row !== undefined;
   }

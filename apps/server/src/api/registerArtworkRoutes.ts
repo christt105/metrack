@@ -32,7 +32,12 @@ export function registerArtworkRoutes(
     const path = `/api/${collection}/:id/images/:kind`;
 
     routes.get<{ Params: ImageParams }>(path, { schema: { params } }, async (request) =>
-      artwork.candidates(collection, request.params.id, request.params.kind),
+      artwork.candidates(
+        collection,
+        request.params.id,
+        request.params.kind,
+        requireUser(request.user),
+      ),
     );
 
     routes.put<{ Params: ImageParams; Body: ImageChoice }>(

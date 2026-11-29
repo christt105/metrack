@@ -4,7 +4,7 @@ import { imageRef } from '../../images/imageRef.js';
 import type { StoredImage } from '../../images/StoredImage.js';
 import type { ImageRepository } from '../repositories/ImageRepository.js';
 import { imageFromRow } from '../mapping/imageFromRow.js';
-import { catalogShowsSql } from '../mapping/imageSql.js';
+import { catalogShowsSql, sharedImagesSql, sharedWithSql } from '../mapping/imageSql.js';
 import { ORPHANS_SQL } from './orphansSql.js';
 
 export class SqliteImageRepository implements ImageRepository {
@@ -133,6 +133,26 @@ export class SqliteImageRepository implements ImageRepository {
     const ref = imageRef(hash);
     return IMAGE_COLUMNS.some(
       ({ table, column }) => this.db.prepare(catalogShowsSql(table, column)).get(ref) !== undefined,
+    );
+  }
+
+  async usedByOthers(
+    table: string,
+    column: string,
+    entityId: number,
+    userId: number,
+  ): Promise<StoredImage[]> {
+    return this.db
+      .prepare(sharedImagesSql(table, column))
+      .all(entityId, userId, userId)
+      .map((row) => imageFromRow(row));
+  }
+
+  async isSharedWith(hash: string, userId: number): Promise<boolean> {
+    const ref = imageRef(hash);
+    return IMAGE_COLUMNS.some(
+      ({ table, column }) =>
+        this.db.prepare(sharedWithSql(table, column)).get(ref, userId, userId) !== undefined,
     );
   }
 }

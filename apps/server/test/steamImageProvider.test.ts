@@ -23,7 +23,7 @@ describe('SteamImageProvider', () => {
   });
 
   it('offers the official library cover', async () => {
-    expect(await provider.candidates(game('1145360'), 'cover')).toEqual([
+    expect(await provider.candidates(game('1145360'), 'cover', 1)).toEqual([
       {
         provider: 'steam',
         url: `${CDN}/library_600x900_2x.jpg`,
@@ -37,7 +37,7 @@ describe('SteamImageProvider', () => {
   });
 
   it('offers the official hero as the banner', async () => {
-    const [candidate] = await provider.candidates(game('1145360'), 'banner');
+    const [candidate] = await provider.candidates(game('1145360'), 'banner', 1);
     expect(candidate).toMatchObject({
       url: `${CDN}/library_hero.jpg`,
       width: 1920,
@@ -46,9 +46,9 @@ describe('SteamImageProvider', () => {
   });
 
   it('offers nothing without a Steam app id or for other types', async () => {
-    expect(await provider.candidates(game(null), 'cover')).toEqual([]);
+    expect(await provider.candidates(game(null), 'cover', 1)).toEqual([]);
     const book = { type: 'book', entity: { id: 1, ...emptyBook() } } as const;
-    expect(await provider.candidates(book, 'cover')).toEqual([]);
+    expect(await provider.candidates(book, 'cover', 1)).toEqual([]);
   });
 
   it('owns https Steam CDN urls only', () => {

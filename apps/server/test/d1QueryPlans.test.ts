@@ -225,6 +225,8 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.images.usedBytes(created.id);
   await owner.images.orphans('z');
   await owner.images.isShownByCatalog(hash);
+  await owner.images.usedByOthers('movie', 'cover', movie.id, created.id);
+  await owner.images.isSharedWith(hash, created.id);
   await owner.images.delete(hash);
 
   const second = await owner.series.create({ ...emptySeries(), tmdbId: 9, title: 'T' });
