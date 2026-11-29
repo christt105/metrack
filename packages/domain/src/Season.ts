@@ -10,6 +10,8 @@ export interface Season extends Tracking, Artwork {
   id: number;
   seriesId: number;
   number: number;
+  /** The TMDB ordering this row belongs to, with null for regular seasons. */
+  episodeGroup?: string | null;
   tmdbSeasonNumber: number | null;
   jellyfinId: string | null;
   title: string | null;

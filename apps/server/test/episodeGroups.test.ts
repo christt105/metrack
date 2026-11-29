@@ -106,6 +106,11 @@ describe('seasons that follow a TMDB episode group', () => {
 
     const series = await seriesOf(owner, seriesId);
     expect(series.tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
+    expect(series.entryTmdbEpisodeGroup).toBeNull();
+    expect(series.seasons.map((season) => season.episodeGroup)).toEqual([
+      FRIEREN_SEASONS_GROUP,
+      FRIEREN_SEASONS_GROUP,
+    ]);
     expect(
       series.seasons.map((s) => [s.number, s.tmdbSeasonNumber, s.title, s.episodeCount]),
     ).toEqual([
@@ -292,7 +297,25 @@ describe('changing the season ordering', () => {
     });
     expect(forced.statusCode).toBe(200);
     expect(forced.json().tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-    expect((await seriesOf(normal, seriesId)).tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
+    expect(forced.json().entryTmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
+    expect(await seriesOf(normal, seriesId)).toMatchObject({
+      tmdbEpisodeGroup: FRIEREN_SEASONS_GROUP,
+      entryTmdbEpisodeGroup: null,
+      seasons: [{ episodeGroup: FRIEREN_SEASONS_GROUP }],
+    });
+  });
+
+  it('saves the acting user’s choice when the shared ordering is already selected', async () => {
+    const seriesId = await addSeries(normal, DANDADAN_ID);
+    await addSeason(normal, 2, seriesId, { number: 2 });
+    const before = await seriesOf(normal, seriesId);
+    expect(before.entryTmdbEpisodeGroup).toBeNull();
+    const response = await normal.put(`/api/series/${seriesId}/season-ordering`, {
+      episodeGroup: DANDADAN_SEASONS_GROUP,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+    expect((await seriesOf(normal, seriesId)).seasons).toEqual(before.seasons);
   });
 
   it('lets a user change it when nobody else has the series, and relinks the seasons', async () => {
@@ -304,6 +327,7 @@ describe('changing the season ordering', () => {
       episodeGroup: null,
     });
     expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().entryTmdbEpisodeGroup).toBeNull();
     const series = await seriesOf(normal, seriesId);
     expect(series.seasons.find((s) => s.number === 1)?.tmdbSeasonNumber).toBe(1);
 
@@ -345,6 +369,10 @@ describe('reorganizing the seasons when the ordering changes', () => {
       [2, 2, 12, 'planned'],
     ]);
     expect(series.seasons[1]?.firstAirDate).toBe('2025-07-03');
+    expect(series.seasons.map((s) => s.episodeGroup)).toEqual([
+      DANDADAN_SEASONS_GROUP,
+      DANDADAN_SEASONS_GROUP,
+    ]);
   });
 
   it('drops the cached episode catalogs of the series and fetches them again', async () => {

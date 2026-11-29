@@ -173,7 +173,7 @@ describe('GET /api/connector/users/{id}/release-state', () => {
 });
 
 describe('POST /api/connector/users/{id}/seasons', () => {
-  it('creates the announced seasons, returns them with their ids and does not duplicate them', async () => {
+  it('creates the announced season in the current ordering and does not duplicate it', async () => {
     const { createToken, call, scope, repositories } = await harnessWithTopics();
     const { secret } = await createToken(1, 'connector');
     const seriesId = await scope.run(2, async () => {
@@ -182,6 +182,7 @@ describe('POST /api/connector/users/{id}/seasons', () => {
         tmdbId: 10,
         title: 'Lupin',
         follow: true,
+        tmdbEpisodeGroup: 'lupin-group',
       });
       await repositories.seasons.create({
         ...emptySeason(),
@@ -202,6 +203,7 @@ describe('POST /api/connector/users/{id}/seasons', () => {
       [2, '2026-10-23', true],
     ]);
     expect(created[1]?.season.id).toBeGreaterThan(0);
+    expect(created[1]?.season.episodeGroup).toBe('lupin-group');
 
     const second = await call('POST', '/api/connector/users/2/seasons', secret, body);
     expect(second.json<ReconcileSeasonsResponse>().seasons.map((r) => r.created)).toEqual([

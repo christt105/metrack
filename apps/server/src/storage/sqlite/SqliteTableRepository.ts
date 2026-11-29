@@ -7,8 +7,9 @@ import type { MediaTableSpec } from '../mapping/MediaTableSpec.js';
 import type { Row } from '../mapping/Row.js';
 import type { RowValues } from '../mapping/RowValues.js';
 import {
-  findCatalogSql,
-  insertSql,
+  findCatalog,
+  insertCatalog,
+  insertEntry,
   MAX_IDS_PER_QUERY,
   placeholders,
   qualifyColumn,
@@ -20,6 +21,7 @@ import {
   assignments,
   changedColumns,
   ownedCatalog,
+  omitUnchangedOrdering,
   parseOverrides,
   releasedCatalog,
   splitRow,
@@ -56,10 +58,8 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
       const catalogId =
         this.findCatalogRow(catalog) ??
         this.insertCatalogRow(ownedCatalog(this.spec, catalog, userId));
-      const entryColumns = ['user_id', this.key, ...Object.keys(entry)];
-      this.db
-        .prepare(insertSql(this.entryTable, entryColumns))
-        .run(userId, catalogId, ...Object.values(entry));
+      const { sql, params } = insertEntry(this.spec, entry, userId, catalogId);
+      this.db.prepare(sql).run(...params);
       return catalogId;
     });
     return this.require(id);
@@ -95,17 +95,17 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     if (changed.length > 0 && !options.allowSharedCatalog && this.sharedWithOthers(id)) {
       throw new SharedCatalogError(this.table, changed);
     }
-    this.write(id, next, nextOverrides);
+    this.write(id, next, nextOverrides, row);
     return this.require(id);
   }
 
   async updateCatalog(id: number, patch: Partial<Omit<T, 'id'>>): Promise<T> {
-    const { base, overrides } = this.requireStored(id);
+    const { base, overrides, row } = this.requireStored(id);
     const before = this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>));
     const after = this.split(this.spec.toRow({ ...withoutId(base), ...patch } as Omit<T, 'id'>));
     const personal = changedColumns(before.entry, after.entry);
     if (personal.length > 0) throw new Error(`Not catalog columns: ${personal.join(', ')}`);
-    this.write(id, { catalog: after.catalog, entry: before.entry }, overrides);
+    this.write(id, { catalog: after.catalog, entry: before.entry }, overrides, row);
     return this.require(id);
   }
 
@@ -133,19 +133,24 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
   }
 
   async override(id: number, fields: Partial<Omit<T, 'id'>>): Promise<T> {
-    const { base, overrides } = this.requireStored(id);
-    this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), {
-      ...overrides,
-      ...fields,
-    });
+    const { base, overrides, row } = this.requireStored(id);
+    this.write(
+      id,
+      this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)),
+      {
+        ...overrides,
+        ...fields,
+      },
+      row,
+    );
     return this.require(id);
   }
 
   async clearOverride(id: number, field: string): Promise<T> {
-    const { base, overrides } = this.requireStored(id);
+    const { base, overrides, row } = this.requireStored(id);
     const next = { ...overrides };
     delete next[field];
-    this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), next);
+    this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), next, row);
     return this.require(id);
   }
 
@@ -219,20 +224,17 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
 
   private findCatalogRow(catalog: RowValues): number | undefined {
     for (const columns of this.spec.catalogKeys) {
-      const values = columns.map((column) => catalog[column]);
-      if (values.some((value) => value === null || value === undefined)) continue;
-      const row = this.db
-        .prepare(findCatalogSql(this.spec, columns))
-        .get(...(values as SQLInputValue[]));
+      const lookup = findCatalog(this.spec, columns, catalog);
+      if (!lookup) continue;
+      const row = this.db.prepare(lookup.sql).get(...lookup.params);
       if (row) return Number(row.id);
     }
     return undefined;
   }
 
   private insertCatalogRow(catalog: RowValues): number {
-    const result = this.db
-      .prepare(insertSql(this.table, Object.keys(catalog)))
-      .run(...Object.values(catalog));
+    const { sql, params } = insertCatalog(this.spec, catalog);
+    const result = this.db.prepare(sql).run(...params);
     return Number(result.lastInsertRowid);
   }
 
@@ -240,24 +242,29 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     id: number,
     values: { catalog: RowValues; entry: RowValues },
     overrides: Record<string, unknown>,
+    before: Row,
   ): void {
     const userId = this.scope.userId();
-    const catalog = releasedCatalog(this.spec, values.catalog);
+    const catalog = { ...releasedCatalog(this.spec, values.catalog) };
+    const entry = { ...values.entry };
+    const related = this.spec.catalogChangeStatements?.(id, before, catalog) ?? [];
+    omitUnchangedOrdering(this.spec, before, catalog, entry);
     this.atomically(() => {
       this.db
         .prepare(`UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`)
         .run(...Object.values(catalog), id);
       this.db
         .prepare(
-          `UPDATE ${this.entryTable} SET ${assignments(values.entry)}, overrides = ?
+          `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?
            WHERE user_id = ? AND ${this.key} = ?`,
         )
-        .run(...Object.values(values.entry), JSON.stringify(overrides), userId, id);
+        .run(...Object.values(entry), JSON.stringify(overrides), userId, id);
+      for (const { sql, params } of related) this.db.prepare(sql).run(...params);
     });
   }
 
   private split(values: RowValues): { catalog: RowValues; entry: RowValues } {
-    return splitRow(this.entryColumns, values);
+    return splitRow(this.entryColumns, values, this.spec.entryDefaultsFromCatalog);
   }
 
   protected atomically<R>(work: () => R): R {

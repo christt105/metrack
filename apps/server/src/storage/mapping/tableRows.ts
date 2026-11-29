@@ -6,11 +6,17 @@ import type { RowValues } from './RowValues.js';
 export function splitRow(
   entryColumns: ReadonlySet<string>,
   values: RowValues,
+  entryDefaultsFromCatalog: readonly string[] = [],
 ): { catalog: RowValues; entry: RowValues } {
   const catalog: RowValues = {};
   const entry: RowValues = {};
   for (const [column, value] of Object.entries(values)) {
     (entryColumns.has(column) ? entry : catalog)[column] = value;
+  }
+  for (const column of entryDefaultsFromCatalog) {
+    const alias = `entry_${column}`;
+    entry[column] = catalog[alias] ?? null;
+    delete catalog[alias];
   }
   return { catalog, entry };
 }
@@ -59,4 +65,18 @@ export function releasedCatalog(
   catalog: RowValues,
 ): RowValues {
   return spec.ownable && hasKey(spec, catalog) ? { ...catalog, owner_id: null } : catalog;
+}
+
+export function omitUnchangedOrdering(
+  spec: MediaTableSpec<{ id: number }>,
+  before: Row,
+  catalog: RowValues,
+  entry: RowValues,
+): void {
+  for (const column of spec.entryDefaultsFromCatalog ?? []) {
+    if (entry[column] === before[`entry_${column}`]) delete entry[column];
+    if (catalog[column] === before[column]) delete catalog[column];
+  }
+  const column = spec.catalogDefault?.column;
+  if (column !== undefined && catalog[column] === before[column]) delete catalog[column];
 }

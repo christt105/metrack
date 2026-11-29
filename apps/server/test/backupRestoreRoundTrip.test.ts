@@ -64,7 +64,7 @@ describe('backup and restore of the whole data directory', () => {
     const series = await new SqliteSeriesRepository(db, OWNER_SCOPE).create({
       tmdbId: 1,
       tvdbId: 2,
-      tmdbEpisodeGroup: null,
+      tmdbEpisodeGroup: 'grouped',
       jellyfinId: null,
       title: 'Lupin',
       originalTitle: null,
@@ -100,6 +100,11 @@ describe('backup and restore of the whole data directory', () => {
       slug: null,
       tags: [],
       ...tracking,
+    });
+    expect(series.entryTmdbEpisodeGroup).toBe('grouped');
+    expect(season.episodeGroup).toBe('grouped');
+    await new SqliteSeriesRepository(db, OWNER_SCOPE).update(series.id, {
+      entryTmdbEpisodeGroup: null,
     });
     await new SqliteSeasonEpisodesRepository(db).put({
       seasonId: season.id,
@@ -215,6 +220,13 @@ describe('backup and restore of the whole data directory', () => {
     const restored = openDatabase(join(dir, 'metrack.db'));
     try {
       expect(dump(restored)).toBe(before);
+      expect(await new SqliteSeriesRepository(restored, OWNER_SCOPE).get(series.id)).toMatchObject({
+        tmdbEpisodeGroup: 'grouped',
+        entryTmdbEpisodeGroup: null,
+      });
+      expect(await new SqliteSeasonRepository(restored, OWNER_SCOPE).get(season.id)).toMatchObject({
+        episodeGroup: 'grouped',
+      });
       expect(readdirSync(join(dir, 'images')).sort()).toEqual(imageFiles);
       expect(readFileSync(join(dir, 'images', imageFiles[0]!))).toEqual(imageBytes);
       expect(existsSync(join(dir, 'backups', backup.name, 'images'))).toBe(true);
@@ -226,6 +238,45 @@ describe('backup and restore of the whole data directory', () => {
         saved.close();
       }
       expect(existsSync(join(safetyDir, 'images'))).toBe(false);
+    } finally {
+      restored.close();
+    }
+  });
+
+  it('restores a pre-ordering backup and applies the ordering migration at startup', async () => {
+    db.close();
+    const legacyPath = join(dir, 'legacy.db');
+    const legacy = openDatabase(legacyPath);
+    new MigrationRunner(
+      legacy,
+      migrations.filter(({ version }) => version <= 40),
+    ).run();
+    legacy.exec(`
+      INSERT INTO series (id, title) VALUES (21, 'Legacy');
+      INSERT INTO series_entry (user_id, series_id) VALUES (1, 21);
+      INSERT INTO season (id, series_id, number) VALUES (32, 21, 1);
+      INSERT INTO season_entry (user_id, season_id, rating, review) VALUES (1, 32, 9, 'Legacy review');
+    `);
+    const paths = { dbPath: legacyPath, imagesDir: join(dir, 'images') };
+    const service = new BackupService(legacy, paths, join(dir, 'backups'));
+    const backup = service.create();
+    legacy.exec('DELETE FROM season');
+    legacy.close();
+
+    service.restore(backup.name);
+
+    const restored = openDatabase(legacyPath);
+    try {
+      new MigrationRunner(restored, migrations).run();
+      expect(await new SqliteSeriesRepository(restored, OWNER_SCOPE).get(21)).toMatchObject({
+        tmdbEpisodeGroup: null,
+        entryTmdbEpisodeGroup: null,
+      });
+      expect(await new SqliteSeasonRepository(restored, OWNER_SCOPE).get(32)).toMatchObject({
+        episodeGroup: null,
+        rating: 9,
+        review: 'Legacy review',
+      });
     } finally {
       restored.close();
     }

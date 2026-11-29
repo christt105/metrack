@@ -79,6 +79,25 @@ describe('the account export', () => {
     ]);
   });
 
+  it('exports the season ordering and the requesting user’s saved group in the ZIP', async () => {
+    api.db.exec(`
+      UPDATE series SET tmdb_episode_group = 'suggestion';
+      UPDATE season SET episode_group = 'suggestion';
+      UPDATE series_entry SET tmdb_episode_group = 'personal' WHERE user_id = 2;
+    `);
+    const response = await api.app.inject({
+      method: 'GET',
+      url: '/api/account/export',
+      headers: { 'x-test-user': '2' },
+    });
+    expect(response.statusCode).toBe(200);
+    const data = JSON.parse(readZip(response.rawPayload).get('data.json')!.toString('utf8'));
+    expect(data.series).toMatchObject([
+      { id: seriesId, tmdbEpisodeGroup: 'suggestion', entryTmdbEpisodeGroup: 'personal' },
+    ]);
+    expect(data.seasons).toMatchObject([{ seriesId, episodeGroup: 'suggestion' }]);
+  });
+
   it('serves the same list in the data route the browser builds its ZIP from', async () => {
     const response = await api.app.inject({
       method: 'GET',
