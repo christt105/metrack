@@ -168,8 +168,8 @@ export class ImageStore {
   }
 
   /**
-   * Whether a user may see an image in the app: whatever `canRead` allows, plus an image another user
-   * keeps as the cover or banner of a title the user also tracks, which the picker offers them.
+   * Whether a user may see an image in the app: whatever `canRead` allows, plus an image the user keeps
+   * as the cover or banner of one of their titles, or another user does on a title they also track.
    */
   async canView(hash: string, user: User): Promise<boolean> {
     return (await this.canRead(hash, user)) || this.rows.isSharedWith(hash, user.id);

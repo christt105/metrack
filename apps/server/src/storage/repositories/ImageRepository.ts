@@ -42,8 +42,8 @@ export interface ImageRepository {
     userId: number,
   ): Promise<StoredImage[]>;
   /**
-   * Whether another user keeps the image as the cover or banner of a title the user also has an entry for,
-   * so the picker offers it to them.
+   * Whether the user, or another user on a title the user also has an entry for, keeps the image as its cover
+   * or banner, which is what lets the user see it.
    */
   isSharedWith(hash: string, userId: number): Promise<boolean>;
 }

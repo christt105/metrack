@@ -152,7 +152,7 @@ export class SqliteImageRepository implements ImageRepository {
     const ref = imageRef(hash);
     return IMAGE_COLUMNS.some(
       ({ table, column }) =>
-        this.db.prepare(sharedWithSql(table, column)).get(ref, userId, userId) !== undefined,
+        this.db.prepare(sharedWithSql(table, column)).get(userId, ref) !== undefined,
     );
   }
 }

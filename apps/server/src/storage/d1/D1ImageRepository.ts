@@ -227,7 +227,7 @@ export class D1ImageRepository implements ImageRepository {
       `SELECT 1 AS shared WHERE ${IMAGE_COLUMNS.map(
         ({ table, column }) => `EXISTS (${sharedWithSql(table, column)})`,
       ).join(' OR ')}`,
-      ...IMAGE_COLUMNS.flatMap(() => [ref, userId, userId]),
+      ...IMAGE_COLUMNS.flatMap(() => [userId, ref]),
     );
     return row !== undefined;
   }

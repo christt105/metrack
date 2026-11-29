@@ -135,6 +135,28 @@ describe.each(backends)('$name: artwork shared between users', (backend) => {
     expect(await store.canView(SHARED, asUser(stranger.id))).toBe(false);
   });
 
+  it('keeps showing a chosen image to its chooser after the uploader switches away', async () => {
+    await viewer.movies.override(movieId, { cover: imageRef(SHARED) });
+    await uploader.movies.override(movieId, { cover: TMDB });
+    expect(await store.canView(SHARED, asUser(viewerId))).toBe(true);
+    expect(await store.canView(SHARED, asUser(1, 'normal'))).toBe(false);
+    expect(await hashes('cover', movieId, viewerId)).toEqual([]);
+  });
+
+  it('does not offer images nobody owns, such as provider copies', async () => {
+    await owner.images.insert(image(OTHER));
+    await owner.movies.create({ ...emptyMovie(), tmdbId: 1, title: 'M' });
+    await owner.movies.override(movieId, { cover: imageRef(OTHER) });
+    expect(await hashes('cover', movieId, viewerId)).toEqual([SHARED]);
+  });
+
+  it('keeps offering nothing once the uploader is erased but the image survives', async () => {
+    await viewer.movies.override(movieId, { cover: imageRef(SHARED) });
+    await owner.accounts.erase(uploaderId);
+    expect(await hashes('cover', movieId, 1)).toEqual([]);
+    expect(await store.canView(SHARED, asUser(viewerId))).toBe(true);
+  });
+
   describe('through the artwork service', () => {
     const chosen: { kind: string; ref: string }[] = [];
 
