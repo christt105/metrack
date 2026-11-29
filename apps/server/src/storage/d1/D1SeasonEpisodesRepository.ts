@@ -1,6 +1,5 @@
 import type { SeasonEpisodes } from '@metrack/domain';
 import {
-  DELETE_SERIES_CATALOGS_SQL,
   SELECT_SERIES_CATALOGS_SQL,
   SELECT_USER_CATALOGS_SQL,
   UPSERT_CATALOG_SQL,
@@ -34,9 +33,5 @@ export class D1SeasonEpisodesRepository implements SeasonEpisodesRepository {
 
   async put(catalog: SeasonEpisodes): Promise<void> {
     await execute(this.db, UPSERT_CATALOG_SQL, ...seasonEpisodesToRow(catalog));
-  }
-
-  async deleteForSeries(seriesId: number): Promise<void> {
-    await execute(this.db, DELETE_SERIES_CATALOGS_SQL, seriesId);
   }
 }

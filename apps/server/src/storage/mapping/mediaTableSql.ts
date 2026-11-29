@@ -1,7 +1,6 @@
 import type { MediaTableSpec } from './MediaTableSpec.js';
 import type { RowValues } from './RowValues.js';
 import type { SqlStatement } from './SqlStatement.js';
-import type { SqlValue } from './SqlValue.js';
 
 function selectEntryColumns(spec: MediaTableSpec<{ id: number }>): string {
   return [
@@ -29,32 +28,16 @@ export function qualifyColumn(spec: MediaTableSpec<{ id: number }>, column: stri
   return `${spec.entryColumns.includes(column) ? 'e' : 'c'}.${column}`;
 }
 
-function catalogParameter(
-  spec: MediaTableSpec<{ id: number }>,
-  row: RowValues,
-  column: string,
-): [string, SqlValue] {
-  const value = row[column] ?? null;
-  const fallback = spec.catalogDefault;
-  if (value === null && fallback?.column === column) {
-    return [fallback.sql, row[fallback.sourceColumn] ?? null];
-  }
-  return ['?', value];
-}
-
 /** The lookup of a catalog row by one of its keys, if all of its values are available. */
 export function findCatalog(
   spec: MediaTableSpec<{ id: number }>,
   columns: readonly string[],
   row: RowValues,
 ): SqlStatement | undefined {
-  const args = columns.map((column) => catalogParameter(spec, row, column));
-  if (args.some(([, value]) => value === null)) return undefined;
-  const where = columns.map((column, index) => `${column} = ${args[index]![0]}`).join(' AND ');
-  return {
-    sql: `SELECT id FROM ${spec.table} WHERE ${where}`,
-    params: args.map(([, value]) => value),
-  };
+  const params = columns.map((column) => row[column] ?? null);
+  if (params.some((value) => value === null)) return undefined;
+  const where = columns.map((column) => `${column} = ?`).join(' AND ');
+  return { sql: `SELECT id FROM ${spec.table} WHERE ${where}`, params };
 }
 
 export function insertSql(
@@ -67,14 +50,9 @@ export function insertSql(
 
 export function insertCatalog(spec: MediaTableSpec<{ id: number }>, row: RowValues): SqlStatement {
   const columns = Object.keys(row);
-  const args = columns.map((column) => catalogParameter(spec, row, column));
   return {
-    sql: insertSql(
-      spec.table,
-      columns,
-      args.map(([mark]) => mark),
-    ),
-    params: args.map(([, value]) => value),
+    sql: insertSql(spec.table, columns),
+    params: columns.map((column) => row[column] ?? null),
   };
 }
 

@@ -7,8 +7,8 @@ const CATEGORIES: readonly string[] = ['filler', 'mixed', 'mangaCanon', 'animeCa
 
 export const SELECT_SEASON_FILLER_SQL = 'SELECT * FROM season_filler WHERE season_id = ?';
 
-export const DELETE_SERIES_FILLER_SQL =
-  'DELETE FROM season_filler WHERE season_id IN (SELECT id FROM season WHERE series_id = ?)';
+export const DELETE_ORDERING_FILLER_SQL =
+  'DELETE FROM season_filler WHERE season_id IN (SELECT id FROM season WHERE series_id = ? AND episode_group = ?)';
 
 export const INSERT_SEASON_FILLER_SQL =
   'INSERT INTO season_filler (season_id, slug, categories) VALUES (?, ?, ?)';

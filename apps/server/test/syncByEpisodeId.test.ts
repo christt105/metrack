@@ -143,6 +143,7 @@ async function setup(routes: Record<string, object>, group: string | null) {
   const first = await targets.seasons.create({
     ...emptySeason(),
     seriesId: series.id,
+    episodeGroup: group,
     number: 1,
     tmdbSeasonNumber: 1,
     episodeCount: group ? 2 : 3,

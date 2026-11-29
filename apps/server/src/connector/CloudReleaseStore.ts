@@ -39,6 +39,10 @@ export class CloudReleaseStore implements ReleaseStore {
     return (await this.state()).movies;
   }
 
+  async orderings(series: FollowedTitle): Promise<(string | null)[]> {
+    return [series.tmdbEpisodeGroup ?? null];
+  }
+
   async reconcileSeasons(
     seriesId: number,
     release: SeriesRelease,

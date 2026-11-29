@@ -101,6 +101,7 @@ const state = (group: string | null = null): SyncState => ({
       tmdbId: TMDB_ID,
       tvdbId: null,
       tmdbEpisodeGroup: group,
+      entryTmdbEpisodeGroup: group,
       jellyfinId: 'js',
       title: 'Jujutsu Kaisen',
     } as Series,
@@ -156,7 +157,7 @@ describe('SeriesIndexBuilder', () => {
     expect(net.calls.some((c) => c.includes('append_to_response=season%2F1'))).toBe(true);
   });
 
-  it('reads the episode group of the stored series as the ordering', async () => {
+  it('reads the episode group the user follows as the ordering', async () => {
     const net = pathFetch(routes());
     const { indexes } = await builder(net).build(input(library([11516722]), ['e1'], GROUP));
     expect(indexes.get('js')?.seasons.map((s) => s.number)).toEqual([1, 2]);

@@ -46,7 +46,7 @@ function operationKeys(operation: EpisodeOperation): string[] {
 /**
  * The episodes of a season and what the user in scope watched of them. The shared catalog is read from its one
  * row and, when it is missing, stale or still being filled in, and the series has a TMDB id, fetched from TMDB
- * following the series' ordering: one request for the season of its episode group, one for a regular season, or,
+ * following the ordering of the season's row: one request for the season of its episode group, one for a regular season, or,
  * when a regular season is over 1 MB, a chunk of single episodes per call until it is complete. A complete
  * catalog sets the season's episode count. Without a catalog the answer lists bare episode numbers and stores
  * nothing, so the next visit tries again. When the catalog has TMDB ids, the user's watches of the season that
@@ -378,8 +378,8 @@ export class SeasonEpisodesService {
       complete,
     });
     try {
-      if (series.tmdbEpisodeGroup !== null) {
-        const group = series.tmdbEpisodeGroup;
+      if (season.episodeGroup) {
+        const group = season.episodeGroup;
         const episodes = await fromProvider(async () =>
           mapGroupSeasonEpisodes(await tmdb.episodeGroup(group), providerNumber),
         );

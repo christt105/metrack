@@ -2,6 +2,7 @@ import type { AlertKey } from '@metrack/domain';
 import type { NewReleaseAlert } from '../storage/repositories/NewReleaseAlert.js';
 import type { AlertSubject } from './AlertSubject.js';
 import type { FollowedTitle } from './FollowedTitle.js';
+import type { ReconcileOrdering } from './ReconcileOrdering.js';
 import type { ReconciledSeason } from './ReconciledSeason.js';
 import type { SeriesRelease } from './SeriesRelease.js';
 
@@ -12,11 +13,17 @@ import type { SeriesRelease } from './SeriesRelease.js';
 export interface ReleaseStore {
   followedSeries(): Promise<FollowedTitle[]>;
   followedMovies(): Promise<FollowedTitle[]>;
-  /** Links the seasons the source announces to the series' seasons and creates the new ones. */
+  /**
+   * The orderings of the series to look at, the one the user follows first: the others are the ones some user
+   * follows in which this user also has seasons.
+   */
+  orderings(series: FollowedTitle): Promise<(string | null)[]>;
+  /** Links the seasons the source announces to the seasons of one ordering of the series and creates the new ones. */
   reconcileSeasons(
     seriesId: number,
     release: SeriesRelease,
     today: string,
+    ordering: ReconcileOrdering,
   ): Promise<ReconciledSeason[]>;
   /** The keys already recorded for these subjects. */
   sentAlerts(subjects: readonly AlertSubject[]): Promise<AlertKey[]>;

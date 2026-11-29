@@ -105,6 +105,7 @@ export type { RewatchRequest } from './api/RewatchRequest.js';
 export type { EpisodeGroupSummary } from './api/EpisodeGroupSummary.js';
 export type { EpisodeGroupOptions } from './api/EpisodeGroupOptions.js';
 export type { SeasonOrderingRequest } from './api/SeasonOrderingRequest.js';
+export type { SeasonOrderingNotice } from './api/SeasonOrderingNotice.js';
 export { SEASONS_EPISODE_GROUP_TYPE } from './api/SEASONS_EPISODE_GROUP_TYPE.js';
 export { SEARCHABLE_TYPES } from './api/SearchableType.js';
 export type { SearchableType } from './api/SearchableType.js';

@@ -1,10 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Season } from '@metrack/domain';
+import type { Season, SeasonOrderingNotice } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { completedEntryFromRow } from '../mapping/completedEntryFromRow.js';
 import { COMPLETED_ENTRIES_SQL, REOPEN_ENTRY_SQL } from '../mapping/completedEntriesSql.js';
-import { SERIES_ORDERING_SQL, USER_ORDERING_SQL } from '../mapping/seasonOrderingSql.js';
-import { SEASON_PERSONAL_DATA_SQL } from '../mapping/seasonPersonalDataSql.js';
+import { noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
+import {
+  ORDERINGS_IN_USE_SQL,
+  OTHER_ORDERING_NOTICES_SQL,
+} from '../mapping/seasonOrderingQueries.js';
+import { USER_ORDERING_SQL } from '../mapping/seasonOrderingSql.js';
 import { SEASON_SERIES_IDS_SQL } from '../mapping/seasonSeriesIdsSql.js';
 import { seasonTable } from '../mapping/seasonTable.js';
 import type { CompletedSeasonEntry } from '../repositories/CompletedSeasonEntry.js';
@@ -38,21 +42,23 @@ export class SqliteSeasonRepository
     return this.where(`c.series_id = ? AND ${USER_ORDERING_SQL} ORDER BY c.number`, seriesId);
   }
 
-  async listCatalogBySeries(seriesId: number): Promise<Season[]> {
-    return this.where(`c.series_id = ? AND ${SERIES_ORDERING_SQL} ORDER BY c.number`, seriesId);
-  }
-
-  async unlinkProviderSeasons(seriesId: number): Promise<void> {
-    this.db
-      .prepare('UPDATE season SET tmdb_season_number = NULL WHERE series_id = ?')
-      .run(seriesId);
-  }
-
-  async hasPersonalData(seasonId: number, episodeKeys: readonly string[]): Promise<boolean> {
-    return (
-      this.db.prepare(SEASON_PERSONAL_DATA_SQL).get(seasonId, JSON.stringify(episodeKeys)) !==
-      undefined
+  async listByOrdering(seriesId: number, episodeGroup: string | null): Promise<Season[]> {
+    return this.where(
+      'c.series_id = ? AND c.episode_group = ? ORDER BY c.number',
+      seriesId,
+      episodeGroup ?? '',
     );
+  }
+
+  async listOrderingsInUse(seriesId: number): Promise<(string | null)[]> {
+    return orderingsFromRows(this.db.prepare(ORDERINGS_IN_USE_SQL).all(seriesId));
+  }
+
+  async listOtherOrderingNotices(seriesId: number): Promise<SeasonOrderingNotice[]> {
+    return this.db
+      .prepare(OTHER_ORDERING_NOTICES_SQL)
+      .all(this.scope.userId(), seriesId)
+      .map(noticeFromRow);
   }
 
   async listCompletedEntries(seasonId: number): Promise<CompletedSeasonEntry[]> {
@@ -61,9 +67,5 @@ export class SqliteSeasonRepository
 
   async reopenEntries(seasonId: number, userIds: readonly number[]): Promise<void> {
     for (const userId of userIds) this.db.prepare(REOPEN_ENTRY_SQL).run(seasonId, userId);
-  }
-
-  async deleteForAll(seasonId: number): Promise<void> {
-    this.db.prepare('DELETE FROM season WHERE id = ?').run(seasonId);
   }
 }

@@ -113,9 +113,10 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   const season = await owner.seasons.create({ ...emptySeason(), seriesId: series.id });
   await owner.seasons.listSeriesIds();
   await owner.seasons.listBySeries(series.id);
-  await owner.seasons.listCatalogBySeries(series.id);
+  await owner.seasons.listByOrdering(series.id, null);
+  await owner.seasons.listOrderingsInUse(series.id);
+  await owner.seasons.listOtherOrderingNotices(series.id);
   await owner.seasons.listAllOrderings();
-  await owner.seasons.unlinkProviderSeasons(series.id);
   await owner.seasons.get(season.id);
   await owner.seasons.getMany([season.id]);
   await owner.seasons.list();
@@ -131,16 +132,12 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.seasonEpisodes.listForUser(1);
   await owner.movieRuntimes.listMissing(5);
   await owner.movieRuntimes.set(1, 100);
-  await owner.seasonEpisodes.deleteForSeries(series.id);
-  await owner.seasonFiller.replaceForSeries(series.id, [
+  await owner.seasonFiller.replaceForOrdering(series.id, null, [
     { seasonId: season.id, slug: 'show', categories: { '1': 'filler' } },
   ]);
   await owner.seasonFiller.get(season.id);
-  await owner.seasons.hasPersonalData(season.id, ['1']);
   await owner.seasons.listCompletedEntries(season.id);
   await owner.seasons.reopenEntries(season.id, [1]);
-  const spare = await owner.seasons.create({ ...emptySeason(), seriesId: series.id, number: 9 });
-  await owner.seasons.deleteForAll(spare.id);
   await owner.episodeWatches.set(series.id, { '1': [] }, [
     {
       seasonId: season.id,
@@ -338,11 +335,6 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT COUNT\(\*\) AS n FROM videogame WHERE artwork_pending = 1$/,
     scan: /^SCAN videogame USING COVERING INDEX videogame_artwork_pending/,
     why: 'the pending artwork count walks the partial index of the games still waiting for artwork',
-  },
-  {
-    sql: /^SELECT 1 FROM season_entry e WHERE e\.season_id = \? AND \( e\.rating IS NOT NULL/,
-    scan: /^SCAN (k|json_each) VIRTUAL TABLE/,
-    why: 'the watched keys and the key list of one season are expanded in memory',
   },
   {
     sql: /^SELECT id, created_at FROM user$/,

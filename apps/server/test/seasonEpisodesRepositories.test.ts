@@ -95,24 +95,44 @@ describe.each(backends)('$name episode repositories', (backend) => {
         slug: 'show',
         categories: { '11': 'filler', '12': 'animeCanon' },
       };
-      await owner.seasonFiller.replaceForSeries(seriesOfSeason, [first]);
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, null, [first]);
       expect(await friend.seasonFiller.get(seasonId)).toEqual(first);
       const second: SeasonFiller = { seasonId, slug: 'other', categories: { '11': 'mixed' } };
-      await owner.seasonFiller.replaceForSeries(seriesOfSeason, [second]);
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, null, [second]);
       expect(await owner.seasonFiller.get(seasonId)).toEqual(second);
       expect(await harness.query('SELECT season_id FROM season_filler')).toHaveLength(1);
     });
 
     it('drops the seasons that are no longer in the replacement', async () => {
-      await owner.seasonFiller.replaceForSeries(seriesOfSeason, [
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, null, [
         { seasonId, slug: 'show', categories: { '1': 'filler' } },
       ]);
-      await owner.seasonFiller.replaceForSeries(seriesOfSeason, []);
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, null, []);
       expect(await owner.seasonFiller.get(seasonId)).toBeUndefined();
     });
 
+    it('leaves the filler of the other orderings of the series alone', async () => {
+      const grouped = await owner.seasons.create({
+        ...emptySeason(),
+        seriesId: seriesOfSeason,
+        episodeGroup: 'arcs',
+      });
+      const kept: SeasonFiller = {
+        seasonId: grouped.id,
+        slug: 'arcs',
+        categories: { '1': 'mixed' },
+      };
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, 'arcs', [kept]);
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, null, [
+        { seasonId, slug: 'show', categories: { '1': 'filler' } },
+      ]);
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, null, []);
+      expect(await owner.seasonFiller.get(seasonId)).toBeUndefined();
+      expect(await owner.seasonFiller.get(grouped.id)).toEqual(kept);
+    });
+
     it('disappears with its season', async () => {
-      await owner.seasonFiller.replaceForSeries(seriesOfSeason, [
+      await owner.seasonFiller.replaceForOrdering(seriesOfSeason, null, [
         { seasonId, slug: 'show', categories: { '1': 'filler' } },
       ]);
       await harness.run('DELETE FROM season WHERE id = ?', seasonId);
@@ -294,45 +314,6 @@ describe.each(backends)('$name episode repositories', (backend) => {
       expect(await harness.query('SELECT user_id FROM series_episode_entry')).toEqual([
         { user_id: 1 },
       ]);
-    });
-  });
-
-  describe('season cleanup', () => {
-    it('drops the catalogs of every season of a series', async () => {
-      await owner.seasonEpisodes.put(catalog(seasonId));
-      await owner.seasonEpisodes.deleteForSeries((await owner.seasons.get(seasonId))!.seriesId);
-      expect(await owner.seasonEpisodes.get(seasonId)).toBeUndefined();
-    });
-
-    it('sees personal data of any user, and nothing in an untouched season', async () => {
-      expect(await owner.seasons.hasPersonalData(seasonId, [])).toBe(false);
-      await friend.seasons.update(seasonId, { rating: 5 });
-      expect(await owner.seasons.hasPersonalData(seasonId, [])).toBe(true);
-    });
-
-    it('counts status, dates, review and rewatches as personal data', async () => {
-      const patches = [
-        { status: 'completed' as const },
-        { finishedAt: '2026-01-01' },
-        { review: 'text' },
-        { rewatches: [{ startedAt: null, finishedAt: '2026-02-01' }] },
-      ];
-      for (const patch of patches) {
-        await owner.seasons.update(seasonId, patch);
-        expect(await owner.seasons.hasPersonalData(seasonId, [])).toBe(true);
-        await harness.run(
-          "UPDATE season_entry SET status = 'planned', started_at = NULL, finished_at = NULL, review = NULL, rewatches = '[]'",
-        );
-        expect(await owner.seasons.hasPersonalData(seasonId, [])).toBe(false);
-      }
-    });
-
-    it('deletes a season for everyone with its entries and catalog', async () => {
-      await owner.seasonEpisodes.put(catalog(seasonId));
-      await owner.seasons.deleteForAll(seasonId);
-      expect(await harness.query('SELECT id FROM season')).toEqual([]);
-      expect(await harness.query('SELECT user_id FROM season_entry')).toEqual([]);
-      expect(await harness.query('SELECT season_id FROM season_episodes')).toEqual([]);
     });
   });
 });

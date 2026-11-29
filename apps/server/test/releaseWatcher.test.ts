@@ -118,9 +118,44 @@ describe('ReleaseWatcher', () => {
   });
 
   it('asks the source for the episode group the series follows', async () => {
-    await series.updateCatalog(seriesId, { tmdbEpisodeGroup: 'group-1' });
+    await series.update(seriesId, { entryTmdbEpisodeGroup: 'group-1' });
     await watcher.tick();
-    expect(source.groups).toEqual(['group-1']);
+    expect(source.groups).toEqual(['group-1', null]);
+  });
+
+  it('reads each ordering in use against its own release and warns only about the one the user follows', async () => {
+    await series.update(seriesId, { entryTmdbEpisodeGroup: 'group-1' });
+    await seasons.create({
+      ...emptySeason(),
+      seriesId,
+      episodeGroup: 'group-1',
+      number: 1,
+      tmdbSeasonNumber: 1,
+      firstAirDate: '2021-01-08',
+    });
+    source.seriesByGroup.set(
+      '10:group-1',
+      lupin({
+        numberOfSeasons: 2,
+        seasons: [
+          { number: 1, name: 'Arc 1', overview: null, airDate: '2021-01-08', episodeCount: 5 },
+          { number: 2, name: 'Arc 2', overview: null, airDate: '2026-10-23', episodeCount: 4 },
+        ],
+        nextEpisode: { seasonNumber: 2, episodeNumber: 1, airDate: '2026-10-23', name: null },
+      }),
+    );
+
+    await watcher.tick();
+
+    expect(source.groups).toEqual(['group-1', null]);
+    expect((await seasons.listByOrdering(seriesId, 'group-1')).map((s) => s.number)).toEqual([
+      1, 2,
+    ]);
+    expect((await seasons.listByOrdering(seriesId, null)).map((s) => s.number)).toEqual([1, 2, 3]);
+    expect(notifier.sent.map((n) => n.title)).toEqual(['Lupin, season 2']);
+    expect(await series.get(seriesId)).toMatchObject({
+      nextEpisode: { seasonNumber: 2, episodeNumber: 1 },
+    });
   });
 
   it('sends each alert once and checks near a release every 30 minutes', async () => {

@@ -32,10 +32,7 @@ export function registerTmdbMetadata(
   });
   cache.register('series', {
     repository: repositories.series,
-    source: new TmdbSeriesSource(
-      tmdb,
-      new SeasonRefresher(tmdb, repositories.seasons, images, repositories.seasonEpisodes),
-    ),
+    source: new TmdbSeriesSource(tmdb, new SeasonRefresher(tmdb, repositories.seasons, images)),
     lifecycle: seriesLifecycle,
   });
 }

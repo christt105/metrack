@@ -77,6 +77,4 @@ export function omitUnchangedOrdering(
     if (entry[column] === before[`entry_${column}`]) delete entry[column];
     if (catalog[column] === before[column]) delete catalog[column];
   }
-  const column = spec.catalogDefault?.column;
-  if (column !== undefined && catalog[column] === before[column]) delete catalog[column];
 }

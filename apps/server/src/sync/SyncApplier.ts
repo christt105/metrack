@@ -87,13 +87,18 @@ export class SyncApplier {
       const ids = { tmdbId: change.tmdbId, tvdbId: change.tvdbId, jellyfinId: change.jellyfinId };
       let seriesId = change.seriesId;
       if (seriesId === null) {
-        seriesId = (await series.create({ ...emptySeries(), ...ids, title: change.title })).id;
+        const added = await series.create({ ...emptySeries(), ...ids, title: change.title });
+        seriesId = added.id;
+        if ((added.entryTmdbEpisodeGroup ?? null) !== null) {
+          await series.update(seriesId, { entryTmdbEpisodeGroup: null });
+        }
         created.push({ type: 'series', id: seriesId });
         result.seriesCreated += 1;
       } else {
         await this.updateSeries(seriesId, ids);
         result.seriesUpdated += 1;
       }
+      const episodeGroup = (await series.get(seriesId))?.entryTmdbEpisodeGroup ?? null;
       let seasonAdded = false;
       for (const season of change.seasons) {
         if (season.seasonId === null) {
@@ -102,6 +107,7 @@ export class SyncApplier {
             ...emptySeason(),
             ...seasonFields(season),
             seriesId,
+            episodeGroup,
             pendingReview: season.completes,
             rewatches: readViewings(season.rewatches ?? []),
             wantsRewatch: season.wantsRewatch ?? false,

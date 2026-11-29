@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
-  DELETE_SERIES_FILLER_SQL,
+  DELETE_ORDERING_FILLER_SQL,
   INSERT_SEASON_FILLER_SQL,
   SELECT_SEASON_FILLER_SQL,
   seasonFillerFromRow,
@@ -17,10 +17,14 @@ export class SqliteSeasonFillerRepository implements SeasonFillerRepository {
     return row ? seasonFillerFromRow(row) : undefined;
   }
 
-  async replaceForSeries(seriesId: number, seasons: readonly SeasonFiller[]): Promise<void> {
+  async replaceForOrdering(
+    seriesId: number,
+    episodeGroup: string | null,
+    seasons: readonly SeasonFiller[],
+  ): Promise<void> {
     this.db.exec('BEGIN');
     try {
-      this.db.prepare(DELETE_SERIES_FILLER_SQL).run(seriesId);
+      this.db.prepare(DELETE_ORDERING_FILLER_SQL).run(seriesId, episodeGroup ?? '');
       const insert = this.db.prepare(INSERT_SEASON_FILLER_SQL);
       for (const season of seasons) insert.run(...seasonFillerToRow(season));
       this.db.exec('COMMIT');

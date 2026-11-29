@@ -1,31 +1,29 @@
 import { pickSeasonsGroup, type EpisodeGroupOptions, type Series } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
-import type { MetadataCache } from '../metadata/MetadataCache.js';
 import { mapGroupSeasons } from '../providers/tmdb/mapGroupSeasons.js';
 import type { TmdbClient } from '../providers/tmdb/TmdbClient.js';
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
-import type { UpdateOptions } from '../storage/repositories/UpdateOptions.js';
 import { loadSeasonsGroups } from './loadSeasonsGroups.js';
 import type { SeasonEpisodesService } from './SeasonEpisodesService.js';
 import type { SeasonRefresher } from './SeasonRefresher.js';
 
-/** Lists the season orderings TMDB offers for a series and switches the series to one of them. */
+/** Lists the season orderings TMDB offers for a series and switches the user in scope to one of them. */
 export class EpisodeGroupService {
   constructor(
     private readonly client: TmdbClient,
     private readonly series: SeriesRepository,
     private readonly seasons: SeasonRepository,
-    private readonly cache: MetadataCache,
     private readonly refresher: SeasonRefresher,
     private readonly episodes: SeasonEpisodesService,
   ) {}
 
   async options(seriesId: number): Promise<EpisodeGroupOptions> {
     const series = await this.require(seriesId);
+    const current = series.entryTmdbEpisodeGroup ?? null;
     const list = await this.client.episodeGroups(series.tmdbId as number);
     return {
-      current: series.tmdbEpisodeGroup,
+      current,
       groups: (list.results ?? []).map((g) => ({
         id: g.id,
         name: g.name,
@@ -33,29 +31,28 @@ export class EpisodeGroupService {
         groupCount: g.group_count ?? 0,
         episodeCount: g.episode_count ?? 0,
       })),
-      suggested: series.tmdbEpisodeGroup === null ? await this.suggest(series) : null,
+      suggested:
+        series.tmdbEpisodeGroup !== null
+          ? series.tmdbEpisodeGroup === current
+            ? null
+            : series.tmdbEpisodeGroup
+          : current === null
+            ? await this.suggest(series)
+            : null,
     };
   }
 
   /**
-   * Makes the series number its seasons by the group, or by the regular TMDB seasons for null: its seasons are
-   * relinked by number, the ones the ordering has and the series lacks are created, and the ones the ordering
-   * lacks are removed unless a user entered something in them. Cached episode catalogs are dropped and fetched again,
-   * and the season entries of the user in scope are derived again from their watches. Refused when
-   * other users have the series, unless `allowSharedCatalog` is set.
+   * Makes the user in scope follow the series by the group, or by the regular TMDB seasons for null. TMDB is asked
+   * first. Then the ordering gets its rows and the user an entry in each (the stored ones are refreshed, the missing
+   * ones created, see `SeasonRefresher.ensureOrdering`), then the user's ordering is switched and the user's season
+   * entries of that ordering are derived again from their watches. Nothing else changes: the other users, the
+   * suggestion of the series (`series.tmdb_episode_group`), the rows of the other orderings and what the user
+   * wrote in them stay as they are, so switching back finds everything.
    */
-  async apply(
-    seriesId: number,
-    episodeGroup: string | null,
-    options: UpdateOptions = {},
-  ): Promise<void> {
+  async apply(seriesId: number, episodeGroup: string | null): Promise<void> {
     const series = await this.require(seriesId);
-    if (series.tmdbEpisodeGroup === episodeGroup) {
-      if (series.entryTmdbEpisodeGroup !== episodeGroup) {
-        await this.series.update(seriesId, { entryTmdbEpisodeGroup: episodeGroup });
-      }
-      return;
-    }
+    if ((series.entryTmdbEpisodeGroup ?? null) === episodeGroup) return;
     if (episodeGroup !== null) {
       const list = await this.client.episodeGroups(series.tmdbId as number);
       if (!(list.results ?? []).some((g) => g.id === episodeGroup)) {
@@ -66,18 +63,13 @@ export class EpisodeGroupService {
       }
     }
     const provider = await this.refresher.providerSeasons(series.tmdbId as number, episodeGroup);
-    const updated = await this.series.update(
-      seriesId,
-      { tmdbEpisodeGroup: episodeGroup, entryTmdbEpisodeGroup: episodeGroup },
-      options,
-    );
-    await this.refresher.reorganize(updated, provider);
+    await this.refresher.ensureOrdering(series, episodeGroup, provider);
+    await this.series.update(seriesId, { entryTmdbEpisodeGroup: episodeGroup });
     await this.episodes.recomputeSeries(seriesId);
-    await this.cache.refresh('series', seriesId, true);
   }
 
   private async suggest(series: Series): Promise<string | null> {
-    const unknown = (await this.seasons.listCatalogBySeries(series.id))
+    const unknown = (await this.seasons.listByOrdering(series.id, null))
       .filter((s) => s.number >= 1 && s.tmdbSeasonNumber === null)
       .map((s) => s.number);
     if (unknown.length === 0) return null;

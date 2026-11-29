@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { SeasonEpisodes } from '@metrack/domain';
 import {
-  DELETE_SERIES_CATALOGS_SQL,
   SELECT_SERIES_CATALOGS_SQL,
   SELECT_USER_CATALOGS_SQL,
   UPSERT_CATALOG_SQL,
@@ -27,9 +26,5 @@ export class SqliteSeasonEpisodesRepository implements SeasonEpisodesRepository 
 
   async put(catalog: SeasonEpisodes): Promise<void> {
     this.db.prepare(UPSERT_CATALOG_SQL).run(...seasonEpisodesToRow(catalog));
-  }
-
-  async deleteForSeries(seriesId: number): Promise<void> {
-    this.db.prepare(DELETE_SERIES_CATALOGS_SQL).run(seriesId);
   }
 }

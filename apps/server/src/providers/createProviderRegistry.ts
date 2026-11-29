@@ -5,6 +5,7 @@ import type { Config } from '../config/Config.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { ImageStore } from '../images/ImageStore.js';
 import { MetadataCache } from '../metadata/MetadataCache.js';
+import { SeasonRefresher } from '../seasons/SeasonRefresher.js';
 import { registerTmdbMetadata } from '../metadata/registerTmdbMetadata.js';
 import type { Repositories } from '../storage/repositories/index.js';
 import { OpenLibraryBookProvider } from '../titles/OpenLibraryBookProvider.js';
@@ -43,7 +44,12 @@ export function createProviderRegistry(
     registerTmdbMetadata(metadataCache, tmdb, repositories, imageStore);
     titleProviders.register(new TmdbMovieProvider(tmdb, movies, metadataCache));
     titleProviders.register(
-      new TmdbSeriesProvider(tmdb, series, seasons, metadataCache, imageStore),
+      new TmdbSeriesProvider(
+        tmdb,
+        series,
+        new SeasonRefresher(tmdb, seasons, imageStore),
+        metadataCache,
+      ),
     );
     imageProviders.push(new TmdbImageProvider(tmdb));
   }

@@ -11,16 +11,9 @@ const orderingBody = {
   additionalProperties: false,
 } as const;
 
-const orderingQuery = {
-  type: 'object',
-  properties: { forAll: { type: 'boolean' } },
-  additionalProperties: false,
-} as const;
-
 /**
  * `GET /api/series/{id}/episode-groups` lists the season orderings TMDB has for a series, and
- * `PUT /api/series/{id}/season-ordering` switches the series to one. Only the owner may pass `forAll` to change
- * the ordering of a series other users have too.
+ * `PUT /api/series/{id}/season-ordering` switches the user in scope to one, without touching any other user.
  */
 export function registerEpisodeGroupRoutes(
   routes: ApiRoutes,
@@ -33,17 +26,11 @@ export function registerEpisodeGroupRoutes(
     async (request): Promise<EpisodeGroupOptions> => groups.options(request.params.id),
   );
 
-  routes.put<{
-    Params: { id: number };
-    Querystring: { forAll?: boolean };
-    Body: SeasonOrderingRequest;
-  }>(
+  routes.put<{ Params: { id: number }; Body: SeasonOrderingRequest }>(
     '/api/series/:id/season-ordering',
-    { schema: { params: idParams, querystring: orderingQuery, body: orderingBody } },
+    { schema: { params: idParams, body: orderingBody } },
     async (request) => {
-      await groups.apply(request.params.id, request.body.episodeGroup, {
-        allowSharedCatalog: request.query.forAll === true && request.user?.role === 'owner',
-      });
+      await groups.apply(request.params.id, request.body.episodeGroup);
       return editor.detail('series', request.params.id);
     },
   );

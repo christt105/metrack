@@ -2,7 +2,9 @@ import type { AlertKey } from '@metrack/domain';
 import type { NewReleaseAlert } from '../storage/repositories/NewReleaseAlert.js';
 import type { AlertSubject } from './AlertSubject.js';
 import type { FollowedTitle } from './FollowedTitle.js';
+import { followedSeriesTitles } from './followedSeriesTitles.js';
 import type { HomeReleaseStoreDeps } from './HomeReleaseStoreDeps.js';
+import type { ReconcileOrdering } from './ReconcileOrdering.js';
 import type { ReconciledSeason } from './ReconciledSeason.js';
 import { reconcileSeasons } from './reconcileSeasons.js';
 import type { ReleaseStore } from './ReleaseStore.js';
@@ -12,8 +14,20 @@ import type { SeriesRelease } from './SeriesRelease.js';
 export class HomeReleaseStore implements ReleaseStore {
   constructor(private readonly deps: HomeReleaseStoreDeps) {}
 
-  followedSeries(): Promise<FollowedTitle[]> {
-    return this.deps.series.listFollowed();
+  async followedSeries(): Promise<FollowedTitle[]> {
+    return followedSeriesTitles(await this.deps.series.listFollowed());
+  }
+
+  async orderings(series: FollowedTitle): Promise<(string | null)[]> {
+    const own = series.tmdbEpisodeGroup ?? null;
+    const others: (string | null)[] = [];
+    for (const ordering of await this.deps.seasons.listOrderingsInUse(series.id)) {
+      if (ordering === own) continue;
+      if ((await this.deps.seasons.listByOrdering(series.id, ordering)).length > 0) {
+        others.push(ordering);
+      }
+    }
+    return [own, ...others];
   }
 
   followedMovies(): Promise<FollowedTitle[]> {
@@ -24,8 +38,9 @@ export class HomeReleaseStore implements ReleaseStore {
     seriesId: number,
     release: SeriesRelease,
     today: string,
+    ordering: ReconcileOrdering,
   ): Promise<ReconciledSeason[]> {
-    return reconcileSeasons(seriesId, release, today, this.deps, this.deps.now);
+    return reconcileSeasons(seriesId, release, today, ordering, this.deps, this.deps.now);
   }
 
   async sentAlerts(subjects: readonly AlertSubject[]): Promise<AlertKey[]> {

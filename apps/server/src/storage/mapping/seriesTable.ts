@@ -3,7 +3,6 @@ import type { MediaTableSpec } from './MediaTableSpec.js';
 import type { Row } from './Row.js';
 import type { RowValues } from './RowValues.js';
 import { num, parseList, text } from './rowMapping.js';
-import type { SqlStatement } from './SqlStatement.js';
 
 const ENTRY_COLUMNS = ['jellyfin_id', 'follow', 'note', 'slug', 'tags', 'review'];
 
@@ -80,19 +79,6 @@ export const seriesTable: MediaTableSpec<Series> = {
   table: 'series',
   entryColumns: ENTRY_COLUMNS,
   entryDefaultsFromCatalog: ['tmdb_episode_group'],
-  catalogChangeStatements(id, before, after): SqlStatement[] {
-    if (before.tmdb_episode_group === after.tmdb_episode_group) return [];
-    return [
-      {
-        sql: 'UPDATE season SET episode_group = ? WHERE series_id = ?',
-        params: [after.tmdb_episode_group ?? '', id],
-      },
-      {
-        sql: 'UPDATE series_entry SET tmdb_episode_group = ? WHERE series_id = ?',
-        params: [after.tmdb_episode_group ?? null, id],
-      },
-    ];
-  },
   catalogKeys: [['tmdb_id'], ['tvdb_id']],
   relatedDeletes: RELATED_DELETES,
   ownable: true,

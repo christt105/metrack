@@ -141,6 +141,7 @@ export function buildMediaKinds(
         return {
           seasons,
           unmatched: entry?.unmatched ?? [],
+          otherOrderings: await sources.seasons.listOtherOrderingNotices(entity.id),
           timeSpentMinutes: timeSpent?.minutes ?? null,
         };
       },

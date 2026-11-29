@@ -34,7 +34,7 @@ function seasonToRow(s: Omit<Season, 'id'>): RowValues {
   return {
     series_id: s.seriesId,
     number: s.number,
-    episode_group: s.episodeGroup === undefined ? null : (s.episodeGroup ?? ''),
+    episode_group: s.episodeGroup ?? '',
     tmdb_season_number: s.tmdbSeasonNumber,
     jellyfin_id: s.jellyfinId,
     title: s.title,
@@ -80,11 +80,6 @@ function seasonFromRow(row: Row): Season {
 export const seasonTable: MediaTableSpec<Season> = {
   table: 'season',
   entryColumns: ENTRY_COLUMNS,
-  catalogDefault: {
-    column: 'episode_group',
-    sourceColumn: 'series_id',
-    sql: "COALESCE((SELECT tmdb_episode_group FROM series WHERE id = ?), '')",
-  },
   catalogKeys: [['series_id', 'episode_group', 'number']],
   relatedDeletes: [],
   ownable: false,

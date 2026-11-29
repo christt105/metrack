@@ -275,7 +275,6 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
-    const related = this.spec.catalogChangeStatements?.(id, before, catalog) ?? [];
     omitUnchangedOrdering(this.spec, before, catalog, entry);
     await this.db.batch([
       statement(this.db, `UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`, [
@@ -288,7 +287,6 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
            WHERE user_id = ? AND ${this.key} = ?`,
         [...Object.values(entry), JSON.stringify(overrides), userId, id],
       ),
-      ...related.map(({ sql, params }) => statement(this.db, sql, params)),
     ]);
   }
 

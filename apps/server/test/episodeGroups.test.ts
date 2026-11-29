@@ -88,8 +88,8 @@ async function seriesOf(client: ReturnType<typeof as>, id: number) {
   return (await client.get(`/api/series/${id}`)).json() as Series & { seasons: Season[] };
 }
 
-describe('seasons that follow a TMDB episode group', () => {
-  it('applies the only Seasons group when a season TMDB does not know exists', async () => {
+describe('the group a refresh suggests', () => {
+  it('suggests the only Seasons group when a season TMDB does not know exists, and moves nobody', async () => {
     const seriesId = (
       await owner.post('/api/series', { title: 'Frieren', tmdbId: FRIEREN_ID })
     ).json().id;
@@ -106,20 +106,15 @@ describe('seasons that follow a TMDB episode group', () => {
 
     const series = await seriesOf(owner, seriesId);
     expect(series.tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-    expect(series.entryTmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-    expect(series.seasons.map((season) => season.episodeGroup)).toEqual([
-      FRIEREN_SEASONS_GROUP,
-      FRIEREN_SEASONS_GROUP,
-    ]);
-    expect(
-      series.seasons.map((s) => [s.number, s.tmdbSeasonNumber, s.title, s.episodeCount]),
-    ).toEqual([
-      [1, 1, 'Season 1', 28],
-      [2, 2, null, 10],
+    expect(series.entryTmdbEpisodeGroup).toBeNull();
+    expect(series.seasons.map((season) => season.episodeGroup)).toEqual([null, null]);
+    expect(series.seasons.map((s) => [s.number, s.tmdbSeasonNumber])).toEqual([
+      [1, 1],
+      [2, null],
     ]);
   });
 
-  it('applies the Seasons group when TMDB drops a linked season', async () => {
+  it('suggests the Seasons group when TMDB drops a linked season, keeping seasons and watches', async () => {
     const detailsUrl = `${TMDB}/tv/${FRIEREN_ID}`;
     routes[detailsUrl] = frierenDetails({
       number_of_seasons: 2,
@@ -148,10 +143,10 @@ describe('seasons that follow a TMDB episode group', () => {
     expect(refreshed.statusCode).toBe(200);
     const after = await seriesOf(normal, seriesId);
     expect(after.tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-    expect(after.seasons.map((s) => [s.id, s.number, s.tmdbSeasonNumber, s.episodeCount])).toEqual([
-      [before.seasons[0]?.id, 1, 1, 28],
-      [before.seasons[1]?.id, 2, 2, 10],
-    ]);
+    expect(after.entryTmdbEpisodeGroup).toBeNull();
+    expect(after.seasons.map((s) => [s.id, s.number, s.episodeGroup])).toEqual(
+      before.seasons.map((s) => [s.id, s.number, null]),
+    );
     expect(await scope.run(2, () => watches.get(seriesId))).toEqual(watched);
   });
 
@@ -163,43 +158,30 @@ describe('seasons that follow a TMDB episode group', () => {
 
     const series = await seriesOf(normal, seriesId);
     expect(series.tmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
-    expect(series.seasons.map((s) => [s.number, s.tmdbSeasonNumber, s.episodeCount])).toEqual([
-      [1, 1, 12],
-      [2, 2, 12],
+    expect(series.entryTmdbEpisodeGroup).toBeNull();
+    expect(series.seasons.map((s) => [s.number, s.episodeGroup])).toEqual([
+      [1, null],
+      [2, null],
     ]);
-    expect(series.seasons[1]?.firstAirDate).toBe('2025-07-03');
   });
 
-  it('applies the group to a series other users have too, as provider data', async () => {
+  it('moves nobody who has the series, and whoever adds it afterwards starts in the group', async () => {
     const seriesId = await addSeries(other, DANDADAN_ID);
     expect(await addSeries(normal, DANDADAN_ID)).toBe(seriesId);
     await addSeason(normal, 2, seriesId, { number: 2 });
-    const shared = await seriesOf(other, seriesId);
-    expect(shared.tmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
-    expect(shared.entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
-    expect(shared.seasons.map((s) => s.episodeGroup)).toEqual([DANDADAN_SEASONS_GROUP]);
-  });
+    const before = await seriesOf(other, seriesId);
+    expect(before.tmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+    expect(before.entryTmdbEpisodeGroup).toBeNull();
+    expect(before.seasons.map((s) => s.episodeGroup)).toEqual([null]);
 
-  it('unlinks the seasons only other users have, so their next refresh links them by the new ordering', async () => {
-    const seriesId = await addSeries(other, DANDADAN_ID);
-    expect(await addSeries(normal, DANDADAN_ID)).toBe(seriesId);
-    const first = (await seriesOf(normal, seriesId)).seasons[0];
-    expect(
-      (
-        await api.app.inject({
-          method: 'DELETE',
-          url: `/api/seasons/${first?.id}`,
-          headers: { 'x-test-user': '2' },
-        })
-      ).statusCode,
-    ).toBe(204);
-
-    await addSeason(normal, 2, seriesId, { number: 2 });
-    expect((await seriesOf(other, seriesId)).seasons[0]?.tmdbSeasonNumber).toBeNull();
-
-    await other.post(`/api/metadata/series/${seriesId}/refresh`, {});
-    const linked = (await seriesOf(other, seriesId)).seasons[0];
-    expect([linked?.tmdbSeasonNumber, linked?.episodeCount]).toEqual([1, 12]);
+    expect(await addSeries(owner, DANDADAN_ID)).toBe(seriesId);
+    const added = await seriesOf(owner, seriesId);
+    expect(added.entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+    expect(added.seasons.map((s) => [s.number, s.tmdbSeasonNumber, s.episodeGroup])).toEqual([
+      [1, 1, DANDADAN_SEASONS_GROUP],
+      [2, 2, DANDADAN_SEASONS_GROUP],
+    ]);
+    expect(await seriesOf(other, seriesId)).toEqual(before);
   });
 
   it('leaves the ordering alone when several Seasons groups have the season', async () => {
@@ -245,6 +227,29 @@ describe('seasons that follow a TMDB episode group', () => {
     expect(net.calls.some((call) => call.includes('episode_group'))).toBe(false);
   });
 
+  it('does not look for a group again once the series has one suggested', async () => {
+    const seriesId = await addSeries(normal, DANDADAN_ID);
+    await addSeason(normal, 2, seriesId, { number: 2 });
+    expect((await seriesOf(normal, seriesId)).tmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+    const before = net.calls.length;
+    await normal.post(`/api/metadata/series/${seriesId}/refresh`, {});
+    expect(net.calls.slice(before).some((call) => call.includes('episode_group'))).toBe(false);
+  });
+
+  it('offers the suggestion in the options to whoever is not following it', async () => {
+    const seriesId = await addSeries(normal, DANDADAN_ID);
+    await addSeason(normal, 2, seriesId, { number: 2 });
+    const options = (await normal.get(`/api/series/${seriesId}/episode-groups`)).json();
+    expect(options).toMatchObject({ current: null, suggested: DANDADAN_SEASONS_GROUP });
+    await normal.put(`/api/series/${seriesId}/season-ordering`, {
+      episodeGroup: DANDADAN_SEASONS_GROUP,
+    });
+    expect((await normal.get(`/api/series/${seriesId}/episode-groups`)).json()).toMatchObject({
+      current: DANDADAN_SEASONS_GROUP,
+      suggested: null,
+    });
+  });
+
   it('suggests the group in the options when it could not be applied yet', async () => {
     delete routes[`${TMDB}/tv/episode_group/${FRIEREN_SEASONS_GROUP}`];
     const seriesId = (
@@ -267,78 +272,95 @@ describe('seasons that follow a TMDB episode group', () => {
 });
 
 describe('changing the season ordering', () => {
-  async function sharedFrieren(): Promise<number> {
-    const seriesId = (
-      await owner.post('/api/series', { title: 'Frieren', tmdbId: FRIEREN_ID })
-    ).json().id;
-    expect(await addSeries(normal, FRIEREN_ID)).toBe(seriesId);
+  const ordering = (client: ReturnType<typeof as>, seriesId: number, group: string | null) =>
+    client.put(`/api/series/${seriesId}/season-ordering`, { episodeGroup: group });
+
+  const summary = (series: Series & { seasons: Season[] }) =>
+    series.seasons.map((s) => [s.number, s.tmdbSeasonNumber, s.episodeCount, s.status]);
+
+  const entryCount = () =>
+    Number((api.db.prepare('SELECT COUNT(*) AS n FROM season_entry').get() as { n: number }).n);
+
+  async function sharedDandadan(): Promise<number> {
+    const seriesId = await addSeries(owner, DANDADAN_ID);
+    expect(await addSeries(normal, DANDADAN_ID)).toBe(seriesId);
     return seriesId;
   }
 
-  it('refuses a normal user on a series other users have', async () => {
-    const seriesId = await sharedFrieren();
-    const refused = await normal.put(`/api/series/${seriesId}/season-ordering`, {
-      episodeGroup: FRIEREN_SEASONS_GROUP,
+  it('moves only the acting user and leaves the other user and the suggestion alone', async () => {
+    const seriesId = await sharedDandadan();
+    await owner.patch(`/api/seasons/${(await seriesOf(owner, seriesId)).seasons[0]?.id}`, {
+      rating: 5,
+      review: 'Great',
+      tags: ['keep'],
     });
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json().code).toBe('catalog_shared');
-    const forced = await normal.put(`/api/series/${seriesId}/season-ordering?forAll=true`, {
-      episodeGroup: FRIEREN_SEASONS_GROUP,
-    });
-    expect(forced.statusCode).toBe(409);
+    const ownerBefore = await seriesOf(owner, seriesId);
+
+    const changed = await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json().tmdbEpisodeGroup).toBeNull();
+    expect(changed.json().entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+
+    const mine = await seriesOf(normal, seriesId);
+    expect(summary(mine)).toEqual([
+      [1, 1, 12, 'planned'],
+      [2, 2, 12, 'planned'],
+    ]);
+    expect(mine.seasons.map((s) => s.episodeGroup)).toEqual([
+      DANDADAN_SEASONS_GROUP,
+      DANDADAN_SEASONS_GROUP,
+    ]);
+    expect(await seriesOf(owner, seriesId)).toEqual(ownerBefore);
+    expect(
+      api.db.prepare("SELECT COUNT(*) AS n FROM season WHERE episode_group = ''").get(),
+    ).toEqual({ n: 1 });
   });
 
-  it('lets the owner change it for everyone only when asked to', async () => {
-    const seriesId = await sharedFrieren();
-    const plain = await owner.put(`/api/series/${seriesId}/season-ordering`, {
-      episodeGroup: FRIEREN_SEASONS_GROUP,
-    });
-    expect(plain.statusCode).toBe(409);
-
-    const forced = await owner.put(`/api/series/${seriesId}/season-ordering?forAll=true`, {
-      episodeGroup: FRIEREN_SEASONS_GROUP,
-    });
-    expect(forced.statusCode).toBe(200);
-    expect(forced.json().tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-    expect(forced.json().entryTmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-    expect(await seriesOf(normal, seriesId)).toMatchObject({
-      tmdbEpisodeGroup: FRIEREN_SEASONS_GROUP,
-      entryTmdbEpisodeGroup: FRIEREN_SEASONS_GROUP,
-      seasons: [{ episodeGroup: FRIEREN_SEASONS_GROUP }],
-    });
-  });
-
-  it('saves the acting user’s choice when the shared ordering is already selected', async () => {
+  it('goes back and forth without losing what was written in either ordering', async () => {
     const seriesId = await addSeries(normal, DANDADAN_ID);
-    await addSeason(normal, 2, seriesId, { number: 2 });
-    const before = await seriesOf(normal, seriesId);
-    expect(before.entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
-    const response = await normal.put(`/api/series/${seriesId}/season-ordering`, {
-      episodeGroup: DANDADAN_SEASONS_GROUP,
+    const regular = (await seriesOf(normal, seriesId)).seasons[0] as Season;
+    await normal.patch(`/api/seasons/${regular.id}`, {
+      rating: 6,
+      review: 'Regular review',
+      tags: ['regular'],
     });
-    expect(response.statusCode).toBe(200);
-    expect(response.json().entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
-    expect((await seriesOf(normal, seriesId)).seasons).toEqual(before.seasons);
+    let entries = entryCount();
+
+    await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
+    expect(entryCount()).toBeGreaterThanOrEqual(entries);
+    entries = entryCount();
+    const first = (await seriesOf(normal, seriesId)).seasons[0] as Season;
+    expect(first.id).not.toBe(regular.id);
+    expect(first.rating).toBeNull();
+    await normal.patch(`/api/seasons/${first.id}`, { rating: 7, review: 'Group review' });
+
+    await ordering(normal, seriesId, null);
+    expect(entryCount()).toBe(entries);
+    const back = await seriesOf(normal, seriesId);
+    expect(back.seasons).toMatchObject([
+      { id: regular.id, rating: 6, review: 'Regular review', tags: ['regular'] },
+    ]);
+
+    await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
+    expect(entryCount()).toBe(entries);
+    const again = (await seriesOf(normal, seriesId)).seasons[0];
+    expect(again).toMatchObject({ id: first.id, rating: 7, review: 'Group review' });
   });
 
-  it('lets a user change it when nobody else has the series, and relinks the seasons', async () => {
+  it('does nothing when the user already follows the ordering', async () => {
+    const seriesId = await addSeries(normal, DANDADAN_ID);
+    const before = await seriesOf(normal, seriesId);
+    const calls = net.calls.length;
+    expect((await ordering(normal, seriesId, null)).statusCode).toBe(200);
+    expect(await seriesOf(normal, seriesId)).toEqual(before);
+    expect(net.calls).toHaveLength(calls);
+  });
+
+  it('rejects an unknown group', async () => {
     const seriesId = await addSeries(normal, FRIEREN_ID);
-    await addSeason(normal, 2, seriesId, { number: 2, firstAirDate: '2026-01-16' });
-    expect((await seriesOf(normal, seriesId)).tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-
-    const cleared = await normal.put(`/api/series/${seriesId}/season-ordering`, {
-      episodeGroup: null,
-    });
-    expect(cleared.statusCode).toBe(200);
-    expect(cleared.json().entryTmdbEpisodeGroup).toBeNull();
-    const series = await seriesOf(normal, seriesId);
-    expect(series.seasons.find((s) => s.number === 1)?.tmdbSeasonNumber).toBe(1);
-
-    const cours = await normal.put(`/api/series/${seriesId}/season-ordering`, {
-      episodeGroup: 'missing',
-    });
-    expect(cours.statusCode).toBe(400);
-    expect(cours.json().code).toBe('unknown_episode_group');
+    const unknown = await ordering(normal, seriesId, 'missing');
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json().code).toBe('unknown_episode_group');
   });
 
   it('rejects a series that is not linked to TMDB', async () => {
@@ -348,52 +370,24 @@ describe('changing the season ordering', () => {
     });
     expect(response.json().code).toBe('no_tmdb_id');
   });
-});
 
-describe('reorganizing the seasons when the ordering changes', () => {
-  const ordering = (client: ReturnType<typeof as>, seriesId: number, group: string | null) =>
-    client.put(`/api/series/${seriesId}/season-ordering`, { episodeGroup: group });
-
-  const summary = (series: Series & { seasons: Season[] }) =>
-    series.seasons.map((s) => [s.number, s.tmdbSeasonNumber, s.episodeCount, s.status]);
-
-  async function dandadanOnRegular(): Promise<number> {
+  it('creates the seasons the new ordering has and relinks the ones it already had', async () => {
     const seriesId = await addSeries(normal, DANDADAN_ID);
-    expect(summary(await seriesOf(normal, seriesId))).toEqual([[1, 1, 24, 'planned']]);
-    return seriesId;
-  }
-
-  it('creates the seasons the new ordering has and the series lacks, and relinks the rest', async () => {
-    const seriesId = await dandadanOnRegular();
-    expect((await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP)).statusCode).toBe(200);
+    await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
     const series = await seriesOf(normal, seriesId);
     expect(summary(series)).toEqual([
       [1, 1, 12, 'planned'],
       [2, 2, 12, 'planned'],
     ]);
     expect(series.seasons[1]?.firstAirDate).toBe('2025-07-03');
-    expect(series.seasons.map((s) => s.episodeGroup)).toEqual([
-      DANDADAN_SEASONS_GROUP,
-      DANDADAN_SEASONS_GROUP,
-    ]);
-  });
-
-  it('drops the cached episode catalogs of the series and fetches them again', async () => {
-    const seriesId = await dandadanOnRegular();
-    const season = (await seriesOf(normal, seriesId)).seasons[0] as Season;
-    api.db
-      .prepare(
-        "INSERT INTO season_episodes (season_id, episodes, source, fetched_at) VALUES (?, '[]', 'tmdb', 'now')",
-      )
-      .run(season.id);
+    const before = series.seasons.map((s) => s.id);
+    await ordering(normal, seriesId, null);
     await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
-    const rows = api.db.prepare('SELECT episodes FROM season_episodes ORDER BY season_id').all();
-    expect(rows).toHaveLength(2);
-    expect(rows.every((row) => row.episodes !== '[]')).toBe(true);
+    expect((await seriesOf(normal, seriesId)).seasons.map((s) => s.id)).toEqual(before);
   });
 
-  it("derives the acting user's season entries again from their watches", async () => {
-    const seriesId = await dandadanOnRegular();
+  it("derives the acting user's season entries of the new ordering from their watches", async () => {
+    const seriesId = await addSeries(normal, DANDADAN_ID);
     const day = (finishedAt: string) => ({ startedAt: finishedAt, finishedAt });
     api.db
       .prepare('INSERT INTO series_episode_entry (user_id, series_id, watched) VALUES (2, ?, ?)')
@@ -408,9 +402,10 @@ describe('reorganizing the seasons when the ordering changes', () => {
     await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
     const entries = api.db
       .prepare(
-        'SELECT e.status, e.started_at, e.watched_count FROM season_entry e JOIN season s ON s.id = e.season_id WHERE e.user_id = 2 AND s.series_id = ? ORDER BY s.number',
+        `SELECT e.status, e.started_at, e.watched_count FROM season_entry e JOIN season s ON s.id = e.season_id
+         WHERE e.user_id = 2 AND s.series_id = ? AND s.episode_group = ? ORDER BY s.number`,
       )
-      .all(seriesId);
+      .all(seriesId, DANDADAN_SEASONS_GROUP);
     expect(entries).toEqual([
       { status: 'in_progress', started_at: '2026-03-01', watched_count: 2 },
       { status: 'in_progress', started_at: '2026-03-05', watched_count: 1 },
@@ -418,7 +413,7 @@ describe('reorganizing the seasons when the ordering changes', () => {
   });
 
   it('does not touch what the user watched of the series', async () => {
-    const seriesId = await dandadanOnRegular();
+    const seriesId = await addSeries(normal, DANDADAN_ID);
     const watched = JSON.stringify({ '123': [], s1e4: [] });
     api.db
       .prepare('INSERT INTO series_episode_entry (user_id, series_id, watched) VALUES (2, ?, ?)')
@@ -427,114 +422,19 @@ describe('reorganizing the seasons when the ordering changes', () => {
     expect(api.db.prepare('SELECT watched FROM series_episode_entry').get()).toEqual({ watched });
   });
 
-  async function dandadanWithSpecialSeason(): Promise<{ seriesId: number; extra: Season }> {
-    const seriesId = await dandadanOnRegular();
+  it('keeps a season the new ordering lacks, in the ordering it belongs to', async () => {
+    const seriesId = await addSeries(normal, DANDADAN_ID);
     await addSeason(normal, 2, seriesId, { number: 5 });
-    const series = await seriesOf(normal, seriesId);
-    expect(series.tmdbEpisodeGroup).toBeNull();
-    return { seriesId, extra: series.seasons[1] as Season };
-  }
+    const extra = (await seriesOf(normal, seriesId)).seasons[1] as Season;
+    const seasonRows = () =>
+      Number((api.db.prepare('SELECT COUNT(*) AS n FROM season').get() as { n: number }).n);
+    const entries = entryCount();
 
-  it('deletes a stored season the new ordering lacks when nobody entered anything in it', async () => {
-    const { seriesId } = await dandadanWithSpecialSeason();
-    expect((await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP)).statusCode).toBe(200);
-    expect(summary(await seriesOf(normal, seriesId))).toEqual([
-      [1, 1, 12, 'planned'],
-      [2, 2, 12, 'planned'],
-    ]);
-    expect(api.db.prepare('SELECT COUNT(*) AS n FROM season').get()).toEqual({ n: 2 });
-  });
-
-  it('keeps it unlinked when the user rated it', async () => {
-    const { seriesId, extra } = await dandadanWithSpecialSeason();
-    await normal.patch(`/api/seasons/${extra.id}`, { rating: 6 });
     await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
-    expect(summary(await seriesOf(normal, seriesId))).toEqual([
-      [1, 1, 12, 'planned'],
-      [2, 2, 12, 'planned'],
-      [5, null, null, 'planned'],
-    ]);
-  });
-
-  it('keeps it when it is marked as watched', async () => {
-    const { seriesId, extra } = await dandadanWithSpecialSeason();
-    await normal.patch(`/api/seasons/${extra.id}`, { status: 'completed' });
-    await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
-    expect((await seriesOf(normal, seriesId)).seasons.map((s) => s.number)).toEqual([1, 2, 5]);
-  });
-
-  describe('going back to the regular seasons', () => {
-    async function onGroup(): Promise<{ seriesId: number; second: Season }> {
-      const seriesId = await dandadanOnRegular();
-      await ordering(normal, seriesId, DANDADAN_SEASONS_GROUP);
-      const second = (await seriesOf(normal, seriesId)).seasons[1] as Season;
-      return { seriesId, second };
-    }
-
-    function recordEpisode(seriesId: number, season: Season): void {
-      api.db
-        .prepare(
-          "INSERT OR REPLACE INTO season_episodes (season_id, episodes, source, fetched_at) VALUES (?, ?, 'tmdb', 'now')",
-        )
-        .run(
-          season.id,
-          JSON.stringify([{ number: 1, tmdbId: 777, title: 'E', airDate: '2025-07-03' }]),
-        );
-      api.db
-        .prepare('INSERT INTO series_episode_entry (user_id, series_id, watched) VALUES (2, ?, ?)')
-        .run(seriesId, JSON.stringify({ '777': [] }));
-    }
-
-    const progress = (season: Season, status: string) =>
-      api.db
-        .prepare(
-          'UPDATE season_entry SET status = ?, started_at = ?, finished_at = ?, watched_count = 1 WHERE season_id = ? AND user_id = 2',
-        )
-        .run(status, '2026-01-01', status === 'completed' ? '2026-01-02' : null, season.id);
-
-    it('leaves exactly the regular seasons when only watched episodes filled the extra ones', async () => {
-      const { seriesId, second } = await onGroup();
-      recordEpisode(seriesId, second);
-      progress(second, 'completed');
-      expect((await ordering(normal, seriesId, null)).statusCode).toBe(200);
-      expect(summary(await seriesOf(normal, seriesId))).toEqual([[1, 1, 24, 'planned']]);
-    });
-
-    it('keeps an extra season holding a status the episodes do not explain', async () => {
-      const { seriesId, second } = await onGroup();
-      recordEpisode(seriesId, second);
-      progress(second, 'completed');
-      api.db
-        .prepare('UPDATE series_episode_entry SET watched = ?')
-        .run(JSON.stringify({ '999': [] }));
-      await ordering(normal, seriesId, null);
-      expect((await seriesOf(normal, seriesId)).seasons.map((s) => s.number)).toEqual([1, 2]);
-    });
-
-    it('keeps an extra season the user rated even with episodes recorded', async () => {
-      const { seriesId, second } = await onGroup();
-      recordEpisode(seriesId, second);
-      await normal.patch(`/api/seasons/${second.id}`, { rating: 6 });
-      await ordering(normal, seriesId, null);
-      expect((await seriesOf(normal, seriesId)).seasons.map((s) => s.number)).toEqual([1, 2]);
-    });
-  });
-
-  it('keeps it when another user has data in it', async () => {
-    const seriesId = await addSeries(owner, DANDADAN_ID);
-    await addSeason(owner, 1, seriesId, { number: 5 });
-    const extra = (await seriesOf(owner, seriesId)).seasons[1] as Season;
-    api.db.prepare('INSERT INTO series_entry (user_id, series_id) VALUES (2, ?)').run(seriesId);
-    api.db
-      .prepare(
-        "INSERT INTO season_entry (user_id, season_id, finished_at) VALUES (2, ?, '2026-02-01')",
-      )
-      .run(extra.id);
-    const forced = await owner.put(`/api/series/${seriesId}/season-ordering?forAll=true`, {
-      episodeGroup: DANDADAN_SEASONS_GROUP,
-    });
-    expect(forced.statusCode).toBe(200);
-    expect((await seriesOf(owner, seriesId)).seasons.map((s) => s.number)).toEqual([1, 2, 5]);
+    expect(seasonRows()).toBe(4);
+    expect(entryCount()).toBeGreaterThanOrEqual(entries);
+    await ordering(normal, seriesId, null);
+    expect((await seriesOf(normal, seriesId)).seasons.map((s) => s.id)).toContain(extra.id);
   });
 });
 

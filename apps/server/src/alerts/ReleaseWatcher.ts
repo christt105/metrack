@@ -49,22 +49,30 @@ export class ReleaseWatcher {
     for (const series of await this.deps.store.followedSeries()) {
       if (series.tmdbId === null) continue;
       await this.check(`series:${series.id}`, now, summary, async () => {
-        const release = await this.deps.source.series(
-          series.tmdbId as number,
-          series.tmdbEpisodeGroup ?? null,
-        );
-        const reconciled = await this.deps.store.reconcileSeasons(series.id, release, local.date);
-        summary.seasonsCreated += reconciled.filter((r) => r.created).length;
-        const subjects = reconciled.map<Subject>((r) => ({
-          title: `${series.title}, season ${r.season.number}`,
-          candidate: {
-            subjectType: 'season',
-            subjectId: r.season.id,
-            releaseDate: r.airDate,
-            flatrateEs: release.flatrateEs,
-          },
-        }));
-        await this.dispatch(subjects, release.posterUrl, local.date, now, summary);
+        const own = series.tmdbEpisodeGroup ?? null;
+        let subjects: Subject[] = [];
+        for (const episodeGroup of await this.deps.store.orderings(series)) {
+          const release = await this.deps.source.series(series.tmdbId as number, episodeGroup);
+          const isOwn = episodeGroup === own;
+          const reconciled = await this.deps.store.reconcileSeasons(
+            series.id,
+            release,
+            local.date,
+            { episodeGroup, updatesNextEpisode: isOwn },
+          );
+          summary.seasonsCreated += reconciled.filter((r) => r.created).length;
+          if (!isOwn) continue;
+          subjects = reconciled.map<Subject>((r) => ({
+            title: `${series.title}, season ${r.season.number}`,
+            candidate: {
+              subjectType: 'season',
+              subjectId: r.season.id,
+              releaseDate: r.airDate,
+              flatrateEs: release.flatrateEs,
+            },
+          }));
+          await this.dispatch(subjects, release.posterUrl, local.date, now, summary);
+        }
         return subjects;
       });
     }
