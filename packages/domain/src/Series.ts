@@ -9,9 +9,9 @@ export interface Series extends Artwork {
   id: number;
   tmdbId: number | null;
   tvdbId: number | null;
-  /** The TMDB episode group whose seasons number this series; null for the regular TMDB seasons. */
+  /** The TMDB episode group suggested to whoever adds the series; it moves nobody. Null when there is none. */
   tmdbEpisodeGroup: string | null;
-  /** The ordering saved on this user's entry, with null for regular seasons. */
+  /** The ordering this user follows the series by, with null for the regular TMDB seasons. */
   entryTmdbEpisodeGroup?: string | null;
   jellyfinId: string | null;
   title: string;

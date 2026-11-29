@@ -56,7 +56,7 @@ export class SeriesIndexBuilder {
         const ordering = await loadSeriesOrdering(
           this.tmdb,
           tmdbId,
-          stored?.tmdbEpisodeGroup ?? null,
+          stored?.entryTmdbEpisodeGroup ?? null,
         );
         const known = new Set(ordering.episodes.map((episode) => episode.tmdbId));
         const unknown = watched.filter(

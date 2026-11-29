@@ -110,10 +110,11 @@ function addSeason(
   const season = Number(
     api.db
       .prepare(
-        'INSERT INTO season (series_id, number, tmdb_season_number, episode_count) VALUES (?, ?, ?, ?)',
+        'INSERT INTO season (series_id, episode_group, number, tmdb_season_number, episode_count) VALUES (?, ?, ?, ?, ?)',
       )
       .run(
         series,
+        options.episodeGroup ?? '',
         options.number ?? 1,
         options.tmdbSeasonNumber === undefined ? 1 : options.tmdbSeasonNumber,
         options.episodeCount === undefined ? 2 : options.episodeCount,
@@ -584,7 +585,7 @@ describe('GET /api/seasons/:id/episodes', () => {
       expect(api.db.prepare('SELECT * FROM season_episodes').all()).toEqual([]);
     });
 
-    it('does not move watches when the series changes group: they follow the episode ids', async () => {
+    it('does not move watches when the season changes group: they follow the episode ids', async () => {
       const regular = addSeason({ tmdbSeasonNumber: 1, episodeCount: 2 });
       storeWatches(1, regular.seriesId, { '30': [viewing] });
       handlers.set(
@@ -598,10 +599,9 @@ describe('GET /api/seasons/:id/episodes', () => {
       ]);
 
       api.db
-        .prepare('UPDATE series SET tmdb_episode_group = ? WHERE id = ?')
-        .run('grp', regular.seriesId);
-      api.db
-        .prepare('UPDATE season SET tmdb_season_number = 2, number = 2 WHERE id = ?')
+        .prepare(
+          "UPDATE season SET episode_group = 'grp', tmdb_season_number = 2, number = 2 WHERE id = ?",
+        )
         .run(regular.id);
       api.db.prepare('DELETE FROM season_episodes').run();
       handlers.set('/3/tv/episode_group/grp', groupHandler());

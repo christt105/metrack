@@ -1,4 +1,4 @@
-import type { ImageCandidate, ImageKind, MediaType, Season, Series } from '@metrack/domain';
+import type { ImageCandidate, ImageKind, MediaType, Season } from '@metrack/domain';
 import { TMDB_IMAGE_BASE, TMDB_IMAGE_HOST, type TmdbClient } from '../providers/tmdb/TmdbClient.js';
 import type { TmdbImage } from '../providers/tmdb/TmdbImage.js';
 import type { ImageProvider } from './ImageProvider.js';
@@ -50,7 +50,7 @@ export class TmdbImageProvider implements ImageProvider {
     if (subject.type === 'season' && kind === 'cover' && subject.series.tmdbId !== null) {
       const tmdbId = subject.series.tmdbId;
       const [own, shared] = await Promise.all([
-        this.seasonPosters(tmdbId, subject.series, subject.entity),
+        this.seasonPosters(tmdbId, subject.entity),
         this.seriesPosters(tmdbId),
       ]);
       return [...own, ...shared];
@@ -66,13 +66,9 @@ export class TmdbImageProvider implements ImageProvider {
     }
   }
 
-  private async seasonPosters(
-    tmdbId: number,
-    series: Series,
-    season: Season,
-  ): Promise<TmdbImage[]> {
+  private async seasonPosters(tmdbId: number, season: Season): Promise<TmdbImage[]> {
     try {
-      const number = await this.tmdbSeasonOf(series, season);
+      const number = await this.tmdbSeasonOf(season);
       if (number === null) return [];
       return (await this.client.seasonImages(tmdbId, number)).posters ?? [];
     } catch {
@@ -81,10 +77,10 @@ export class TmdbImageProvider implements ImageProvider {
   }
 
   /** The regular TMDB season the season's episodes fall in: with an episode group, the one its first episode has. */
-  private async tmdbSeasonOf(series: Series, season: Season): Promise<number | null> {
+  private async tmdbSeasonOf(season: Season): Promise<number | null> {
     const number = season.tmdbSeasonNumber ?? season.number;
-    if (series.tmdbEpisodeGroup === null) return number;
-    const group = await this.client.episodeGroup(series.tmdbEpisodeGroup);
+    if (!season.episodeGroup) return number;
+    const group = await this.client.episodeGroup(season.episodeGroup);
     const first = group.groups?.find((g) => g.order === number)?.episodes?.[0];
     return first?.season_number ?? null;
   }

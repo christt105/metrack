@@ -66,8 +66,7 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
             deps.tmdb,
             sources.series,
             sources.seasons,
-            deps.cache,
-            new SeasonRefresher(deps.tmdb, sources.seasons, deps.images, deps.seasonEpisodes),
+            new SeasonRefresher(deps.tmdb, sources.seasons, deps.images),
             seasonEpisodes,
           ),
         }

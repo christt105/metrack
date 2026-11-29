@@ -7,6 +7,7 @@ import {
 import { emptySeason } from '../media/emptyEntities.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
+import type { ReconcileOrdering } from './ReconcileOrdering.js';
 import type { ReconciledSeason } from './ReconciledSeason.js';
 import type { SeriesRelease } from './SeriesRelease.js';
 
@@ -17,18 +18,19 @@ function addDays(date: string, days: number): string {
 }
 
 /**
- * Links the seasons a source announces to the local seasons of a series and creates the ones that are
- * new. A season is linked by its stored provider number first, then by the date of its first episode,
+ * Links the seasons a source announces to the local seasons of one ordering of a series and creates the ones that
+ * are new in that ordering. The other orderings are neither read nor written. A season is linked by its stored provider number first, then by the date of its first episode,
  * never by number alone, so a season that Jellyfin numbers differently is not duplicated. Only seasons
  * released recently or still to come are created, so seasons missing locally from long ago are left alone.
- * Seasons without a date are not announced yet and are ignored. The next episode the source announces is
- * stored on the series, numbered by the local season it belongs to when there is one, and cleared when the
- * source announces none.
+ * Seasons without a date are not announced yet and are ignored. When `ordering` says so, the next episode the
+ * source announces is stored on the series, numbered by the local season it belongs to when there is one, and
+ * cleared when the source announces none.
  */
 export async function reconcileSeasons(
   seriesId: number,
   release: SeriesRelease,
   today: string,
+  ordering: ReconcileOrdering,
   repositories: {
     series: SeriesRepository;
     seasons: SeasonRepository;
@@ -56,7 +58,7 @@ export async function reconcileSeasons(
     episodeCount: s.episodeCount ?? 0,
     ...(s.name === null ? {} : { title: s.name }),
   }));
-  const local = await seasons.listCatalogBySeries(seriesId);
+  const local = await seasons.listByOrdering(seriesId, ordering.episodeGroup);
   const result: ReconciledSeason[] = [];
   const unlinkedLocal: Season[] = [];
   const pending: number[] = [];
@@ -116,6 +118,7 @@ export async function reconcileSeasons(
     const created = await seasons.create({
       ...emptySeason(),
       seriesId,
+      episodeGroup: ordering.episodeGroup,
       number,
       tmdbSeasonNumber: provider.number,
       title: source.title ?? provider.name,
@@ -125,6 +128,7 @@ export async function reconcileSeasons(
     });
     result.push({ season: created, airDate: provider.airDate, created: true });
   }
+  if (!ordering.updatesNextEpisode) return result;
   await series.updateCatalog(seriesId, {
     nextEpisode:
       next === null

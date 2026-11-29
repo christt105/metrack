@@ -187,6 +187,7 @@ describe('POST /api/connector/users/{id}/seasons', () => {
       await repositories.seasons.create({
         ...emptySeason(),
         seriesId: show.id,
+        episodeGroup: 'lupin-group',
         number: 1,
         tmdbSeasonNumber: 1,
         firstAirDate: '2021-01-08',

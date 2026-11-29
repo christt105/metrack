@@ -1,5 +1,5 @@
 import {
-  DELETE_SERIES_FILLER_SQL,
+  DELETE_ORDERING_FILLER_SQL,
   INSERT_SEASON_FILLER_SQL,
   SELECT_SEASON_FILLER_SQL,
   seasonFillerFromRow,
@@ -18,9 +18,13 @@ export class D1SeasonFillerRepository implements SeasonFillerRepository {
     return row ? seasonFillerFromRow(row) : undefined;
   }
 
-  async replaceForSeries(seriesId: number, seasons: readonly SeasonFiller[]): Promise<void> {
+  async replaceForOrdering(
+    seriesId: number,
+    episodeGroup: string | null,
+    seasons: readonly SeasonFiller[],
+  ): Promise<void> {
     await this.db.batch([
-      statement(this.db, DELETE_SERIES_FILLER_SQL, [seriesId]),
+      statement(this.db, DELETE_ORDERING_FILLER_SQL, [seriesId, episodeGroup ?? '']),
       ...seasons.map((season) =>
         statement(this.db, INSERT_SEASON_FILLER_SQL, seasonFillerToRow(season)),
       ),

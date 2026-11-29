@@ -9,6 +9,4 @@ export interface SeasonEpisodesRepository {
   listForUser(userId: number): Promise<SeasonEpisodes[]>;
   /** Inserts or replaces the catalog of the season. */
   put(catalog: SeasonEpisodes): Promise<void>;
-  /** Drops the catalogs of every season of the series, so each is fetched again the next time it is opened. */
-  deleteForSeries(seriesId: number): Promise<void>;
 }

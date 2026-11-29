@@ -101,8 +101,9 @@ export class FillerService {
       );
     }
     if (persist) {
-      await this.deps.stored.replaceForSeries(
+      await this.deps.stored.replaceForOrdering(
         seriesId,
+        owned[0]?.episodeGroup ?? series.entryTmdbEpisodeGroup ?? null,
         seasons.map((season) => ({
           seasonId: season.seasonId,
           slug: found.slug,

@@ -1,6 +1,5 @@
 import type { Row } from './Row.js';
 import type { RowValues } from './RowValues.js';
-import type { SqlStatement } from './SqlStatement.js';
 
 /**
  * How one media type is stored as a shared catalog row (`table`) plus one personal entry per user
@@ -14,8 +13,6 @@ export interface MediaTableSpec<T extends { id: number }> {
   entryColumns: readonly string[];
   /** Columns on both rows whose personal value starts as a copy of the catalog value. */
   entryDefaultsFromCatalog?: readonly string[];
-  catalogDefault?: { column: string; sourceColumn: string; sql: string };
-  catalogChangeStatements?(id: number, before: Row, after: RowValues): readonly SqlStatement[];
   catalogKeys: readonly (readonly string[])[];
   relatedDeletes: readonly string[];
   ownable: boolean;

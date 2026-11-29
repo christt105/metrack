@@ -247,7 +247,6 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
-    const related = this.spec.catalogChangeStatements?.(id, before, catalog) ?? [];
     omitUnchangedOrdering(this.spec, before, catalog, entry);
     this.atomically(() => {
       this.db
@@ -259,7 +258,6 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
            WHERE user_id = ? AND ${this.key} = ?`,
         )
         .run(...Object.values(entry), JSON.stringify(overrides), userId, id);
-      for (const { sql, params } of related) this.db.prepare(sql).run(...params);
     });
   }
 

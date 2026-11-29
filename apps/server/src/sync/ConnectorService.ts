@@ -17,6 +17,7 @@ import type { AlertUser } from '../alerts/AlertUser.js';
 import type { FollowedTitle } from '../alerts/FollowedTitle.js';
 import type { ReconcileSeasonsRequest } from '../alerts/ReconcileSeasonsRequest.js';
 import type { ReconcileSeasonsResponse } from '../alerts/ReconcileSeasonsResponse.js';
+import { followedSeriesTitles } from '../alerts/followedSeriesTitles.js';
 import { reconcileSeasons } from '../alerts/reconcileSeasons.js';
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
@@ -91,7 +92,7 @@ export class ConnectorService {
       const { movies, series } = this.deps.targets;
       return {
         ntfyTopic,
-        series: followed(await series.listFollowed()),
+        series: followed(followedSeriesTitles(await series.listFollowed())),
         movies: followed(await movies.listFollowed()),
         alerts: await this.deps.alerts.allKeys(),
       };
@@ -101,12 +102,14 @@ export class ConnectorService {
   /** Links and creates the seasons a series' release data announces, as `reconcileSeasons` does at home. */
   reconcile(userId: number, request: ReconcileSeasonsRequest): Promise<ReconcileSeasonsResponse> {
     return this.deps.scope.run(userId, async () => {
-      if (!(await this.deps.targets.series.get(request.seriesId))) throw ApiError.notFound();
+      const stored = await this.deps.targets.series.get(request.seriesId);
+      if (!stored) throw ApiError.notFound();
       try {
         const seasons = await reconcileSeasons(
           request.seriesId,
           request.release,
           request.today,
+          { episodeGroup: stored.entryTmdbEpisodeGroup ?? null, updatesNextEpisode: true },
           this.deps.targets,
         );
         return { seasons };

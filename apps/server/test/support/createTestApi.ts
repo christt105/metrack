@@ -140,14 +140,15 @@ export async function createTestApi(
     source: new TmdbMovieSource(tmdb),
     lifecycle: movieLifecycle,
   });
+  const refresher = new SeasonRefresher(tmdb, seasons, store);
   cache.register('series', {
     repository: series,
-    source: new TmdbSeriesSource(tmdb, new SeasonRefresher(tmdb, seasons, store, seasonEpisodes)),
+    source: new TmdbSeriesSource(tmdb, refresher),
     lifecycle: seriesLifecycle,
   });
   const titleProviders = new TitleProviders();
   titleProviders.register(new TmdbMovieProvider(tmdb, movies, cache));
-  titleProviders.register(new TmdbSeriesProvider(tmdb, series, seasons, cache, store));
+  titleProviders.register(new TmdbSeriesProvider(tmdb, series, refresher, cache));
   const imageProviders: ImageProvider[] = [
     new TmdbImageProvider(tmdb),
     new SteamGridDbImageProvider(new SteamGridDbClient(fetchFn, 'token')),

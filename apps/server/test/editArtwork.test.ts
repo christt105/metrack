@@ -139,7 +139,11 @@ describe('image candidates', () => {
       })
     ).json();
     await api.series.updateCatalog(series.id, { tmdbEpisodeGroup: 'g1' });
-    const season = await insertSeason(api, series.id, { number: 2, tmdbSeasonNumber: 2 });
+    const season = await insertSeason(api, series.id, {
+      number: 2,
+      tmdbSeasonNumber: 2,
+      episodeGroup: 'g1',
+    });
     const covers = (await call('GET', `/api/seasons/${season.id}/images/cover`)).json();
     expect(covers.candidates.map((c: { url: string }) => c.url)).toEqual([
       `${IMG}/s1.jpg`,

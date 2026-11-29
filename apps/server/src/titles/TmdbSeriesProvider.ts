@@ -1,18 +1,16 @@
 import type { EntityRef, SearchResult } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
-import type { ImageStore } from '../images/ImageStore.js';
-import { emptySeason, emptySeries } from '../media/emptyEntities.js';
+import { emptySeries } from '../media/emptyEntities.js';
 import type { MetadataCache } from '../metadata/MetadataCache.js';
-import { clean, emptyToNull, imageUrl } from '../providers/tmdb/mapTitle.js';
+import { mapGroupSeasons } from '../providers/tmdb/mapGroupSeasons.js';
+import { mapRegularSeasons } from '../providers/tmdb/mapRegularSeasons.js';
+import { clean, emptyToNull } from '../providers/tmdb/mapTitle.js';
 import type { TmdbClient } from '../providers/tmdb/TmdbClient.js';
-import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
+import type { SeasonRefresher } from '../seasons/SeasonRefresher.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
-import { mapConcurrent } from './mapConcurrent.js';
 import { parseNumericId } from './parseExternalId.js';
 import type { TitleProvider } from './TitleProvider.js';
 import { TMDB_POSTER_PREVIEW, yearFrom } from './tmdbPreview.js';
-
-const COVER_DOWNLOADS = 4;
 
 export class TmdbSeriesProvider implements TitleProvider {
   readonly type = 'series';
@@ -21,9 +19,8 @@ export class TmdbSeriesProvider implements TitleProvider {
   constructor(
     private readonly client: TmdbClient,
     private readonly series: SeriesRepository,
-    private readonly seasons: SeasonRepository,
+    private readonly refresher: SeasonRefresher,
     private readonly cache: MetadataCache,
-    private readonly images: ImageStore,
   ) {}
 
   async search(query: string, year: number | null): Promise<SearchResult[]> {
@@ -43,7 +40,11 @@ export class TmdbSeriesProvider implements TitleProvider {
     );
   }
 
-  /** Creates the series and one planned season per TMDB season (specials are skipped). */
+  /**
+   * Creates the series and, in the ordering the user starts in (the group the series suggests, or the regular
+   * seasons), one planned season per TMDB season (specials are skipped); the rows other users already have in that
+   * ordering are reused.
+   */
   async add(externalId: string): Promise<EntityRef> {
     const tmdbId = parseNumericId(externalId);
     const existing = await this.series.findByTmdbId(tmdbId);
@@ -58,41 +59,18 @@ export class TmdbSeriesProvider implements TitleProvider {
       tmdbId,
       title: details.name ?? `TMDB ${tmdbId}`,
     });
-    const wanted = (details.seasons ?? []).filter((season) => season.season_number >= 1);
-    const urls = [
-      ...new Set(wanted.map((season) => imageUrl(season.poster_path)).filter((u) => u !== null)),
-    ];
-    const covers = new Map(
-      await mapConcurrent(
-        urls,
-        COVER_DOWNLOADS,
-        async (url) => [url, await this.download(url)] as const,
-      ),
-    );
-    for (const season of wanted) {
-      const poster = imageUrl(season.poster_path);
-      await this.seasons.create({
-        ...emptySeason(),
-        seriesId: series.id,
-        number: season.season_number,
-        tmdbSeasonNumber: season.season_number,
-        title: emptyToNull(season.name),
-        overview: clean(season.overview),
-        firstAirDate: emptyToNull(season.air_date ?? undefined),
-        episodeCount: season.episode_count ?? null,
-        cover: poster ? (covers.get(poster) ?? null) : null,
-      });
+    let group = series.entryTmdbEpisodeGroup ?? null;
+    let provider = mapRegularSeasons(details.seasons);
+    if (group !== null) {
+      try {
+        provider = mapGroupSeasons(await this.client.episodeGroup(group));
+      } catch {
+        group = null;
+        await this.series.update(series.id, { entryTmdbEpisodeGroup: null });
+      }
     }
+    await this.refresher.ensureOrdering(series, group, provider);
     await this.cache.refresh('series', series.id, true, { pinStored: false });
     return { type: 'series', id: series.id };
-  }
-
-  private async download(url: string | null): Promise<string | null> {
-    if (!url) return null;
-    try {
-      return await this.images.reference(url);
-    } catch {
-      return null;
-    }
   }
 }
