@@ -1,6 +1,4 @@
 import {
-  normalizePlatforms,
-  steamPlatforms,
   isLinkedImageUrl,
   type EntityRef,
   type SearchResult,
@@ -117,7 +115,7 @@ export class IgdbGameProvider implements TitleProvider {
       banner: linked(steam?.banner ?? igdbImageUrl(game.screenshots?.[0]?.url, 'screenshot_huge')),
       steamGridDbId: null,
       entry,
-      platforms: steamPlatforms(names(game.platforms)),
+      platforms: ['PC'],
     });
     await this.artwork.markPending(ref.id);
     return ref;
@@ -164,7 +162,7 @@ export class IgdbGameProvider implements TitleProvider {
       genres: names(game.genres),
       developer:
         game.involved_companies?.find((c) => c.developer && c.company?.name)?.company?.name ?? null,
-      platforms: artwork.platforms ?? normalizePlatforms(names(game.platforms)),
+      platforms: artwork.platforms ?? [],
       cover: artwork.cover,
       banner: artwork.banner,
       ...artwork.entry,

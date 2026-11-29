@@ -2,8 +2,6 @@
 export const KNOWN_PLATFORMS = [
   'PC',
   'Steam Deck',
-  'Mac',
-  'Linux',
   'Switch',
   'PS5',
   'PS4',

@@ -338,6 +338,13 @@ describe('POST /api/steam/apply', () => {
     expect(
       api.db.prepare("SELECT COUNT(*) AS n FROM videogame WHERE steam_appid = '40'").get()?.n,
     ).toBe(1);
+    const platforms = api.db
+      .prepare(
+        "SELECT steam_appid AS app, platforms FROM videogame WHERE steam_appid IN ('50', '70')",
+      )
+      .all();
+    expect(platforms).toHaveLength(2);
+    for (const row of platforms) expect(row.platforms).toBe('["PC"]');
   });
 
   it('is idempotent: repeating a batch adds nothing and changes nothing', async () => {
