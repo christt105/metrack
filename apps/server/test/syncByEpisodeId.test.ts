@@ -177,7 +177,7 @@ describe('syncing by TMDB episode id', () => {
       [1, 1, 'completed', 2, '2026-10-24'],
       [2, 2, 'completed', 1, '2026-10-24'],
     ]);
-    expect(seasons[1]?.title).toBeNull();
+    expect(seasons[1]).toMatchObject({ title: null, episodeGroup: GROUP });
   });
 
   it('records all three Jellyfin seasons in the single regular TMDB season, and is idempotent', async () => {

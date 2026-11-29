@@ -7,8 +7,9 @@ import type { Row } from '../mapping/Row.js';
 import type { RowValues } from '../mapping/RowValues.js';
 import type { SqlValue } from '../mapping/SqlValue.js';
 import {
-  findCatalogSql,
-  insertSql,
+  findCatalog,
+  insertCatalog,
+  insertEntry,
   MAX_IDS_PER_QUERY,
   placeholders,
   qualifyColumn,
@@ -20,6 +21,7 @@ import {
   assignments,
   changedColumns,
   ownedCatalog,
+  omitUnchangedOrdering,
   parseOverrides,
   releasedCatalog,
   splitRow,
@@ -53,29 +55,17 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
   async create(input: Omit<T, 'id'>): Promise<T> {
     const { catalog, entry } = this.split(this.spec.toRow(input));
     const userId = this.scope.userId();
-    const entryColumns = Object.keys(entry);
     const existing = await this.findCatalogRow(catalog);
+    const { sql, params } = insertEntry(this.spec, entry, userId, existing);
     let id: number;
     if (existing !== undefined) {
-      await execute(
-        this.db,
-        insertSql(this.entryTable, ['user_id', this.key, ...entryColumns]),
-        userId,
-        existing,
-        ...Object.values(entry),
-      );
+      await execute(this.db, sql, ...params);
       id = existing;
     } else {
-      const owned = ownedCatalog(this.spec, catalog, userId);
-      const columns = ['user_id', this.key, ...entryColumns];
-      const marks = ['?', 'last_insert_rowid()', ...entryColumns.map(() => '?')];
+      const insert = insertCatalog(this.spec, ownedCatalog(this.spec, catalog, userId));
       const [inserted] = await this.db.batch([
-        statement(this.db, insertSql(this.table, Object.keys(owned)), Object.values(owned)),
-        statement(
-          this.db,
-          `INSERT INTO ${this.entryTable} (${columns.join(', ')}) VALUES (${marks.join(', ')})`,
-          [userId, ...Object.values(entry)],
-        ),
+        statement(this.db, insert.sql, insert.params),
+        statement(this.db, sql, params),
       ]);
       id = Number(inserted?.meta.last_row_id);
     }
@@ -113,17 +103,17 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     if (changed.length > 0 && !options.allowSharedCatalog && (await this.sharedWithOthers(id))) {
       throw new SharedCatalogError(this.table, changed);
     }
-    await this.write(id, next, nextOverrides);
+    await this.write(id, next, nextOverrides, row);
     return this.require(id);
   }
 
   async updateCatalog(id: number, patch: Partial<Omit<T, 'id'>>): Promise<T> {
-    const { base, overrides } = await this.requireStored(id);
+    const { base, overrides, row } = await this.requireStored(id);
     const before = this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>));
     const after = this.split(this.spec.toRow({ ...withoutId(base), ...patch } as Omit<T, 'id'>));
     const personal = changedColumns(before.entry, after.entry);
     if (personal.length > 0) throw new Error(`Not catalog columns: ${personal.join(', ')}`);
-    await this.write(id, { catalog: after.catalog, entry: before.entry }, overrides);
+    await this.write(id, { catalog: after.catalog, entry: before.entry }, overrides, row);
     return this.require(id);
   }
 
@@ -153,19 +143,24 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
   }
 
   async override(id: number, fields: Partial<Omit<T, 'id'>>): Promise<T> {
-    const { base, overrides } = await this.requireStored(id);
-    await this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), {
-      ...overrides,
-      ...fields,
-    });
+    const { base, overrides, row } = await this.requireStored(id);
+    await this.write(
+      id,
+      this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)),
+      {
+        ...overrides,
+        ...fields,
+      },
+      row,
+    );
     return this.require(id);
   }
 
   async clearOverride(id: number, field: string): Promise<T> {
-    const { base, overrides } = await this.requireStored(id);
+    const { base, overrides, row } = await this.requireStored(id);
     const next = { ...overrides };
     delete next[field];
-    await this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), next);
+    await this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), next, row);
     return this.require(id);
   }
 
@@ -263,13 +258,9 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
 
   private async findCatalogRow(catalog: RowValues): Promise<number | undefined> {
     for (const columns of this.spec.catalogKeys) {
-      const values = columns.map((column) => catalog[column]);
-      if (values.some((value) => value === null || value === undefined)) continue;
-      const row = await queryFirst(
-        this.db,
-        findCatalogSql(this.spec, columns),
-        ...(values as SqlValue[]),
-      );
+      const lookup = findCatalog(this.spec, columns, catalog);
+      if (!lookup) continue;
+      const row = await queryFirst(this.db, lookup.sql, ...lookup.params);
       if (row) return Number(row.id);
     }
     return undefined;
@@ -279,9 +270,13 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     id: number,
     values: { catalog: RowValues; entry: RowValues },
     overrides: Record<string, unknown>,
+    before: Row,
   ): Promise<void> {
     const userId = this.scope.userId();
-    const catalog = releasedCatalog(this.spec, values.catalog);
+    const catalog = { ...releasedCatalog(this.spec, values.catalog) };
+    const entry = { ...values.entry };
+    const related = this.spec.catalogChangeStatements?.(id, before, catalog) ?? [];
+    omitUnchangedOrdering(this.spec, before, catalog, entry);
     await this.db.batch([
       statement(this.db, `UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`, [
         ...Object.values(catalog),
@@ -289,14 +284,15 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
       ]),
       statement(
         this.db,
-        `UPDATE ${this.entryTable} SET ${assignments(values.entry)}, overrides = ?
+        `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?
            WHERE user_id = ? AND ${this.key} = ?`,
-        [...Object.values(values.entry), JSON.stringify(overrides), userId, id],
+        [...Object.values(entry), JSON.stringify(overrides), userId, id],
       ),
+      ...related.map(({ sql, params }) => statement(this.db, sql, params)),
     ]);
   }
 
   private split(values: RowValues): { catalog: RowValues; entry: RowValues } {
-    return splitRow(this.entryColumns, values);
+    return splitRow(this.entryColumns, values, this.spec.entryDefaultsFromCatalog);
   }
 }

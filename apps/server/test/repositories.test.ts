@@ -7,6 +7,7 @@ import {
   type Tracking,
 } from '@metrack/domain';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
+import { FixedUserScope } from '../src/users/FixedUserScope.js';
 import { createBackends } from './support/backends.js';
 import { OWNER_SCOPE } from './support/ownerScope.js';
 import type { StorageHarness } from './support/StorageHarness.js';
@@ -304,6 +305,56 @@ describe.each(backends)('$name repositories', (backend) => {
           [1, 1],
           [2, null],
         ],
+      );
+    });
+  });
+
+  describe('episode ordering', () => {
+    it('copies the stored suggestion into each new series entry and reuses seasons in that group', async () => {
+      const grouped = await repos.series.create(
+        newSeries({ tmdbId: 123, tmdbEpisodeGroup: 'group' }),
+      );
+      expect(grouped.entryTmdbEpisodeGroup).toBe('group');
+      const first = await repos.seasons.create(newSeason(grouped.id, 1));
+      expect(first.episodeGroup).toBe('group');
+
+      await harness.run("INSERT INTO user (id, name, created_at) VALUES (2, 'Other', 'now')");
+      const other = harness.repositories(new FixedUserScope(2));
+      const added = await other.series.create(newSeries({ tmdbId: 123 }));
+      expect(added).toMatchObject({
+        id: grouped.id,
+        tmdbEpisodeGroup: 'group',
+        entryTmdbEpisodeGroup: 'group',
+      });
+      expect((await other.seasons.create(newSeason(added.id, 1))).id).toBe(first.id);
+
+      await repos.series.updateCatalog(grouped.id, { tmdbEpisodeGroup: 'new-group' });
+      expect(await other.series.get(added.id)).toMatchObject({
+        tmdbEpisodeGroup: 'new-group',
+        entryTmdbEpisodeGroup: 'group',
+      });
+      expect(await other.seasons.get(first.id)).toMatchObject({ episodeGroup: 'new-group' });
+      const second = await other.seasons.create(newSeason(added.id, 2));
+      expect(second.episodeGroup).toBe('new-group');
+      await other.seasons.update(second.id, { number: 3 });
+      expect(await other.seasons.get(second.id)).toMatchObject({
+        number: 3,
+        episodeGroup: 'new-group',
+      });
+    });
+
+    it('maps regular seasons to null and distinguishes them from the same number in a group', async () => {
+      const regular = await repos.series.create(newSeries({ tmdbId: 123 }));
+      expect(regular.entryTmdbEpisodeGroup).toBeNull();
+      const first = await repos.seasons.create(newSeason(regular.id, 1));
+      expect(first.episodeGroup).toBeNull();
+      const alternate = await repos.seasons.create(
+        newSeason(regular.id, 1, { episodeGroup: 'group' }),
+      );
+      expect(alternate.id).not.toBe(first.id);
+      expect(alternate.episodeGroup).toBe('group');
+      await expect(repos.seasons.create(newSeason(regular.id, 1))).rejects.toThrow(
+        /UNIQUE constraint failed/,
       );
     });
   });

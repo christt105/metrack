@@ -50,7 +50,12 @@ export class EpisodeGroupService {
     options: UpdateOptions = {},
   ): Promise<void> {
     const series = await this.require(seriesId);
-    if (series.tmdbEpisodeGroup === episodeGroup) return;
+    if (series.tmdbEpisodeGroup === episodeGroup) {
+      if (series.entryTmdbEpisodeGroup !== episodeGroup) {
+        await this.series.update(seriesId, { entryTmdbEpisodeGroup: episodeGroup });
+      }
+      return;
+    }
     if (episodeGroup !== null) {
       const list = await this.client.episodeGroups(series.tmdbId as number);
       if (!(list.results ?? []).some((g) => g.id === episodeGroup)) {
@@ -61,7 +66,11 @@ export class EpisodeGroupService {
       }
     }
     const provider = await this.refresher.providerSeasons(series.tmdbId as number, episodeGroup);
-    const updated = await this.series.update(seriesId, { tmdbEpisodeGroup: episodeGroup }, options);
+    const updated = await this.series.update(
+      seriesId,
+      { tmdbEpisodeGroup: episodeGroup, entryTmdbEpisodeGroup: episodeGroup },
+      options,
+    );
     await this.refresher.reorganize(updated, provider);
     await this.episodes.recomputeSeries(seriesId);
     await this.cache.refresh('series', seriesId, true);
