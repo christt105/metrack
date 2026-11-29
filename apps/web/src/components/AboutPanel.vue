@@ -28,6 +28,15 @@ const REPOSITORY = 'https://github.com/christt105/metrack';
       </a>
     </p>
     <p data-test="tmdb-notice">{{ messages.about.tmdbNotice }}</p>
+    <p data-test="tvdb-notice">
+      {{ messages.about.tvdbPrefix }}
+      <a href="https://thetvdb.com" target="_blank" rel="noopener noreferrer">{{
+        messages.about.tvdb
+      }}</a>. {{ messages.about.tvdbSuffix }}
+      <a href="https://thetvdb.com/subscribe" target="_blank" rel="noopener noreferrer">{{
+        messages.about.tvdbSubscribe
+      }}</a>.
+    </p>
     <p class="muted" data-test="credits">
       {{ messages.about.credits }}
       <a href="https://www.igdb.com" target="_blank" rel="noopener noreferrer">{{

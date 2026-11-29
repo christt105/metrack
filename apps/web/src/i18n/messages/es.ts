@@ -438,7 +438,9 @@ export const es: Messages = {
     loadingCandidates: 'Buscando imágenes...',
     noCandidates: 'No hay imágenes disponibles. Puede que el título necesite un id de proveedor.',
     close: 'Cerrar',
-    providerFailed: (provider: string, error: string) => `${provider}: ${error}`,
+    providerLabel: (provider: string) => (provider === 'tvdb' ? 'TheTVDB' : provider),
+    providerFailed: (provider: string, error: string) =>
+      `${provider === 'tvdb' ? 'TheTVDB' : provider}: ${error}`,
     choose: 'Usar esta imagen',
     ownTitle: 'Tu propia imagen',
     upload: 'Subir un archivo',
@@ -626,6 +628,10 @@ export const es: Messages = {
     steam: 'Steam',
     steamGridDb: 'SteamGridDB',
     animeFillerList: 'AnimeFillerList',
+    tvdbPrefix: 'Metadata provided by',
+    tvdb: 'TheTVDB',
+    tvdbSuffix: 'Please consider adding missing information or',
+    tvdbSubscribe: 'subscribing',
   },
   settings: {
     sections: 'Secciones de ajustes',

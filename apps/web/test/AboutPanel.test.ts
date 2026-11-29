@@ -15,6 +15,12 @@ describe('AboutPanel', () => {
     const logo = wrapper.get('[data-test="tmdb-logo"]');
     expect(logo.attributes('alt')).toBe('TMDB');
     expect(logo.element.closest('a')?.getAttribute('href')).toBe('https://www.themoviedb.org');
+    const tvdb = wrapper.get('[data-test="tvdb-notice"]');
+    expect(tvdb.text()).toBe(
+      'Metadata provided by TheTVDB. Please consider adding missing information or subscribing.',
+    );
+    expect(tvdb.find('a[href="https://thetvdb.com"]').text()).toBe('TheTVDB');
+    expect(tvdb.find('a[href="https://thetvdb.com/subscribe"]').exists()).toBe(true);
     const credits = wrapper.get('[data-test="credits"]');
     expect(credits.text()).toContain('Data and images from');
     for (const host of ['igdb.com', 'openlibrary.org', 'steampowered.com', 'steamgriddb.com']) {

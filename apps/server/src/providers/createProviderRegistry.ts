@@ -1,6 +1,7 @@
 import type { ImageProvider } from '../artwork/ImageProvider.js';
 import { OpenLibraryImageProvider } from '../artwork/OpenLibraryImageProvider.js';
 import { TmdbImageProvider } from '../artwork/TmdbImageProvider.js';
+import { TvdbImageProvider } from '../artwork/TvdbImageProvider.js';
 import type { Config } from '../config/Config.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { ImageStore } from '../images/ImageStore.js';
@@ -16,9 +17,10 @@ import { TmdbSeriesProvider } from '../titles/TmdbSeriesProvider.js';
 import { OpenLibraryClient } from './openlibrary/OpenLibraryClient.js';
 import { fakeTmdbFetch } from './fakeTmdbFetch.js';
 import { TmdbClient } from './tmdb/TmdbClient.js';
+import { TvdbClient } from './tvdb/TvdbClient.js';
 
 export function createProviderRegistry(
-  config: Pick<Config, 'tmdbApiKey' | 'tmdbLanguage' | 'openLibraryLanguage'>,
+  config: Pick<Config, 'tmdbApiKey' | 'tmdbLanguage' | 'openLibraryLanguage' | 'tvdb'>,
   fetchFn: FetchFn,
   repositories: Pick<
     Repositories,
@@ -55,6 +57,8 @@ export function createProviderRegistry(
     );
     imageProviders.push(new TmdbImageProvider(tmdb));
   }
+
+  if (config.tvdb) imageProviders.push(new TvdbImageProvider(new TvdbClient(fetchFn, config.tvdb)));
 
   if (gameProviders.image) imageProviders.push(gameProviders.image);
   if (gameProviders.title) titleProviders.register(gameProviders.title);

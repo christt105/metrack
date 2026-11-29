@@ -41,6 +41,16 @@ describe('loadConfig', () => {
     expect(config.mirrorWebUrl).toBe('http://lan:8100');
   });
 
+  it('reads TheTVDB credentials only when TVDB_API_KEY is set, with an optional PIN', () => {
+    expect(loadConfig({}).tvdb).toBeUndefined();
+    expect(loadConfig({ TVDB_PIN: '1' }).tvdb).toBeUndefined();
+    expect(loadConfig({ TVDB_API_KEY: 'k' }).tvdb).toEqual({ apiKey: 'k', pin: undefined });
+    expect(loadConfig({ TVDB_API_KEY: 'k', TVDB_PIN: '1234' }).tvdb).toEqual({
+      apiKey: 'k',
+      pin: '1234',
+    });
+  });
+
   it('reads the Google client when both parts are set and fails when only one is', () => {
     expect(loadConfig({}).google).toBeUndefined();
     expect(loadConfig({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }).google).toEqual({
