@@ -59,22 +59,26 @@ describe('ImagePicker', () => {
     expect(wrapper.find('[data-test="own-url"]').exists()).toBe(false);
   });
 
-  it('labels TVDB candidates and failures as TheTVDB', async () => {
+  it('shows each provider in its own section with its count and failure', async () => {
+    const candidate = (provider: string, n: number, language: string | null) => ({
+      provider,
+      url: `https://img.test/${provider}${n}.jpg`,
+      thumbUrl: `https://img.test/${provider}${n}_t.jpg`,
+      width: 680,
+      height: 1000,
+      score: null,
+      language,
+    });
     const api = {
       images: {
         imageCandidates: vi.fn().mockResolvedValue({
           candidates: [
-            {
-              provider: 'tvdb',
-              url: 'https://artworks.thetvdb.com/a.jpg',
-              thumbUrl: 'https://artworks.thetvdb.com/a_t.jpg',
-              width: 680,
-              height: 1000,
-              score: null,
-              language: 'en',
-            },
+            candidate('tvdb', 1, 'en'),
+            candidate('tmdb', 1, 'en'),
+            candidate('tmdb', 2, null),
+            candidate('tmdb', 3, 'ja'),
           ],
-          failures: [{ provider: 'tvdb', error: 'down' }],
+          failures: [{ provider: 'steamgriddb', error: 'down' }],
         }),
       },
     };
@@ -82,8 +86,48 @@ describe('ImagePicker', () => {
       [sessionKey as symbol]: sessionOf('normal'),
     });
     await flushPromises();
-    expect(wrapper.get('.candidate small').text()).toContain('TheTVDB');
-    expect(wrapper.get('.candidate img').attributes('alt')).toBe('TheTVDB');
-    expect(wrapper.get('.notice').text()).toBe('TheTVDB: down');
+    const sections = wrapper.findAll('section.provider');
+    expect(sections.map((section) => section.attributes('data-test'))).toEqual([
+      'provider-tmdb',
+      'provider-tvdb',
+      'provider-steamgriddb',
+    ]);
+    expect(sections[0]!.get('h3').text()).toContain('TMDB');
+    expect(sections[0]!.get('[data-test="provider-count"]').text()).toBe('2');
+    expect(sections[1]!.get('h3').text()).toContain('TheTVDB');
+    expect(sections[2]!.get('.notice').text()).toBe('SteamGridDB: down');
+    expect(wrapper.findAll('.notice')).toHaveLength(1);
+
+    await wrapper.get('[data-test="language-all"]').trigger('click');
+    expect(wrapper.get('[data-test="provider-tmdb"] [data-test="provider-count"]').text()).toBe(
+      '3',
+    );
+  });
+
+  it('falls back to every language when the default filter leaves nothing', async () => {
+    const api = {
+      images: {
+        imageCandidates: vi.fn().mockResolvedValue({
+          candidates: [
+            {
+              provider: 'tmdb',
+              url: 'https://img.test/a.jpg',
+              thumbUrl: 'https://img.test/a_t.jpg',
+              width: null,
+              height: null,
+              score: null,
+              language: 'ja',
+            },
+          ],
+          failures: [],
+        }),
+      },
+    };
+    const { wrapper } = await mountWithApi(ImagePicker, api, props, {
+      [sessionKey as symbol]: sessionOf('normal'),
+    });
+    await flushPromises();
+    expect(wrapper.findAll('.candidate')).toHaveLength(1);
+    expect(wrapper.get('[data-test="language-all"]').attributes('aria-pressed')).toBe('true');
   });
 });
