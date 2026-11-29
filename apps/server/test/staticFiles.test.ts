@@ -38,7 +38,7 @@ describe('web app files', () => {
     }
   });
 
-  it('serves files with validators and the index for every other address', async () => {
+  it('serves files with validators and the index for app routes', async () => {
     const app = setup();
     const file = await app.inject({ method: 'GET', url: '/assets/app.js' });
     expect(file.statusCode).toBe(200);
@@ -51,6 +51,13 @@ describe('web app files', () => {
     const deep = await app.inject({ method: 'GET', url: '/movies/3' });
     expect(deep.statusCode).toBe(200);
     expect(deep.body).toBe('<html>home</html>');
+  });
+
+  it('returns a JSON 404 for missing app assets', async () => {
+    const app = setup();
+    const missing = await app.inject({ method: 'GET', url: '/assets/missing.js' });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ error: 'Not found', code: 'not_found' });
   });
 
   it('serves the manifest and the service worker with their types and no long cache', async () => {
