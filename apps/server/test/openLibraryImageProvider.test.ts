@@ -68,6 +68,83 @@ describe('OpenLibraryImageProvider', () => {
     });
   });
 
+  describe('with an ISBN', () => {
+    const isbnUrl = 'https://covers.openlibrary.org/b/isbn/9788491747666.json';
+    const withIsbn = (openLibraryId: string | null) =>
+      ({
+        type: 'book',
+        entity: { id: 1, ...emptyBook(), openLibraryId, isbn: '978-84-9174-766-6' },
+      }) as const;
+
+    function isbnFetch(routes: Record<string, object>, isbnResponse: () => Response): FetchFn {
+      const base = pathFetch(routes).fetch;
+      return ((input: string | URL, init?: RequestInit) =>
+        input.toString() === isbnUrl
+          ? Promise.resolve(isbnResponse())
+          : base(input, init)) as FetchFn;
+    }
+
+    const found = () =>
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'https://covers.openlibrary.org/b/id/3.json' },
+      });
+    const routes = {
+      [WORK]: { covers: [5] },
+      [EDITIONS]: {
+        entries: [
+          { covers: [2], languages: [{ key: '/languages/spa' }] },
+          { covers: [3], languages: [{ key: '/languages/eng' }] },
+        ],
+      },
+    };
+
+    it('puts the ISBN cover first and drops its duplicates', async () => {
+      const candidates = await provider(isbnFetch(routes, found)).candidates(withIsbn('OL1W'));
+      expect(candidates.map((c) => [c.url, c.language])).toEqual([
+        [`${COVER}/3-L.jpg?default=false`, 'en'],
+        [`${COVER}/2-L.jpg?default=false`, 'es'],
+        [`${COVER}/5-L.jpg?default=false`, null],
+      ]);
+    });
+
+    it('leaves the language empty when no edition has the ISBN cover', async () => {
+      const lone = () =>
+        new Response(null, {
+          status: 302,
+          headers: { Location: 'https://covers.openlibrary.org/b/id/99.json' },
+        });
+      const candidates = await provider(isbnFetch(routes, lone)).candidates(withIsbn('OL1W'));
+      expect(candidates[0]).toMatchObject({
+        url: `${COVER}/99-L.jpg?default=false`,
+        language: null,
+      });
+      expect(candidates).toHaveLength(4);
+    });
+
+    it('offers only the ISBN cover for a book without an Open Library id', async () => {
+      const candidates = await provider(isbnFetch({}, found)).candidates(withIsbn(null));
+      expect(candidates.map((c) => c.url)).toEqual([`${COVER}/3-L.jpg?default=false`]);
+    });
+
+    it('keeps the edition covers when the ISBN lookup finds nothing or fails', async () => {
+      const expected = [
+        `${COVER}/2-L.jpg?default=false`,
+        `${COVER}/5-L.jpg?default=false`,
+        `${COVER}/3-L.jpg?default=false`,
+      ];
+      for (const answer of [
+        () => new Response('{}', { status: 404 }),
+        () => {
+          throw new Error('offline');
+        },
+      ]) {
+        const candidates = await provider(isbnFetch(routes, answer)).candidates(withIsbn('OL1W'));
+        expect(candidates.map((c) => c.url)).toEqual(expected);
+      }
+    });
+  });
+
   it('owns https covers.openlibrary.org urls only', () => {
     const p = provider(pathFetch({}).fetch);
     expect(p.owns(`${COVER}/1-L.jpg`)).toBe(true);
