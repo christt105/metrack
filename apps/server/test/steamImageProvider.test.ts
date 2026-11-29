@@ -40,8 +40,8 @@ describe('SteamImageProvider', () => {
     const [candidate] = await provider.candidates(game('1145360'), 'banner');
     expect(candidate).toMatchObject({
       url: `${CDN}/library_hero.jpg`,
-      width: 3840,
-      height: 1240,
+      width: 1920,
+      height: 620,
     });
   });
 

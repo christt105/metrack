@@ -5,7 +5,7 @@ import type { ImageSubject } from './ImageSubject.js';
 
 const SIZES = {
   cover: { width: 600, height: 900 },
-  banner: { width: 3840, height: 1240 },
+  banner: { width: 1920, height: 620 },
 } as const;
 
 /** Offers the official Steam library cover and hero of a game with a Steam app id. It needs no key and makes no request. */
