@@ -19,13 +19,13 @@ describe('createProviderRegistry', () => {
       label: 'with TMDB credentials',
       apiKey: 'test-key',
       tmdbProvider: 'tmdb',
-      imageNames: ['tmdb', 'steamgriddb', 'openlibrary'],
+      imageNames: ['tmdb', 'steam', 'steamgriddb', 'openlibrary'],
     },
     {
       label: 'without TMDB credentials',
       apiKey: undefined,
       tmdbProvider: undefined,
-      imageNames: ['steamgriddb', 'openlibrary'],
+      imageNames: ['steam', 'steamgriddb', 'openlibrary'],
     },
   ])('registers providers $label', ({ apiKey, tmdbProvider, imageNames }) => {
     const db = openTestDatabase();
@@ -67,8 +67,12 @@ describe('createProviderRegistry', () => {
   });
 
   it.each([
-    { label: 'with a TheTVDB key', tvdb: { apiKey: 'k' }, names: ['tmdb', 'tvdb', 'openlibrary'] },
-    { label: 'without a TheTVDB key', tvdb: undefined, names: ['tmdb', 'openlibrary'] },
+    {
+      label: 'with a TheTVDB key',
+      tvdb: { apiKey: 'k' },
+      names: ['tmdb', 'tvdb', 'steam', 'openlibrary'],
+    },
+    { label: 'without a TheTVDB key', tvdb: undefined, names: ['tmdb', 'steam', 'openlibrary'] },
   ])('registers the TheTVDB images only $label', ({ tvdb, names }) => {
     const db = openTestDatabase();
     const dir = mkdtempSync(join(tmpdir(), 'metrack-provider-registry-'));
