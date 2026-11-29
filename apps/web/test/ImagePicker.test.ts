@@ -104,6 +104,32 @@ describe('ImagePicker', () => {
     );
   });
 
+  it('labels Hardcover candidates as Hardcover', async () => {
+    const api = {
+      images: {
+        imageCandidates: vi.fn().mockResolvedValue({
+          candidates: [
+            {
+              provider: 'hardcover',
+              url: 'https://assets.hardcover.app/editions/1/a.jpg',
+              thumbUrl: 'https://assets.hardcover.app/editions/1/a.jpg',
+              width: 1357,
+              height: 2066,
+              score: null,
+              language: 'es',
+            },
+          ],
+          failures: [],
+        }),
+      },
+    };
+    const { wrapper } = await mountWithApi(ImagePicker, api, props, {
+      [sessionKey as symbol]: sessionOf('normal'),
+    });
+    await flushPromises();
+    expect(wrapper.get('[data-test="provider-hardcover"] h3').text()).toContain('Hardcover');
+  });
+
   it('falls back to every language when the default filter leaves nothing', async () => {
     const api = {
       images: {

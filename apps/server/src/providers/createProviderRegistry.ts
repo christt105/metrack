@@ -1,5 +1,6 @@
 import { MetrackImageProvider } from '../artwork/MetrackImageProvider.js';
 import type { ImageProvider } from '../artwork/ImageProvider.js';
+import { HardcoverImageProvider } from '../artwork/HardcoverImageProvider.js';
 import { OpenLibraryImageProvider } from '../artwork/OpenLibraryImageProvider.js';
 import { SteamImageProvider } from '../artwork/SteamImageProvider.js';
 import { TmdbImageProvider } from '../artwork/TmdbImageProvider.js';
@@ -16,13 +17,17 @@ import type { TitleProvider } from '../titles/TitleProvider.js';
 import { TitleProviders } from '../titles/TitleProviders.js';
 import { TmdbMovieProvider } from '../titles/TmdbMovieProvider.js';
 import { TmdbSeriesProvider } from '../titles/TmdbSeriesProvider.js';
+import { HardcoverClient } from './hardcover/HardcoverClient.js';
 import { OpenLibraryClient } from './openlibrary/OpenLibraryClient.js';
 import { fakeTmdbFetch } from './fakeTmdbFetch.js';
 import { TmdbClient } from './tmdb/TmdbClient.js';
 import { TvdbClient } from './tvdb/TvdbClient.js';
 
 export function createProviderRegistry(
-  config: Pick<Config, 'tmdbApiKey' | 'tmdbLanguage' | 'openLibraryLanguage' | 'tvdb'>,
+  config: Pick<
+    Config,
+    'tmdbApiKey' | 'tmdbLanguage' | 'openLibraryLanguage' | 'tvdb' | 'hardcover'
+  >,
   fetchFn: FetchFn,
   repositories: Pick<
     Repositories,
@@ -70,6 +75,14 @@ export function createProviderRegistry(
   const openLibrary = new OpenLibraryClient(fetchFn, config.openLibraryLanguage);
   titleProviders.register(new OpenLibraryBookProvider(openLibrary, books, imageStore));
   imageProviders.push(new OpenLibraryImageProvider(openLibrary));
+  if (config.hardcover) {
+    imageProviders.push(
+      new HardcoverImageProvider(
+        new HardcoverClient(fetchFn, config.hardcover),
+        config.openLibraryLanguage,
+      ),
+    );
+  }
   imageProviders.push(new MetrackImageProvider(imageStore));
 
   return { metadataCache, titleProviders, imageProviders, tmdb };

@@ -444,6 +444,7 @@ export const es: Messages = {
       steam: 'Steam',
       steamgriddb: 'SteamGridDB',
       openlibrary: 'Open Library',
+      hardcover: 'Hardcover',
       metrack: 'De otros usuarios',
     } as Record<string, string>,
     providerLabel(provider: string): string {
@@ -652,6 +653,7 @@ export const es: Messages = {
     credits: 'Datos e imágenes de',
     igdb: 'IGDB',
     openLibrary: 'Open Library',
+    hardcover: 'Hardcover',
     steam: 'Steam',
     steamGridDb: 'SteamGridDB',
     animeFillerList: 'AnimeFillerList',
