@@ -282,7 +282,6 @@ export { isAnimatedGenres } from './filler/isAnimatedGenres.js';
 export { KNOWN_PLATFORMS } from './platforms/KNOWN_PLATFORMS.js';
 export { canonicalPlatform } from './platforms/canonicalPlatform.js';
 export { normalizePlatforms } from './platforms/normalizePlatforms.js';
-export { steamPlatforms } from './platforms/steamPlatforms.js';
 export type { NextEpisodeSeries } from './api/NextEpisodeSeries.js';
 export type { NextEpisodeSeason } from './api/NextEpisodeSeason.js';
 export type { NextEpisodeTarget } from './api/NextEpisodeTarget.js';

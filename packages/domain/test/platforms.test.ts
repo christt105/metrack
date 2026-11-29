@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalPlatform, normalizePlatforms, steamPlatforms } from '../src/index.js';
+import { canonicalPlatform, normalizePlatforms } from '../src/index.js';
 
 describe('platforms', () => {
   it('collapses equivalent spellings into one canonical name', () => {
@@ -21,11 +21,9 @@ describe('platforms', () => {
     ]);
   });
 
-  it('turns the Steam Deck of a Steam import into PC', () => {
-    expect(steamPlatforms(['Steam Deck', 'PC (Microsoft Windows)', 'Switch'])).toEqual([
-      'PC',
-      'Switch',
-    ]);
-    expect(normalizePlatforms(['Steam Deck'])).toEqual(['Steam Deck']);
+  it('folds Mac and Linux into PC', () => {
+    expect(canonicalPlatform('macOS')).toBe('PC');
+    expect(canonicalPlatform('Linux')).toBe('PC');
+    expect(normalizePlatforms(['Windows', 'Mac', 'Linux', 'Switch'])).toEqual(['PC', 'Switch']);
   });
 });
