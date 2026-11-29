@@ -1,6 +1,7 @@
 import type { AccountDeletionService } from '../account/AccountDeletionService.js';
 import type { EditServices } from '../api/EditServices.js';
 import type { Config } from '../config/Config.js';
+import type { FetchFn } from '../http/FetchFn.js';
 import type { ImageStore } from '../images/ImageStore.js';
 import type { MetadataCache } from '../metadata/MetadataCache.js';
 import type { Logger } from '../notify/Logger.js';
@@ -13,6 +14,7 @@ import type { ScheduledTick } from './ScheduledTick.js';
 export interface WorkerServices {
   config: Config;
   logger: Logger;
+  fetchFn: FetchFn;
   scope: UserScope;
   repositories: Repositories;
   imageStore: ImageStore;

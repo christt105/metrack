@@ -10,6 +10,19 @@ test('opens a public profile and its movie review without signing in', async ({ 
   await expect(page).toHaveURL(/\/u\/biblioteca-de-prueba\/movie\/\d+/);
   await expect(page.getByRole('heading', { name: PUBLIC_MOVIE })).toBeVisible();
   await expect(page.getByText(PUBLIC_REVIEW, { exact: true })).toBeVisible();
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'website');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    'content',
+    new RegExp(PUBLIC_MOVIE),
+  );
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
+    'content',
+    `@${PUBLIC_HANDLE}`,
+  );
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+    'content',
+    new RegExp(PUBLIC_REVIEW),
+  );
 });
 
 test('publishes a linked RSS feed containing the completed movie', async ({ page }) => {

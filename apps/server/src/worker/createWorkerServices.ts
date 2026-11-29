@@ -2,9 +2,11 @@ import { AccountDeletionService } from '../account/AccountDeletionService.js';
 import { createEditServices } from '../api/createEditServices.js';
 import { SteamGridDbImageProvider } from '../artwork/SteamGridDbImageProvider.js';
 import { loadConfig } from '../config/loadConfig.js';
+import type { FetchFn } from '../http/FetchFn.js';
 import { ImageStore } from '../images/ImageStore.js';
 import { R2ImageBlobStore } from '../images/R2ImageBlobStore.js';
 import { WebpValidatingEncoder } from '../images/WebpValidatingEncoder.js';
+import { FakeMovieProvider } from '../providers/FakeMovieProvider.js';
 import { createProviderRegistry } from '../providers/createProviderRegistry.js';
 import { IgdbClient } from '../providers/igdb/IgdbClient.js';
 import { SteamGridDbClient } from '../providers/steamgriddb/SteamGridDbClient.js';
@@ -33,6 +35,15 @@ export function createWorkerServices(
 ): WorkerServices {
   const config = loadConfig({ ...stringsOf(env), IMAGE_ENCODED_BY: 'client' });
   const logger = { info: console.log, error: console.error };
+  const fakeProviders = env.METRACK_FAKE_PROVIDERS === 'true';
+  const fetchForWorker: FetchFn = fakeProviders
+    ? (input) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        const message = `Worker test mode blocked an outgoing request to ${url.origin}`;
+        logger.error(message);
+        return Promise.reject(new Error(message));
+      }
+    : workerFetch;
   const scope = new AsyncUserScope();
   const repositories = createD1Repositories(env.DB, scope);
   const { movies, series, seasons, videogames, books, unlinked } = repositories;
@@ -40,7 +51,7 @@ export function createWorkerServices(
   const imageStore = new ImageStore(
     repositories.images,
     new R2ImageBlobStore(env.IMAGES),
-    workerFetch,
+    fetchForWorker,
     () => new Date(),
     {
       encoder: new WebpValidatingEncoder({
@@ -55,28 +66,29 @@ export function createWorkerServices(
     },
   );
   const steamGridDb = config.steamGridDbToken
-    ? new SteamGridDbClient(workerFetch, config.steamGridDbToken)
+    ? new SteamGridDbClient(fetchForWorker, config.steamGridDbToken)
     : null;
-  const igdbClient = config.igdb && new IgdbClient(workerFetch, config.igdb);
+  const igdbClient = config.igdb && new IgdbClient(fetchForWorker, config.igdb);
   const igdbGames =
     igdbClient &&
     new IgdbGameProvider(igdbClient, videogames, imageStore, steamGridDb, repositories.gameArtwork);
   const { metadataCache, titleProviders, imageProviders, tmdb } = createProviderRegistry(
     config,
-    workerFetch,
+    fetchForWorker,
     repositories,
     imageStore,
     {
       title: igdbGames,
       image: steamGridDb ? new SteamGridDbImageProvider(steamGridDb) : undefined,
     },
+    fakeProviders ? new FakeMovieProvider(movies) : undefined,
   );
   const gameArtwork =
     igdbClient &&
     new GameArtworkBackfill(repositories.gameArtwork, imageStore, igdbClient, steamGridDb, logger);
   const steam = createSteamServices(
     config.steamApiKey,
-    workerFetch,
+    fetchForWorker,
     videogames,
     repositories.settings,
     igdbClient &&
@@ -103,7 +115,7 @@ export function createWorkerServices(
     episodeWatches: repositories.episodeWatches,
     titleProviders,
     imageProviders,
-    fetchFn: workerFetch,
+    fetchFn: fetchForWorker,
   });
 
   const accountDeletion = new AccountDeletionService(
@@ -117,6 +129,7 @@ export function createWorkerServices(
   return {
     config,
     logger,
+    fetchFn: fetchForWorker,
     scope,
     repositories,
     imageStore,

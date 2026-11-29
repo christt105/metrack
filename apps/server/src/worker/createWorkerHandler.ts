@@ -37,7 +37,15 @@ export function createWorkerHandler(): {
 
   return {
     fetch(request, env, context) {
-      const path = new URL(request.url).pathname;
+      const { hostname, pathname: path } = new URL(request.url);
+      if (
+        (env.DEV_LOGIN === 'true' || env.METRACK_FAKE_PROVIDERS === 'true') &&
+        hostname !== 'localhost' &&
+        hostname !== '127.0.0.1'
+      ) {
+        console.error(`Worker test mode is restricted to loopback (received host ${hostname})`);
+        return new Response('Internal Server Error', { status: 500 });
+      }
       if (path.startsWith('/assets/')) return serveAsset(request, env);
       if (env.ASSETS && isAppPath(path)) return serveApp(request, env);
       const current = servicesFor(env);

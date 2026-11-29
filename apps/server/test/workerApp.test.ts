@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { Miniflare } from 'miniflare';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
 import { createWorkerApp } from '../src/worker/createWorkerApp.js';
+import { createWorkerServices } from '../src/worker/createWorkerServices.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import { WorkerUrlGuard } from '../src/worker/WorkerUrlGuard.js';
 import { solidImage } from './support/sampleImages.js';
@@ -54,18 +55,55 @@ describe('Worker assets and image limits', () => {
   };
   const context = {} as never;
 
-  it('serves a hit under /assets as it is', async () => {
+  it('serves a hit under /assets as it is on a public host', async () => {
     const { env, requested } = asset(
       new Response('console.log(1)', { headers: { 'content-type': 'text/javascript' } }),
     );
     const response = await createWorkerHandler().fetch(
-      new Request('http://localhost/assets/app.js'),
+      new Request('https://worker.example/assets/app.js'),
       env,
       context,
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('console.log(1)');
     expect(requested).toEqual(['/assets/app.js']);
+  });
+
+  it.each(['DEV_LOGIN', 'METRACK_FAKE_PROVIDERS'])(
+    'rejects requests to a public host when %s is enabled',
+    async (flag) => {
+      const { env, requested } = asset(new Response('asset'));
+      env[flag] = 'true';
+      const worker = createWorkerHandler();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        for (const path of ['/', '/assets/app.js', '/u/test/', '/api/auth/dev-users']) {
+          const response = await worker.fetch(
+            new Request(`https://worker.example${path}`),
+            env,
+            context,
+          );
+          expect(response.status).toBe(500);
+        }
+        expect(error).toHaveBeenCalledTimes(4);
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('worker.example'));
+        expect(requested).toEqual([]);
+      } finally {
+        error.mockRestore();
+      }
+    },
+  );
+
+  it.each(['localhost', '127.0.0.1'])('accepts test mode on %s', async (host) => {
+    const { env } = asset(new Response('asset'));
+    env.DEV_LOGIN = 'true';
+    env.METRACK_FAKE_PROVIDERS = 'true';
+    const response = await createWorkerHandler().fetch(
+      new Request(`http://${host}:4321/assets/app.js`),
+      env,
+      context,
+    );
+    expect(response.status).toBe(200);
   });
 
   it('answers a missing asset with an uncached JSON 404, never index.html', async () => {
@@ -97,6 +135,27 @@ describe('Worker assets and image limits', () => {
 const auth = { authorization: `Bearer ${SECRET}` };
 
 describe('Worker app over D1 and R2', () => {
+  it('blocks outgoing HTTP requests with fake providers enabled', async () => {
+    const env = {
+      DB: await miniflare.getD1Database('DB'),
+      IMAGES: await miniflare.getR2Bucket('IMAGES'),
+      METRACK_FAKE_PROVIDERS: 'true',
+    } as unknown as WorkerEnv;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+    try {
+      const { fetchFn } = createWorkerServices(env);
+      await expect(fetchFn('https://provider.example/search')).rejects.toThrow(
+        'Worker test mode blocked an outgoing request to https://provider.example',
+      );
+      expect(fetch).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledOnce();
+    } finally {
+      error.mockRestore();
+      fetch.mockRestore();
+    }
+  });
+
   it('reports the schema version from the applied migrations table', async () => {
     const response = await app.request('http://localhost/api/health');
     expect(response.status).toBe(503);
