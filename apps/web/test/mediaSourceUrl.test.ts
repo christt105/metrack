@@ -10,7 +10,7 @@ describe('mediaSourceUrl', () => {
   });
 
   it('uses the series id and provider season number, including season zero', () => {
-    const parent = { tmdbId: 42, tmdbEpisodeGroup: null };
+    const parent = { tmdbId: 42, entryTmdbEpisodeGroup: null };
     expect(mediaSourceUrl('seasons', { tmdbSeasonNumber: 0 }, parent)).toBe(
       'https://www.themoviedb.org/tv/42/season/0',
     );
@@ -20,7 +20,11 @@ describe('mediaSourceUrl', () => {
 
   it('links grouped seasons to the series because group order differs from TMDB numbering', () => {
     expect(
-      mediaSourceUrl('seasons', { tmdbSeasonNumber: 3 }, { tmdbId: 42, tmdbEpisodeGroup: 'group' }),
+      mediaSourceUrl(
+        'seasons',
+        { tmdbSeasonNumber: 3 },
+        { tmdbId: 42, entryTmdbEpisodeGroup: 'group' },
+      ),
     ).toBe('https://www.themoviedb.org/tv/42');
   });
 

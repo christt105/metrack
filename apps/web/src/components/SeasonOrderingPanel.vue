@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { EpisodeGroupOptions } from '@metrack/domain';
-import { sessionKey } from '../auth/sessionKey';
-import { ApiRequestError } from '../api/ApiRequestError';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
-import { saveForAll } from '../logic/saveForAll';
 import ErrorNotice from './ErrorNotice.vue';
 import ManageDisclosure from './ManageDisclosure.vue';
 
@@ -14,7 +11,6 @@ const props = defineProps<{ seriesId: number; hasUnlinkedSeasons: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const api = useApi();
-const session = inject(sessionKey, null);
 const options = ref<EpisodeGroupOptions | null>(null);
 const chosen = ref('');
 const loading = ref(false);
@@ -60,24 +56,15 @@ async function apply(): Promise<void> {
   busy.value = true;
   error.value = null;
   try {
-    await saveForAll(
-      (saveOptions) =>
-        api.seasons.setSeasonOrdering(
-          props.seriesId,
-          chosen.value === REGULAR ? null : chosen.value,
-          saveOptions,
-        ),
-      session?.user.value?.role === 'owner',
-      () => window.confirm(messages.ordering.confirmForAll),
+    await api.seasons.setSeasonOrdering(
+      props.seriesId,
+      chosen.value === REGULAR ? null : chosen.value,
     );
     options.value = null;
     emit('changed');
     await load();
   } catch (cause) {
-    error.value =
-      cause instanceof ApiRequestError && cause.code === 'catalog_shared'
-        ? new Error(messages.ordering.sharedNotice)
-        : cause;
+    error.value = cause;
   } finally {
     busy.value = false;
   }

@@ -1,10 +1,6 @@
-import { fakeApi } from './fakeApi';
 import { flushPromises } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EpisodeGroupOptions, User } from '@metrack/domain';
-import { ApiRequestError } from '../src/api/ApiRequestError';
-import { Session } from '../src/auth/Session';
-import { sessionKey } from '../src/auth/sessionKey';
+import { describe, expect, it, vi } from 'vitest';
+import type { EpisodeGroupOptions } from '@metrack/domain';
 import SeasonOrderingPanel from '../src/components/SeasonOrderingPanel.vue';
 import { mountWithApi } from './mountWithApi';
 
@@ -17,21 +13,12 @@ const OPTIONS: EpisodeGroupOptions = {
   ],
 };
 
-function sessionOf(role: User['role']): Record<symbol, unknown> {
-  const session = new Session(fakeApi({}));
-  session.signedIn({ id: 1, name: 'U', email: null, role });
-  return { [sessionKey as symbol]: session };
-}
-
-afterEach(() => vi.unstubAllGlobals());
-
 describe('SeasonOrderingPanel', () => {
   it('preselects the suggested group and says why', async () => {
     const { wrapper } = await mountWithApi(
       SeasonOrderingPanel,
       { seasons: { episodeGroups: vi.fn().mockResolvedValue(OPTIONS) } },
       { seriesId: 7, hasUnlinkedSeasons: true },
-      sessionOf('normal'),
     );
     await flushPromises();
     expect(wrapper.text()).toContain('"Seasons" ordering has them');
@@ -49,7 +36,6 @@ describe('SeasonOrderingPanel', () => {
       SeasonOrderingPanel,
       { seasons: { episodeGroups } },
       { seriesId: 7, hasUnlinkedSeasons: false },
-      sessionOf('normal'),
     );
     await flushPromises();
     expect(episodeGroups).not.toHaveBeenCalled();
@@ -67,53 +53,25 @@ describe('SeasonOrderingPanel', () => {
       SeasonOrderingPanel,
       { seasons: { episodeGroups: vi.fn().mockResolvedValue(OPTIONS), setSeasonOrdering } },
       { seriesId: 7, hasUnlinkedSeasons: true },
-      sessionOf('normal'),
     );
     await flushPromises();
     await wrapper.find('form').trigger('submit');
     await flushPromises();
-    expect(setSeasonOrdering).toHaveBeenCalledWith(7, 'seasons', {});
+    expect(setSeasonOrdering).toHaveBeenCalledWith(7, 'seasons');
     expect(wrapper.emitted('changed')).toHaveLength(1);
   });
 
-  it('asks the owner before changing a series other users have, then applies it for everyone', async () => {
-    const confirm = vi.fn().mockReturnValue(true);
-    vi.stubGlobal('confirm', confirm);
-    const setSeasonOrdering = vi
-      .fn()
-      .mockRejectedValueOnce(new ApiRequestError('shared', 409, 'catalog_shared'))
-      .mockResolvedValueOnce({});
+  it('shows the error when TMDB refuses the ordering', async () => {
+    const setSeasonOrdering = vi.fn().mockRejectedValue(new Error('TMDB has no such group'));
     const { wrapper } = await mountWithApi(
       SeasonOrderingPanel,
       { seasons: { episodeGroups: vi.fn().mockResolvedValue(OPTIONS), setSeasonOrdering } },
       { seriesId: 7, hasUnlinkedSeasons: true },
-      sessionOf('owner'),
     );
     await flushPromises();
     await wrapper.find('form').trigger('submit');
     await flushPromises();
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('every user who has this series'));
-    expect(setSeasonOrdering).toHaveBeenLastCalledWith(7, 'seasons', { forAll: true });
-  });
-
-  it('tells a normal user that only the owner can change a shared series', async () => {
-    const confirm = vi.fn();
-    vi.stubGlobal('confirm', confirm);
-    const setSeasonOrdering = vi
-      .fn()
-      .mockRejectedValue(new ApiRequestError('shared', 409, 'catalog_shared'));
-    const { wrapper } = await mountWithApi(
-      SeasonOrderingPanel,
-      { seasons: { episodeGroups: vi.fn().mockResolvedValue(OPTIONS), setSeasonOrdering } },
-      { seriesId: 7, hasUnlinkedSeasons: true },
-      sessionOf('normal'),
-    );
-    await flushPromises();
-    await wrapper.find('form').trigger('submit');
-    await flushPromises();
-    expect(confirm).not.toHaveBeenCalled();
-    expect(wrapper.find('[role="alert"]').text()).toContain(
-      'only the owner can change its ordering',
-    );
+    expect(wrapper.find('[role="alert"]').text()).toContain('TMDB has no such group');
+    expect(wrapper.emitted('changed')).toBeUndefined();
   });
 });

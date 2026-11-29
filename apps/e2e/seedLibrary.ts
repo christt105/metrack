@@ -6,12 +6,15 @@ import {
 } from '../server/src/media/emptyEntities.js';
 import type { Repositories } from '../server/src/storage/repositories/Repositories.js';
 import type { UserScope } from '../server/src/users/UserScope.js';
+import { FAKE_SERIES_TMDB_ID } from '../server/src/providers/fakeTmdbFixtures.js';
 import { OWNER_ID } from '../server/src/users/OWNER_ID.js';
 import {
   EDIT_MOVIE,
   FOLLOWED_SERIES,
   GAME,
   NEXT_EPISODE,
+  ORDERED_REVIEW,
+  ORDERED_SERIES,
   OWNER_NAME,
   PUBLIC_HANDLE,
   PUBLIC_MOVIE,
@@ -79,7 +82,22 @@ export async function seedLibrary(
   for (const project of projects) {
     for (const retry of [0, 1]) {
       const user = await users.create({ name: writeUser(project, retry), email: null });
-      await scope.run(user.id, () => movies.create({ ...emptyMovie(), title: EDIT_MOVIE }));
+      await scope.run(user.id, async () => {
+        await movies.create({ ...emptyMovie(), title: EDIT_MOVIE });
+        const ordered = await series.create({
+          ...emptySeries(),
+          tmdbId: FAKE_SERIES_TMDB_ID,
+          title: ORDERED_SERIES,
+        });
+        await seasons.create({
+          ...emptySeason(),
+          seriesId: ordered.id,
+          tmdbSeasonNumber: 1,
+          episodeCount: 24,
+          rating: 5,
+          review: ORDERED_REVIEW,
+        });
+      });
     }
   }
 }

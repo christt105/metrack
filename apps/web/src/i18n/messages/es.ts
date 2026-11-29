@@ -414,10 +414,19 @@ export const es: Messages = {
       `Esta serie tiene temporadas que TMDB no conoce. El orden «${name}» de TMDB sí las tiene.`,
     loading: 'Buscando los órdenes que tiene TMDB...',
     none: 'TMDB no tiene otro orden para esta serie.',
-    confirmForAll:
-      'Otros usuarios también tienen esta serie. Esto la cambia para todos los que la tienen. ¿Continuar?',
-    sharedNotice:
-      'Otros usuarios tienen esta serie, así que solo el propietario puede cambiar su orden.',
+    otherOrderings: {
+      regular: 'las temporadas normales',
+      group: 'otro orden de temporadas',
+      ratings: (n: number) => (n === 1 ? '1 nota' : `${n} notas`),
+      reviews: (n: number) => (n === 1 ? '1 reseña' : `${n} reseñas`),
+      tags: (n: number) => (n === 1 ? '1 etiqueta' : `${n} etiquetas`),
+      list: (parts: string[]) =>
+        parts.length < 2
+          ? parts.join('')
+          : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`,
+      summary: (what: string, where: string) => `Tienes ${what} en ${where}.`,
+      switch: 'Cambiar a ese orden',
+    },
   },
   artwork: {
     fromSeries: 'De la serie',
