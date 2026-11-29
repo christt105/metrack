@@ -385,9 +385,19 @@ export const en = {
       `This series has seasons that TMDB does not know. TMDB's "${name}" ordering has them.`,
     loading: 'Looking for the orderings TMDB has...',
     none: 'TMDB has no other ordering for this series.',
-    confirmForAll:
-      'Other users have this series too. This changes it for every user who has this series. Continue?',
-    sharedNotice: 'Other users have this series, so only the owner can change its ordering.',
+    otherOrderings: {
+      regular: 'the regular seasons',
+      group: 'another season order',
+      ratings: (n: number) => (n === 1 ? '1 rating' : `${n} ratings`),
+      reviews: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
+      tags: (n: number) => (n === 1 ? '1 tag' : `${n} tags`),
+      list: (parts: string[]) =>
+        parts.length < 2
+          ? parts.join('')
+          : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`,
+      summary: (what: string, where: string) => `You have ${what} in ${where}.`,
+      switch: 'Switch to it',
+    },
   },
   artwork: {
     fromSeries: 'From the series',

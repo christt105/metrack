@@ -57,14 +57,7 @@ export class SeasonsApi {
     return this.transport.request('GET', `/series/${seriesId}/episode-groups`);
   }
 
-  setSeasonOrdering(
-    seriesId: number,
-    episodeGroup: string | null,
-    options: { forAll?: boolean } = {},
-  ): Promise<Detail<'series'>> {
-    const query = options.forAll ? '?forAll=true' : '';
-    return this.transport.request('PUT', `/series/${seriesId}/season-ordering${query}`, {
-      episodeGroup,
-    });
+  setSeasonOrdering(seriesId: number, episodeGroup: string | null): Promise<Detail<'series'>> {
+    return this.transport.request('PUT', `/series/${seriesId}/season-ordering`, { episodeGroup });
   }
 }

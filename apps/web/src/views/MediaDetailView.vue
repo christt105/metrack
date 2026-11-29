@@ -24,6 +24,7 @@ import SteamAchievements from '../components/SteamAchievements.vue';
 import SkipFiller from '../components/SkipFiller.vue';
 import RestartSeries from '../components/RestartSeries.vue';
 import SeasonList from '../components/SeasonList.vue';
+import SeasonOrderingNotices from '../components/SeasonOrderingNotices.vue';
 import UnmatchedEpisodes from '../components/UnmatchedEpisodes.vue';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
@@ -214,6 +215,13 @@ watch(
       :tmdb-id="unmatchedSource.tmdbId"
       :known-seasons="unmatchedSource.known"
       :only="unmatchedSource.only"
+    />
+
+    <SeasonOrderingNotices
+      v-if="series && series.otherOrderings?.length"
+      :series-id="series.id"
+      :notices="series.otherOrderings"
+      @changed="load"
     />
 
     <SeasonList v-if="series" :seasons="series.seasons" :series-cover="series.cover" />

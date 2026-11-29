@@ -14,6 +14,7 @@ import { TitleProviders } from '../titles/TitleProviders.js';
 import { TmdbMovieProvider } from '../titles/TmdbMovieProvider.js';
 import { TmdbSeriesProvider } from '../titles/TmdbSeriesProvider.js';
 import { OpenLibraryClient } from './openlibrary/OpenLibraryClient.js';
+import { fakeTmdbFetch } from './fakeTmdbFetch.js';
 import { TmdbClient } from './tmdb/TmdbClient.js';
 
 export function createProviderRegistry(
@@ -34,7 +35,8 @@ export function createProviderRegistry(
 
   if (fakeProvider) {
     titleProviders.register(fakeProvider);
-    return { metadataCache, titleProviders, imageProviders, tmdb: undefined };
+    const tmdb = new TmdbClient(fakeTmdbFetch, { apiKey: 'fake', language: 'es-ES' });
+    return { metadataCache, titleProviders, imageProviders, tmdb };
   }
 
   const tmdb = config.tmdbApiKey
