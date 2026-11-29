@@ -22,6 +22,7 @@ import { UserSyncServices } from './sync/UserSyncServices.js';
 import { createUserMirrorQueues } from './mirror/createUserMirrorQueues.js';
 import { TimerScheduler } from './jobs/TimerScheduler.js';
 import { createProviderRegistry } from './providers/createProviderRegistry.js';
+import { FakeMovieProvider } from './providers/FakeMovieProvider.js';
 import { IgdbClient } from './providers/igdb/IgdbClient.js';
 import { SteamGridDbClient } from './providers/steamgriddb/SteamGridDbClient.js';
 import { HomeReleaseStore } from './alerts/HomeReleaseStore.js';
@@ -58,6 +59,11 @@ import { openDatabase } from './storage/sqlite/openDatabase.js';
 import { createSqliteRepositories } from './storage/sqlite/createSqliteRepositories.js';
 
 const config = loadConfig(process.env);
+const fakeProviders = process.env.METRACK_FAKE_PROVIDERS === 'true';
+const fetchForServer: typeof fetch = fakeProviders
+  ? (request) =>
+      Promise.reject(new Error(`Network access is disabled in fake provider mode: ${request}`))
+  : fetch;
 const logger = { info: console.log, error: console.error };
 const notifier = createNotifier(config.ntfy, logger);
 const db = openDatabase(join(config.dataDir, 'metrack.db'));
@@ -80,28 +86,29 @@ const { movies, series, seasons, videogames, books, unlinked, releaseAlerts, met
 const imageStore = createImageStore(
   db,
   join(config.dataDir, 'images'),
-  fetch,
+  fetchForServer,
   () => new Date(),
   storeOptionsFor(config.images),
 );
 const steamGridDb = config.steamGridDbToken
-  ? new SteamGridDbClient(fetch, config.steamGridDbToken)
+  ? new SteamGridDbClient(fetchForServer, config.steamGridDbToken)
   : null;
 const igdb = config.igdb && {
-  client: new IgdbClient(fetch, config.igdb),
+  client: new IgdbClient(fetchForServer, config.igdb),
 };
 const igdbGames =
   igdb &&
   new IgdbGameProvider(igdb.client, videogames, imageStore, steamGridDb, repositories.gameArtwork);
 const { metadataCache, titleProviders, imageProviders, tmdb } = createProviderRegistry(
   config,
-  fetch,
+  fetchForServer,
   repositories,
   imageStore,
   {
     title: igdbGames,
     image: steamGridDb ? new SteamGridDbImageProvider(steamGridDb) : undefined,
   },
+  fakeProviders ? new FakeMovieProvider(movies) : undefined,
 );
 let releaseScheduler: ReleaseWatchScheduler | undefined;
 if (tmdb && config.alerts.enabled && jobs.canNotify) {
@@ -134,7 +141,7 @@ const gameArtwork =
   new GameArtworkBackfill(repositories.gameArtwork, imageStore, igdb.client, steamGridDb, logger);
 const steam = createSteamServices(
   config.steamApiKey,
-  fetch,
+  fetchForServer,
   videogames,
   repositories.settings,
   igdb &&
@@ -161,7 +168,7 @@ const edit = createEditServices({
   episodeWatches: repositories.episodeWatches,
   titleProviders,
   imageProviders,
-  fetchFn: fetch,
+  fetchFn: fetchForServer,
 });
 
 const contentVersions = new MemoryContentVersions();
@@ -184,7 +191,7 @@ const syncServices =
             episodeWatches: repositories.episodeWatches,
           },
           tmdb && { client: tmdb, metadata: metadataCache },
-          fetch,
+          fetchForServer,
           config.dataDir,
         ),
       )

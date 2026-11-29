@@ -4,7 +4,16 @@ import pluginVue from 'eslint-plugin-vue';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/coverage/**', '**/node_modules/**', 'data/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      'data/**',
+      'apps/e2e/playwright-report/**',
+      'apps/e2e/test-results/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
@@ -15,6 +24,7 @@ export default tseslint.config(
   {
     files: [
       'apps/server/**/*.ts',
+      'apps/e2e/**/*.ts',
       'packages/export/**/*.ts',
       '*.js',
       '**/*.config.ts',

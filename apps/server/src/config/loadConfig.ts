@@ -6,6 +6,9 @@ const MB = 1024 * 1024;
 
 /** Reads the service configuration from an environment-like object. */
 export function loadConfig(env: Record<string, string | undefined>): Config {
+  if (env.NODE_ENV === 'production' && env.METRACK_FAKE_PROVIDERS !== undefined) {
+    throw new Error('METRACK_FAKE_PROVIDERS cannot be set in production');
+  }
   const port = Number(env.PORT ?? 8097);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`Invalid PORT: ${env.PORT}`);

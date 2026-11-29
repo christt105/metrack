@@ -206,7 +206,12 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
     if (file) return file;
     if (pathname === '/u' || pathname.startsWith('/u/'))
       return publicNotFound(languageFromAcceptLanguage(request.headers.get('accept-language')));
-    if (web && request.method === 'GET' && !pathname.startsWith('/api/')) {
+    if (
+      web &&
+      request.method === 'GET' &&
+      !pathname.startsWith('/api/') &&
+      !pathname.startsWith('/assets/')
+    ) {
       const index = await web.index(request);
       if (index) return index;
     }

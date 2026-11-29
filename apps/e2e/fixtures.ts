@@ -1,0 +1,15 @@
+export const HOME_HOST = '127.0.0.1';
+export const HOME_PORT = process.env.METRACK_E2E_PORT ?? '18097';
+export const HOME_URL = `http://${HOME_HOST}:${HOME_PORT}`;
+export const OWNER_NAME = 'Biblioteca de prueba';
+export const PUBLIC_HANDLE = 'biblioteca-de-prueba';
+export const PUBLIC_MOVIE = 'El mapa de la lluvia';
+export const PUBLIC_REVIEW = 'Un viaje entrañable por el valle.';
+export const EDIT_MOVIE = 'El jardín de cristal';
+export const FOLLOWED_SERIES = 'Puerto secreto';
+export const NEXT_EPISODE = 'La brújula';
+export const GAME = 'Islas de tinta';
+
+export function writeUser(project: string, retry: number): string {
+  return `Prueba de edición ${project} ${retry + 1}`;
+}
