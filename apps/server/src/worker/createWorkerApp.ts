@@ -19,7 +19,6 @@ import { createWorkerServices } from './createWorkerServices.js';
 import { D1SchemaVersion } from './D1SchemaVersion.js';
 import type { WorkerEnv } from './WorkerEnv.js';
 import type { WorkerServices } from './WorkerServices.js';
-import { workerFetch } from './workerFetch.js';
 
 /**
  * The same Hono app as the home server, over D1 and R2. Images are always recoded by the browser
@@ -33,7 +32,8 @@ export function createWorkerApp(
   now: () => Date = () => new Date(),
   services: WorkerServices = createWorkerServices(env, now),
 ): Hono<ApiEnv> {
-  const { config, logger, scope, repositories, imageStore, metadataCache, edit } = services;
+  const { config, logger, fetchFn, scope, repositories, imageStore, metadataCache, edit } =
+    services;
   const { movies, series, seasons, videogames, books } = repositories;
   const contentVersions = new D1ContentVersions(env.DB);
   const targets = {
@@ -55,7 +55,7 @@ export function createWorkerApp(
       devLogin: config.devLogin,
       google:
         config.google &&
-        new GoogleSignIn(config.google, repositories.users, repositories.invites, workerFetch),
+        new GoogleSignIn(config.google, repositories.users, repositories.invites, fetchFn),
       logger,
     },
     tokens: new ApiTokenService(repositories.apiTokens, repositories.users),

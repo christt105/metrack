@@ -5,6 +5,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { HOME_HOST, HOME_PORT } from './fixtures.js';
+import { MigrationRunner } from '../server/src/storage/MigrationRunner.js';
+import { migrations } from '../server/src/storage/migrations/index.js';
+import { createSqliteRepositories } from '../server/src/storage/sqlite/createSqliteRepositories.js';
+import { openDatabase } from '../server/src/storage/sqlite/openDatabase.js';
+import { AsyncUserScope } from '../server/src/users/AsyncUserScope.js';
 import { seedLibrary } from './seedLibrary.js';
 
 const serverDir = resolve(import.meta.dirname, '../server');
@@ -16,7 +21,14 @@ if (!existsSync(entry) || !existsSync(join(webDir, 'index.html'))) {
 
 const dataDir = await mkdtemp(join(tmpdir(), 'metrack-e2e-'));
 try {
-  await seedLibrary(dataDir);
+  const db = openDatabase(join(dataDir, 'metrack.db'));
+  try {
+    new MigrationRunner(db, migrations).run();
+    const scope = new AsyncUserScope();
+    await seedLibrary(createSqliteRepositories(db, scope), scope, ['desktop', 'mobile']);
+  } finally {
+    db.close();
+  }
   const server = spawn(process.execPath, [entry], {
     cwd: serverDir,
     env: {

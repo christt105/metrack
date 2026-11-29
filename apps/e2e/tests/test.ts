@@ -1,5 +1,5 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
-import { HOME_URL, OWNER_NAME } from '../fixtures.js';
+import { OWNER_NAME } from '../fixtures.js';
 
 export async function signIn(page: Page, name = OWNER_NAME): Promise<void> {
   await page.goto('/');
@@ -9,9 +9,10 @@ export async function signIn(page: Page, name = OWNER_NAME): Promise<void> {
 
 export const test = base.extend<{ localNetwork: void }>({
   localNetwork: [
-    async ({ page, context }, use) => {
+    async ({ page, context, baseURL }, use) => {
+      if (!baseURL) throw new Error('Missing base URL for the smoke test server');
       const violations = new Set<string>();
-      const isLocal = (url: string) => new URL(url).origin === HOME_URL;
+      const isLocal = (url: string) => new URL(url).origin === baseURL;
       const blockExternal = async (route: Route) => {
         const url = route.request().url();
         if (isLocal(url)) await route.continue();

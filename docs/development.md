@@ -7,7 +7,7 @@
 - `packages/export`: pure builder of the vault mirror notes from stored data, plus the helpers the public pages share.
 - `apps/server`: Hono API, SQLite storage and migrations; also serves the built web app.
 - `apps/web`: Vue 3 + Vite frontend.
-- `apps/e2e`: Playwright smoke tests of the self-hosted app in desktop and mobile Chromium.
+- `apps/e2e`: Playwright smoke tests of the self-hosted app and the local Worker in desktop and mobile Chromium.
 
 ## Development
 
@@ -30,12 +30,12 @@ Run the API with `npm run dev:server` (port 8097, data in `./data`) and the web 
 ## Browser smoke tests
 
 ```sh
-npx playwright install chromium
+npx playwright install --only-shell chromium
 npm run build
 npm run e2e
 ```
 
-The suite starts the built server on `127.0.0.1:18097` with a fresh temporary SQLite database and a fake movie provider. Set `METRACK_E2E_PORT` if that port is busy. These tests run separately from `npm test`.
+The suite starts the self-hosted server on `127.0.0.1:18097` with SQLite and starts Wrangler on a free loopback port with local D1, R2 and the built web app. Both servers use fresh temporary databases and a fake movie provider. Set `METRACK_E2E_PORT` if the self-hosted port is busy. Run `npm run e2e -- --project=worker-desktop` to select one project. These tests run separately from `npm test`.
 
 ## Dependencies
 
