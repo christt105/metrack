@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/loadConfig.js';
 
 describe('loadConfig', () => {
+  it('rejects the fake provider flag in production', () => {
+    expect(loadConfig({ NODE_ENV: 'production' }).port).toBe(8097);
+    expect(() => loadConfig({ NODE_ENV: 'production', METRACK_FAKE_PROVIDERS: 'true' })).toThrow(
+      'METRACK_FAKE_PROVIDERS cannot be set in production',
+    );
+  });
+
   it('defaults to port 8097', () => {
     expect(loadConfig({}).port).toBe(8097);
   });

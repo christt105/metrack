@@ -1,0 +1,64 @@
+import type { Page } from '@playwright/test';
+import { EDIT_MOVIE, GAME, OWNER_NAME, PUBLIC_MOVIE, writeUser } from '../fixtures.js';
+import { expect, signIn, test } from './test.js';
+
+function libraryLink(page: Page, title: string) {
+  return page.getByRole('link', { name: new RegExp(title) });
+}
+
+test('signs in, signs out and protects the library on a new visit', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: OWNER_NAME, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Biblioteca', exact: true })).toHaveCount(0);
+});
+
+test('filters the library and opens a matching movie', async ({ page }) => {
+  await signIn(page);
+  await expect(libraryLink(page, GAME)).toBeVisible();
+  await page.getByRole('button', { name: 'Películas', exact: true }).click();
+  await expect(libraryLink(page, GAME)).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Buscar títulos' }).fill('lluvia');
+  await expect(libraryLink(page, EDIT_MOVIE)).toHaveCount(0);
+  await libraryLink(page, PUBLIC_MOVIE).click();
+  await expect(page.getByRole('heading', { name: PUBLIC_MOVIE, exact: true })).toBeVisible();
+});
+
+test('saves tracking edits and sees them on returning from the library', async ({ page }, info) => {
+  await signIn(page, writeUser(info.project.name, info.retry));
+  await libraryLink(page, EDIT_MOVIE).click();
+  await page.getByRole('link', { name: 'Editar detalles' }).click();
+  const save = page.getByRole('button', { name: 'Guardar', exact: true });
+  await expect(save).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Estado' }).selectOption({ label: 'Completado' });
+  await page.getByRole('radio', { name: 'Increíble', exact: true }).click();
+  const review = 'Una historia que merece una segunda visita.';
+  await page.getByRole('textbox', { name: 'Reseña' }).fill(review);
+  await expect(page.getByText('3 cambios', { exact: true })).toBeVisible();
+  await save.click();
+  await expect(page.getByRole('heading', { name: EDIT_MOVIE, exact: true })).toBeVisible();
+  await expect(page.getByText(review, { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
+  const updated = libraryLink(page, EDIT_MOVIE);
+  await expect(updated).toContainText('Completado');
+  await updated.click();
+  await expect(page.getByText(review, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Editar detalles' }).click();
+  await expect(page.getByRole('radio', { name: 'Increíble', exact: true })).toBeChecked();
+});
+
+test('searches the fake provider and adds its result to the library', async ({ page }, info) => {
+  await signIn(page, writeUser(info.project.name, info.retry));
+  await page.getByRole('link', { name: 'Añadir título', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Título', exact: true }).fill('faro');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const result = page.getByRole('article').filter({ hasText: 'El faro de papel' });
+  await result.getByRole('button', { name: 'Añadir a la biblioteca' }).click();
+  await expect(page.getByRole('heading', { name: 'El faro de papel' })).toBeVisible();
+  await expect(page.getByText('Una guardafaros investiga una señal en la costa.')).toBeVisible();
+  await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
+  await expect(libraryLink(page, 'El faro de papel')).toBeVisible();
+});

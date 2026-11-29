@@ -24,11 +24,17 @@ export function createProviderRegistry(
   >,
   imageStore: ImageStore,
   gameProviders: { title?: TitleProvider; image?: ImageProvider },
+  fakeProvider?: TitleProvider,
 ) {
   const { movies, series, seasons, books, metadataStates } = repositories;
   const metadataCache = new MetadataCache(metadataStates, imageStore);
   const titleProviders = new TitleProviders();
   const imageProviders: ImageProvider[] = [];
+
+  if (fakeProvider) {
+    titleProviders.register(fakeProvider);
+    return { metadataCache, titleProviders, imageProviders, tmdb: undefined };
+  }
 
   const tmdb = config.tmdbApiKey
     ? new TmdbClient(fetchFn, { apiKey: config.tmdbApiKey, language: config.tmdbLanguage })

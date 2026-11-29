@@ -7,6 +7,7 @@
 - `packages/export`: pure builder of the vault mirror notes from stored data, plus the helpers the public pages share.
 - `apps/server`: Hono API, SQLite storage and migrations; also serves the built web app.
 - `apps/web`: Vue 3 + Vite frontend.
+- `apps/e2e`: Playwright smoke tests of the self-hosted app in desktop and mobile Chromium.
 
 ## Development
 
@@ -25,6 +26,16 @@ The HTTP API used by the private editing interface is documented in [api.md](api
 The Cloudflare Workers build (D1, R2, Static Assets) is described in [worker.md](worker.md), including the tag-driven production deploy. The Worker cannot reach Jellyfin, so a second mode of the same image, the home connector (`metrack connector`), reads Jellyfin and Jellystat at home and syncs into it; see [connector.md](connector.md).
 
 Run the API with `npm run dev:server` (port 8097, data in `./data`) and the web app with `npm run dev:web`, which proxies `/api` to the API.
+
+## Browser smoke tests
+
+```sh
+npx playwright install chromium
+npm run build
+npm run e2e
+```
+
+The suite starts the built server on `127.0.0.1:18097` with a fresh temporary SQLite database and a fake movie provider. Set `METRACK_E2E_PORT` if that port is busy. These tests run separately from `npm test`.
 
 ## Dependencies
 
