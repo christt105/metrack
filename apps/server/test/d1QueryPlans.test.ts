@@ -115,6 +115,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.seasons.listBySeries(series.id);
   await owner.seasons.listByOrdering(series.id, null);
   await owner.seasons.listOrderingsInUse(series.id);
+  await owner.seasons.deleteUnusedOrderings(5);
   await owner.seasons.listOtherOrderingNotices(series.id);
   await owner.seasons.listAllOrderings();
   await owner.seasons.get(season.id);
@@ -335,6 +336,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT COUNT\(\*\) AS n FROM videogame WHERE artwork_pending = 1$/,
     scan: /^SCAN videogame USING COVERING INDEX videogame_artwork_pending/,
     why: 'the pending artwork count walks the partial index of the games still waiting for artwork',
+  },
+  {
+    sql: /^DELETE FROM season WHERE episode_group <> '' AND \(series_id, episode_group\) IN/,
+    scan: /^SCAN s USING COVERING INDEX sqlite_autoindex_season_1/,
+    why: 'the unused orderings cleanup looks at every season of an ordering other than the regular one, a few times an hour',
   },
   {
     sql: /^SELECT id, created_at FROM user$/,

@@ -2,11 +2,15 @@ import type { Season, SeasonOrderingNotice } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { completedEntryFromRow } from '../mapping/completedEntryFromRow.js';
 import { COMPLETED_ENTRIES_SQL, REOPEN_ENTRY_SQL } from '../mapping/completedEntriesSql.js';
-import { noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
+import { countOrderings, noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
 import {
   ORDERINGS_IN_USE_SQL,
   OTHER_ORDERING_NOTICES_SQL,
 } from '../mapping/seasonOrderingQueries.js';
+import {
+  DELETE_ORPHAN_SEASON_ALERTS_SQL,
+  DELETE_UNUSED_ORDERINGS_SQL,
+} from '../mapping/unusedOrderingsSql.js';
 import { USER_ORDERING_SQL } from '../mapping/seasonOrderingSql.js';
 import { SEASON_SERIES_IDS_SQL } from '../mapping/seasonSeriesIdsSql.js';
 import { seasonTable } from '../mapping/seasonTable.js';
@@ -14,7 +18,7 @@ import type { CompletedSeasonEntry } from '../repositories/CompletedSeasonEntry.
 import type { SeasonRepository } from '../repositories/SeasonRepository.js';
 import type { D1Database } from './D1Database.js';
 import { D1TableRepository } from './D1TableRepository.js';
-import { queryAll, statement } from './d1Query.js';
+import { execute, queryAll, statement } from './d1Query.js';
 
 export class D1SeasonRepository extends D1TableRepository<Season> implements SeasonRepository {
   constructor(db: D1Database, scope: UserScope) {
@@ -49,6 +53,12 @@ export class D1SeasonRepository extends D1TableRepository<Season> implements Sea
 
   async listOrderingsInUse(seriesId: number): Promise<(string | null)[]> {
     return orderingsFromRows(await queryAll(this.db, ORDERINGS_IN_USE_SQL, seriesId));
+  }
+
+  async deleteUnusedOrderings(limit: number): Promise<number> {
+    const rows = await queryAll(this.db, DELETE_UNUSED_ORDERINGS_SQL, limit);
+    if (rows.length > 0) await execute(this.db, DELETE_ORPHAN_SEASON_ALERTS_SQL);
+    return countOrderings(rows);
   }
 
   async listOtherOrderingNotices(seriesId: number): Promise<SeasonOrderingNotice[]> {

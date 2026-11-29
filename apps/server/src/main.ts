@@ -37,6 +37,7 @@ import { MovieRuntimeBackfill } from './backfill/MovieRuntimeBackfill.js';
 import { MovieRuntimeScheduler } from './backfill/MovieRuntimeScheduler.js';
 import { SeasonCacheJob } from './seasons/SeasonCacheJob.js';
 import { SeasonCacheScheduler } from './seasons/SeasonCacheScheduler.js';
+import { UnusedOrderingsCleanup } from './seasons/UnusedOrderingsCleanup.js';
 import { AccountDeletionScheduler } from './account/AccountDeletionScheduler.js';
 import { AccountDeletionService } from './account/AccountDeletionService.js';
 import { AccountExporter } from './account/AccountExporter.js';
@@ -240,6 +241,7 @@ const accountScheduler = new AccountDeletionScheduler(accountDeletion, logger);
 const seasonCacheScheduler = new SeasonCacheScheduler(
   new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),
   logger,
+  new UnusedOrderingsCleanup(repositories.seasons, logger),
 );
 const runtimeScheduler = tmdb
   ? new MovieRuntimeScheduler(

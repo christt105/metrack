@@ -3,11 +3,15 @@ import type { Season, SeasonOrderingNotice } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { completedEntryFromRow } from '../mapping/completedEntryFromRow.js';
 import { COMPLETED_ENTRIES_SQL, REOPEN_ENTRY_SQL } from '../mapping/completedEntriesSql.js';
-import { noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
+import { countOrderings, noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
 import {
   ORDERINGS_IN_USE_SQL,
   OTHER_ORDERING_NOTICES_SQL,
 } from '../mapping/seasonOrderingQueries.js';
+import {
+  DELETE_ORPHAN_SEASON_ALERTS_SQL,
+  DELETE_UNUSED_ORDERINGS_SQL,
+} from '../mapping/unusedOrderingsSql.js';
 import { USER_ORDERING_SQL } from '../mapping/seasonOrderingSql.js';
 import { SEASON_SERIES_IDS_SQL } from '../mapping/seasonSeriesIdsSql.js';
 import { seasonTable } from '../mapping/seasonTable.js';
@@ -52,6 +56,12 @@ export class SqliteSeasonRepository
 
   async listOrderingsInUse(seriesId: number): Promise<(string | null)[]> {
     return orderingsFromRows(this.db.prepare(ORDERINGS_IN_USE_SQL).all(seriesId));
+  }
+
+  async deleteUnusedOrderings(limit: number): Promise<number> {
+    const rows = this.db.prepare(DELETE_UNUSED_ORDERINGS_SQL).all(limit);
+    if (rows.length > 0) this.db.prepare(DELETE_ORPHAN_SEASON_ALERTS_SQL).run();
+    return countOrderings(rows);
   }
 
   async listOtherOrderingNotices(seriesId: number): Promise<SeasonOrderingNotice[]> {
