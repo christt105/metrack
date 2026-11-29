@@ -41,7 +41,7 @@ function insertEntry(userId: number, label: string, rating: number | null, revie
     .prepare(
       "INSERT INTO season_entry (user_id, season_id, status, rating, review) VALUES (?, ?, 'in_progress', ?, ?)",
     )
-    .run(userId, ids[label], rating, review);
+    .run(userId, ids[label] as number, rating, review);
 }
 
 beforeEach(async () => {
