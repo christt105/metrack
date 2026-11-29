@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Season, Series } from '@metrack/domain';
 import type { Authenticator } from '../src/auth/Authenticator.js';
+import { SqliteEpisodeWatchRepository } from '../src/storage/sqlite/SqliteEpisodeWatchRepository.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { insertSeason } from './support/insertSeason.js';
@@ -113,6 +114,42 @@ describe('seasons that follow a TMDB episode group', () => {
     ]);
   });
 
+  it('applies the Seasons group when TMDB drops a linked season', async () => {
+    const detailsUrl = `${TMDB}/tv/${FRIEREN_ID}`;
+    routes[detailsUrl] = frierenDetails({
+      number_of_seasons: 2,
+      seasons: [
+        { season_number: 1, episode_count: 28, air_date: '2023-09-29' },
+        { season_number: 2, episode_count: 10, air_date: '2026-01-16' },
+      ],
+    });
+    const seriesId = await addSeries(normal, FRIEREN_ID);
+    const before = await seriesOf(normal, seriesId);
+    expect(before.tmdbEpisodeGroup).toBeNull();
+    expect(before.seasons.map((s) => s.tmdbSeasonNumber)).toEqual([1, 2]);
+
+    const watches = new SqliteEpisodeWatchRepository(api.db, scope);
+    const watched = {
+      s1e1: [],
+      s2e1: [
+        { startedAt: '2026-01-16', finishedAt: '2026-01-17' },
+        { startedAt: '2026-01-18', finishedAt: '2026-01-19' },
+      ],
+    };
+    await watches.replace(2, seriesId, watched);
+    routes[detailsUrl] = frierenDetails();
+
+    const refreshed = await normal.post(`/api/metadata/series/${seriesId}/refresh`, {});
+    expect(refreshed.statusCode).toBe(200);
+    const after = await seriesOf(normal, seriesId);
+    expect(after.tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
+    expect(after.seasons.map((s) => [s.id, s.number, s.tmdbSeasonNumber, s.episodeCount])).toEqual([
+      [before.seasons[0]?.id, 1, 1, 28],
+      [before.seasons[1]?.id, 2, 2, 10],
+    ]);
+    expect(await scope.run(2, () => watches.get(seriesId))).toEqual(watched);
+  });
+
   it('finds the group when a season TMDB does not know as a regular one is stored, with Jellyfin out of the picture', async () => {
     const seriesId = await addSeries(normal, DANDADAN_ID);
     expect((await seriesOf(normal, seriesId)).seasons).toHaveLength(1);
@@ -180,12 +217,23 @@ describe('seasons that follow a TMDB episode group', () => {
     ]);
   });
 
-  it('does not look for groups when TMDB knows every season', async () => {
-    const seriesId = await addSeries(normal, DANDADAN_ID);
-    expect((await normal.post(`/api/metadata/series/${seriesId}/refresh`, {})).statusCode).toBe(
-      200,
+  it('keeps a valid link when its local number differs from its TMDB number', async () => {
+    const seriesId = (
+      await owner.post('/api/series', { title: 'Frieren', tmdbId: FRIEREN_ID })
+    ).json().id;
+    const season = await insertSeason(
+      api,
+      seriesId,
+      { number: 2, tmdbSeasonNumber: 1 },
+      {
+        scope,
+        userId: 1,
+      },
     );
-    expect((await seriesOf(normal, seriesId)).tmdbEpisodeGroup).toBeNull();
+    expect((await owner.post(`/api/metadata/series/${seriesId}/refresh`, {})).statusCode).toBe(200);
+    const series = await seriesOf(owner, seriesId);
+    expect(series.tmdbEpisodeGroup).toBeNull();
+    expect(series.seasons).toMatchObject([{ id: season.id, number: 2, tmdbSeasonNumber: 1 }]);
     expect(net.calls.some((call) => call.includes('episode_group'))).toBe(false);
   });
 
