@@ -188,6 +188,11 @@ export class ImageStore {
     return this.rows.usedByOthers(type, kind, entityId, userId);
   }
 
+  /** The images the user's own entries keep as covers or banners, whoever owns them. */
+  referencedBy(userId: number): Promise<StoredImage[]> {
+    return this.rows.referencedBy(userId);
+  }
+
   /** The images the user owns. */
   ownedBy(userId: number): Promise<StoredImage[]> {
     return this.rows.ownedBy(userId);

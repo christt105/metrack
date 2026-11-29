@@ -7,6 +7,7 @@ import {
   USER_IMAGE_REFERENCES,
   USER_IMAGE_TEXTS,
   catalogShowsSql,
+  referencedByUserSql,
   sharedImagesSql,
   sharedWithSql,
   userReferenceSql,
@@ -230,5 +231,21 @@ export class D1ImageRepository implements ImageRepository {
       ...IMAGE_COLUMNS.flatMap(() => [userId, ref]),
     );
     return row !== undefined;
+  }
+
+  async referencedBy(userId: number): Promise<StoredImage[]> {
+    const results = await this.db.batch(
+      IMAGE_COLUMNS.map(({ table, column }) =>
+        statement(this.db, referencedByUserSql(table, column), [userId]),
+      ),
+    );
+    const found = new Map<string, StoredImage>();
+    for (const result of results) {
+      for (const row of result.results) {
+        const image = imageFromRow(row);
+        found.set(image.hash, image);
+      }
+    }
+    return [...found.values()].sort((a, b) => a.hash.localeCompare(b.hash));
   }
 }

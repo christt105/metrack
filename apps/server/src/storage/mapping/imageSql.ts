@@ -62,3 +62,13 @@ export function sharedWithSql(table: string, column: string): string {
      WHERE mine.user_id = ? AND json_extract(other.overrides, '$.${column}') = ?
      LIMIT 1`;
 }
+
+/** Selects the stored images the given user's own entry keeps as the column. Binds the user. */
+export function referencedByUserSql(table: string, column: string): string {
+  const prefix = imageRef('');
+  return `SELECT image.* FROM image
+     WHERE image.hash IN (
+       SELECT substr(json_extract(overrides, '$.${column}'), ${prefix.length + 1}) FROM ${table}_entry
+       WHERE user_id = ? AND json_extract(overrides, '$.${column}') LIKE '${prefix}%'
+     )`;
+}

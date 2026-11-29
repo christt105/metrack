@@ -15,9 +15,12 @@ import type { MediaEditor } from '../src/media/MediaEditor.js';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
 import type { SeriesRepository } from '../src/storage/repositories/SeriesRepository.js';
 import { FixedUserScope } from '../src/users/FixedUserScope.js';
+import { AccountExporter } from '../src/account/AccountExporter.js';
 import { createBackends } from './support/backends.js';
 import { OWNER_SCOPE } from './support/ownerScope.js';
 import type { StorageHarness } from './support/StorageHarness.js';
+import { readZip } from './support/readZip.js';
+import { solidImage } from './support/sampleImages.js';
 import { testUrlGuard } from './support/testUrlGuard.js';
 
 const backends = createBackends();
@@ -155,6 +158,34 @@ describe.each(backends)('$name: artwork shared between users', (backend) => {
     await owner.accounts.erase(uploaderId);
     expect(await hashes('cover', movieId, 1)).toEqual([]);
     expect(await store.canView(SHARED, asUser(viewerId))).toBe(true);
+  });
+
+  it('packs into the export of a user the shared images their titles use and no others', async () => {
+    const used = await store.upload(
+      await solidImage(40, 30, 'webp', { r: 1, g: 2, b: 3 }),
+      uploaderId,
+    );
+    const unused = await store.upload(
+      await solidImage(40, 30, 'webp', { r: 9, g: 8, b: 7 }),
+      uploaderId,
+    );
+    await viewer.movies.override(movieId, { cover: used.ref });
+    const exporter = new AccountExporter({ ...viewer, images: store });
+
+    const archive = await exporter.build(viewerId);
+    const data = JSON.parse(readZip(archive.bytes).get('data.json')!.toString('utf8'));
+    expect(data.images.map((entry: { hash: string }) => entry.hash)).toEqual([used.hash]);
+    expect(data.images[0]).toMatchObject({ owned: false, file: `images/${used.hash}.webp` });
+    const files = [...readZip(archive.bytes).keys()].filter((name) => name.startsWith('images/'));
+    expect(files).toEqual([`images/${used.hash}.webp`]);
+    expect(files.some((name) => name.includes(unused.hash))).toBe(false);
+
+    const own = JSON.parse(
+      readZip((await new AccountExporter({ ...uploader, images: store }).build(uploaderId)).bytes)
+        .get('data.json')!
+        .toString('utf8'),
+    );
+    expect(own.images.map((entry: { owned: boolean }) => entry.owned)).toEqual([true, true, true]);
   });
 
   describe('through the artwork service', () => {

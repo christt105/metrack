@@ -46,4 +46,6 @@ export interface ImageRepository {
    * or banner, which is what lets the user see it.
    */
   isSharedWith(hash: string, userId: number): Promise<boolean>;
+  /** The stored images the user's own entries keep as covers or banners, whoever owns them, by hash. */
+  referencedBy(userId: number): Promise<StoredImage[]>;
 }
