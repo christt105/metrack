@@ -29,12 +29,14 @@ describe('groupCandidatesByProvider', () => {
       candidate('alpha', null),
       candidate('tvdb', null),
       candidate('steamgriddb', null),
+      candidate('steam', null),
       candidate('tmdb', null, 1),
       candidate('tmdb', null, 2),
     ]);
     expect(groups.map((group) => group.provider)).toEqual([
       'tmdb',
       'tvdb',
+      'steam',
       'steamgriddb',
       'openlibrary',
       'alpha',

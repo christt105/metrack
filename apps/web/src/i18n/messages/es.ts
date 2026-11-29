@@ -441,6 +441,7 @@ export const es: Messages = {
     providers: {
       tmdb: 'TMDB',
       tvdb: 'TheTVDB',
+      steam: 'Steam',
       steamgriddb: 'SteamGridDB',
       openlibrary: 'Open Library',
     } as Record<string, string>,

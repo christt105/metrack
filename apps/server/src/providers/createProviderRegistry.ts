@@ -1,5 +1,6 @@
 import type { ImageProvider } from '../artwork/ImageProvider.js';
 import { OpenLibraryImageProvider } from '../artwork/OpenLibraryImageProvider.js';
+import { SteamImageProvider } from '../artwork/SteamImageProvider.js';
 import { TmdbImageProvider } from '../artwork/TmdbImageProvider.js';
 import { TvdbImageProvider } from '../artwork/TvdbImageProvider.js';
 import type { Config } from '../config/Config.js';
@@ -60,6 +61,7 @@ export function createProviderRegistry(
 
   if (config.tvdb) imageProviders.push(new TvdbImageProvider(new TvdbClient(fetchFn, config.tvdb)));
 
+  imageProviders.push(new SteamImageProvider());
   if (gameProviders.image) imageProviders.push(gameProviders.image);
   if (gameProviders.title) titleProviders.register(gameProviders.title);
 
