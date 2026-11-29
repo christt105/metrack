@@ -8,15 +8,25 @@ import {
 } from '@metrack/domain';
 import { sessionKey } from '../auth/sessionKey';
 import { useApi } from '../composables/useApi';
+import { useLocale } from '../composables/useLocale';
 import { useMessages } from '../composables/useMessages';
+import { buildImageSections } from '../logic/buildImageSections';
+import { defaultLanguageFilter } from '../logic/defaultLanguageFilter';
+import type { ImageLanguageFilter } from '../logic/ImageLanguageFilter';
+import { toggleLanguage } from '../logic/toggleLanguage';
 import ErrorNotice from './ErrorNotice.vue';
+import ImageLanguageChips from './ImageLanguageChips.vue';
+import ImageOwnArtwork from './ImageOwnArtwork.vue';
+import ImageProviderSection from './ImageProviderSection.vue';
 
 const messages = useMessages();
+const locale = useLocale();
 const props = defineProps<{ collection: Collection; id: number; kind: ImageKind }>();
 const emit = defineEmits<{ chosen: [detail: unknown]; close: [] }>();
 
 const api = useApi();
 const list = ref<ImageCandidateList | null>(null);
+const filter = ref<ImageLanguageFilter>('all');
 const error = ref<unknown>(null);
 const choosing = ref<string | null>(null);
 const session = inject(sessionKey, null);
@@ -24,22 +34,18 @@ const ownAllowed = computed(() => {
   const user = session?.user.value;
   return user ? canUseOwnArtwork(user.role) : false;
 });
-const ownUrl = ref('');
-const fileInput = ref<HTMLInputElement | null>(null);
+const sections = computed(() => (list.value ? buildImageSections(list.value, filter.value) : []));
 
 onMounted(async () => {
   try {
     list.value = await api.images.imageCandidates(props.collection, props.id, props.kind);
+    filter.value = defaultLanguageFilter(list.value.candidates, locale.language.value);
   } catch (cause) {
     error.value = cause;
   }
 });
 
-async function upload(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file) return;
+async function upload(file: File): Promise<void> {
   choosing.value = messages.artwork.uploading;
   error.value = null;
   try {
@@ -77,71 +83,35 @@ async function choose(url: string): Promise<void> {
       </button>
     </div>
     <p v-if="!list && !error" class="muted">{{ messages.artwork.loadingCandidates }}</p>
-    <p v-for="failure in list?.failures ?? []" :key="failure.provider" class="notice error">
-      {{ messages.artwork.providerFailed(failure.provider, failure.error) }}
-    </p>
-    <p v-if="list && list.candidates.length === 0" class="muted">
+    <p v-if="list && sections.length === 0" class="muted">
       {{ messages.artwork.noCandidates }}
     </p>
-    <div class="candidates" :class="kind">
-      <button
-        v-for="candidate in list?.candidates ?? []"
-        :key="candidate.url"
-        type="button"
-        class="candidate"
-        :disabled="choosing !== null"
-        :title="messages.artwork.choose"
-        @click="choose(candidate.url)"
-      >
-        <img
-          :src="candidate.thumbUrl"
-          :alt="messages.artwork.providerLabel(candidate.provider)"
-          loading="lazy"
-        />
-        <small class="muted">
-          {{ messages.artwork.providerLabel(candidate.provider)
-          }}<template v-if="candidate.width && candidate.height">
-            {{ candidate.width }}x{{ candidate.height }}</template
-          ><template v-if="candidate.language"> {{ candidate.language }}</template>
-        </small>
-      </button>
-    </div>
-    <div v-if="ownAllowed" class="own">
-      <strong>{{ messages.artwork.ownTitle }}</strong>
-      <button
-        type="button"
-        class="small"
-        :disabled="choosing !== null"
-        data-test="own-upload-button"
-        @click="fileInput?.click()"
-      >
-        {{
-          choosing === messages.artwork.uploading
-            ? messages.artwork.uploading
-            : messages.artwork.upload
-        }}
-      </button>
-      <input
-        ref="fileInput"
-        type="file"
-        accept="image/*"
-        hidden
-        data-test="own-upload"
-        @change="upload"
+    <template v-if="sections.length > 0">
+      <ImageLanguageChips
+        :model-value="filter"
+        @toggle="(key) => (filter = toggleLanguage(filter, key))"
+        @all="filter = 'all'"
       />
-      <form class="row" @submit.prevent="choose(ownUrl.trim())">
-        <input
-          v-model="ownUrl"
-          type="url"
-          :placeholder="messages.artwork.fromUrl"
-          :aria-label="messages.artwork.fromUrl"
-          data-test="own-url"
+      <div class="sections">
+        <ImageProviderSection
+          v-for="section in sections"
+          :key="section.provider"
+          :provider="section.provider"
+          :candidates="section.candidates"
+          :failure="section.failure"
+          :kind="kind"
+          :disabled="choosing !== null"
+          @choose="choose"
         />
-        <button type="submit" class="small" :disabled="choosing !== null || ownUrl.trim() === ''">
-          {{ messages.artwork.useUrl }}
-        </button>
-      </form>
-    </div>
+      </div>
+    </template>
+    <ImageOwnArtwork
+      v-if="ownAllowed"
+      :busy="choosing !== null"
+      :uploading="choosing === messages.artwork.uploading"
+      @upload="upload"
+      @use-url="choose"
+    />
     <ErrorNotice :error="error" />
   </div>
 </template>
@@ -158,42 +128,10 @@ async function choose(url: string): Promise<void> {
   margin-bottom: 8px;
 }
 
-.candidates {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px;
-  max-height: 420px;
-  overflow-y: auto;
-}
-
-.own {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.own input[type='url'] {
-  min-width: 220px;
-}
-
-.candidates.banner {
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-}
-
-.candidate {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px;
-  text-align: left;
-}
-
-.candidate img {
-  width: 100%;
-  display: block;
-  border-radius: 4px;
-  background: var(--surface-high);
+@media (min-width: 720px) {
+  .sections {
+    max-height: 70vh;
+    overflow-y: auto;
+  }
 }
 </style>

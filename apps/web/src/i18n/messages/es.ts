@@ -438,9 +438,34 @@ export const es: Messages = {
     loadingCandidates: 'Buscando imágenes...',
     noCandidates: 'No hay imágenes disponibles. Puede que el título necesite un id de proveedor.',
     close: 'Cerrar',
-    providerLabel: (provider: string) => (provider === 'tvdb' ? 'TheTVDB' : provider),
-    providerFailed: (provider: string, error: string) =>
-      `${provider === 'tvdb' ? 'TheTVDB' : provider}: ${error}`,
+    providers: {
+      tmdb: 'TMDB',
+      tvdb: 'TheTVDB',
+      steamgriddb: 'SteamGridDB',
+      openlibrary: 'Open Library',
+    } as Record<string, string>,
+    providerLabel(provider: string): string {
+      return this.providers[provider] ?? provider;
+    },
+    providerFailed(provider: string, error: string): string {
+      return `${this.providerLabel(provider)}: ${error}`;
+    },
+    languageNames: {
+      en: 'inglés',
+      es: 'castellano',
+      ja: 'japonés',
+      fr: 'francés',
+      de: 'alemán',
+      it: 'italiano',
+      pt: 'portugués',
+      ko: 'coreano',
+      zh: 'chino',
+      ru: 'ruso',
+    } as Record<string, string>,
+    languages: 'Idiomas',
+    allLanguages: 'Todos',
+    noLanguage: 'Sin idioma',
+    noneInLanguage: 'No hay imágenes en los idiomas elegidos.',
     choose: 'Usar esta imagen',
     ownTitle: 'Tu propia imagen',
     upload: 'Subir un archivo',
