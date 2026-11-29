@@ -65,7 +65,7 @@ export class AccountExporter {
       });
     }
     const series = await deps.series.list();
-    const seasons = await deps.seasons.list();
+    const seasons = await deps.seasons.listAllOrderings();
     const episodeWatches = (await deps.episodeWatches.list()).map((row) => ({
       seriesId: row.seriesId,
       watched: row.watched,

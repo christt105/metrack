@@ -331,7 +331,7 @@ describe.each(backends)('$name repositories', (backend) => {
       await repos.series.updateCatalog(grouped.id, { tmdbEpisodeGroup: 'new-group' });
       expect(await other.series.get(added.id)).toMatchObject({
         tmdbEpisodeGroup: 'new-group',
-        entryTmdbEpisodeGroup: 'group',
+        entryTmdbEpisodeGroup: 'new-group',
       });
       expect(await other.seasons.get(first.id)).toMatchObject({ episodeGroup: 'new-group' });
       const second = await other.seasons.create(newSeason(added.id, 2));
@@ -356,6 +356,104 @@ describe.each(backends)('$name repositories', (backend) => {
       await expect(repos.seasons.create(newSeason(regular.id, 1))).rejects.toThrow(
         /UNIQUE constraint failed/,
       );
+    });
+  });
+
+  describe('reading seasons by ordering', () => {
+    let seriesId: number;
+    let second: Repositories;
+    let seasonIds: { regular: number; arc: number };
+
+    beforeEach(async () => {
+      await harness.run("INSERT INTO user (id, name, created_at) VALUES (2, 'Other', 'now')");
+      second = harness.repositories(new FixedUserScope(2));
+      seriesId = (await repos.series.create(newSeries({ tmdbId: 123 }))).id;
+      await second.series.create(newSeries({ tmdbId: 123 }));
+      await second.series.update(seriesId, { entryTmdbEpisodeGroup: 'arcs' });
+      const regular = await repos.seasons.create(
+        newSeason(seriesId, 1, { title: 'Regular', rating: 7 }),
+      );
+      const arc = await second.seasons.create(
+        newSeason(seriesId, 1, { episodeGroup: 'arcs', title: 'Arc', rating: 9 }),
+      );
+      await repos.seasons.create(newSeason(seriesId, 1, { episodeGroup: 'arcs', rating: 3 }));
+      await second.seasons.create(newSeason(seriesId, 1, { rating: 2 }));
+      seasonIds = { regular: regular.id, arc: arc.id };
+    });
+
+    it('lists to each user the seasons of their own ordering with their own entry', async () => {
+      const mine = await repos.seasons.listBySeries(seriesId);
+      expect(mine.map((s) => [s.id, s.episodeGroup, s.rating])).toEqual([
+        [seasonIds.regular, null, 7],
+      ]);
+      const theirs = await second.seasons.listBySeries(seriesId);
+      expect(theirs.map((s) => [s.id, s.episodeGroup, s.rating])).toEqual([
+        [seasonIds.arc, 'arcs', 9],
+      ]);
+      expect((await repos.seasons.list()).map((s) => s.id)).toEqual([seasonIds.regular]);
+      expect((await second.seasons.list()).map((s) => s.id)).toEqual([seasonIds.arc]);
+      expect(await repos.seasons.listSeriesIds()).toEqual([seriesId]);
+      expect(await second.seasons.listSeriesIds()).toEqual([seriesId]);
+    });
+
+    it('lists the entries of every ordering when asked to, each marked with its ordering', async () => {
+      const all = await repos.seasons.listAllOrderings();
+      expect(all.map((s) => [s.episodeGroup, s.rating]).sort()).toEqual([
+        [null, 7],
+        ['arcs', 3],
+      ]);
+    });
+
+    it('lists the catalog by the ordering of the series whatever the user follows', async () => {
+      expect(
+        (await second.seasons.listCatalogBySeries(seriesId)).map((s) => s.episodeGroup),
+      ).toEqual([null]);
+    });
+
+    it('falls back to the ordering of the series when the ordering of the user has no seasons', async () => {
+      await second.series.update(seriesId, { entryTmdbEpisodeGroup: 'missing' });
+      const theirs = await second.seasons.listBySeries(seriesId);
+      expect(theirs.map((s) => [s.episodeGroup, s.rating])).toEqual([[null, 2]]);
+      expect((await second.seasons.list()).map((s) => s.episodeGroup)).toEqual([null]);
+    });
+  });
+
+  describe('changing the group of a series', () => {
+    let seriesId: number;
+    let second: Repositories;
+
+    beforeEach(async () => {
+      await harness.run("INSERT INTO user (id, name, created_at) VALUES (2, 'Other', 'now')");
+      second = harness.repositories(new FixedUserScope(2));
+      seriesId = (await repos.series.create(newSeries({ tmdbId: 123 }))).id;
+      await second.series.create(newSeries({ tmdbId: 123 }));
+      await repos.seasons.create(newSeason(seriesId, 1, { rating: 7 }));
+      await second.seasons.create(newSeason(seriesId, 1, { rating: 2 }));
+    });
+
+    it('moves the ordering of every user of the series when the catalog group changes', async () => {
+      await repos.series.updateCatalog(seriesId, { tmdbEpisodeGroup: 'arcs' });
+      expect(await repos.series.get(seriesId)).toMatchObject({ entryTmdbEpisodeGroup: 'arcs' });
+      expect(await second.series.get(seriesId)).toMatchObject({ entryTmdbEpisodeGroup: 'arcs' });
+      expect((await repos.seasons.listBySeries(seriesId)).map((s) => s.rating)).toEqual([7]);
+      expect((await second.seasons.listBySeries(seriesId)).map((s) => s.rating)).toEqual([2]);
+    });
+
+    it('moves the ordering of every user when one of them changes it for everyone', async () => {
+      await repos.series.update(
+        seriesId,
+        { tmdbEpisodeGroup: 'arcs', entryTmdbEpisodeGroup: 'arcs' },
+        { allowSharedCatalog: true },
+      );
+      expect(await second.series.get(seriesId)).toMatchObject({ entryTmdbEpisodeGroup: 'arcs' });
+      expect((await second.seasons.listBySeries(seriesId)).map((s) => s.rating)).toEqual([2]);
+      await repos.series.update(
+        seriesId,
+        { tmdbEpisodeGroup: null, entryTmdbEpisodeGroup: null },
+        { allowSharedCatalog: true },
+      );
+      expect(await second.series.get(seriesId)).toMatchObject({ entryTmdbEpisodeGroup: null });
+      expect((await second.seasons.listBySeries(seriesId)).map((s) => s.rating)).toEqual([2]);
     });
   });
 

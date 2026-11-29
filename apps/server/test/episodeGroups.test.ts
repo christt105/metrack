@@ -106,7 +106,7 @@ describe('seasons that follow a TMDB episode group', () => {
 
     const series = await seriesOf(owner, seriesId);
     expect(series.tmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
-    expect(series.entryTmdbEpisodeGroup).toBeNull();
+    expect(series.entryTmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
     expect(series.seasons.map((season) => season.episodeGroup)).toEqual([
       FRIEREN_SEASONS_GROUP,
       FRIEREN_SEASONS_GROUP,
@@ -174,7 +174,10 @@ describe('seasons that follow a TMDB episode group', () => {
     const seriesId = await addSeries(other, DANDADAN_ID);
     expect(await addSeries(normal, DANDADAN_ID)).toBe(seriesId);
     await addSeason(normal, 2, seriesId, { number: 2 });
-    expect((await seriesOf(other, seriesId)).tmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+    const shared = await seriesOf(other, seriesId);
+    expect(shared.tmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+    expect(shared.entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
+    expect(shared.seasons.map((s) => s.episodeGroup)).toEqual([DANDADAN_SEASONS_GROUP]);
   });
 
   it('unlinks the seasons only other users have, so their next refresh links them by the new ordering', async () => {
@@ -300,7 +303,7 @@ describe('changing the season ordering', () => {
     expect(forced.json().entryTmdbEpisodeGroup).toBe(FRIEREN_SEASONS_GROUP);
     expect(await seriesOf(normal, seriesId)).toMatchObject({
       tmdbEpisodeGroup: FRIEREN_SEASONS_GROUP,
-      entryTmdbEpisodeGroup: null,
+      entryTmdbEpisodeGroup: FRIEREN_SEASONS_GROUP,
       seasons: [{ episodeGroup: FRIEREN_SEASONS_GROUP }],
     });
   });
@@ -309,7 +312,7 @@ describe('changing the season ordering', () => {
     const seriesId = await addSeries(normal, DANDADAN_ID);
     await addSeason(normal, 2, seriesId, { number: 2 });
     const before = await seriesOf(normal, seriesId);
-    expect(before.entryTmdbEpisodeGroup).toBeNull();
+    expect(before.entryTmdbEpisodeGroup).toBe(DANDADAN_SEASONS_GROUP);
     const response = await normal.put(`/api/series/${seriesId}/season-ordering`, {
       episodeGroup: DANDADAN_SEASONS_GROUP,
     });

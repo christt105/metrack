@@ -1,3 +1,5 @@
+import { USER_ORDERING_SQL } from './seasonOrderingSql.js';
+
 export const UPSERT_WATCHES_SQL = `INSERT INTO series_episode_entry (user_id, series_id, watched, skipped, last_activity_at) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT (user_id, series_id) DO UPDATE SET watched = excluded.watched, skipped = excluded.skipped, last_activity_at = COALESCE(excluded.last_activity_at, last_activity_at)`;
 
@@ -19,8 +21,10 @@ export const UPSERT_CATALOG_SQL = `INSERT INTO season_episodes (season_id, episo
 export const DELETE_SERIES_CATALOGS_SQL =
   'DELETE FROM season_episodes WHERE season_id IN (SELECT id FROM season WHERE series_id = ?)';
 
-export const SELECT_USER_CATALOGS_SQL =
-  'SELECT * FROM season_episodes WHERE season_id IN (SELECT season_id FROM season_entry WHERE user_id = ?) ORDER BY season_id';
+export const SELECT_USER_CATALOGS_SQL = `SELECT * FROM season_episodes WHERE season_id IN (
+    SELECT e.season_id FROM season_entry e JOIN season c ON c.id = e.season_id
+    WHERE e.user_id = ? AND ${USER_ORDERING_SQL}
+  ) ORDER BY season_id`;
 
 export const SELECT_SERIES_CATALOGS_SQL =
   'SELECT * FROM season_episodes WHERE season_id IN (SELECT id FROM season WHERE series_id = ?) ORDER BY season_id';

@@ -56,7 +56,7 @@ export async function reconcileSeasons(
     episodeCount: s.episodeCount ?? 0,
     ...(s.name === null ? {} : { title: s.name }),
   }));
-  const local = await seasons.listBySeries(seriesId);
+  const local = await seasons.listCatalogBySeries(seriesId);
   const result: ReconciledSeason[] = [];
   const unlinkedLocal: Season[] = [];
   const pending: number[] = [];
