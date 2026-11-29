@@ -17,6 +17,7 @@ import { AsyncUserScope } from '../users/AsyncUserScope.js';
 import { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
 import { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
 import { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
+import { UnusedOrderingsCleanup } from '../seasons/UnusedOrderingsCleanup.js';
 import { ScheduledTick } from './ScheduledTick.js';
 import { stringsOf } from './stringsOf.js';
 import type { WorkerEnv } from './WorkerEnv.js';
@@ -144,6 +145,7 @@ export function createWorkerServices(
         : {}),
       ...(gameArtwork ? { artwork: gameArtwork } : {}),
       seasonCache: new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),
+      orderingCleanup: new UnusedOrderingsCleanup(repositories.seasons, logger),
       logger,
     }),
   };

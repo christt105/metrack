@@ -1,4 +1,5 @@
 import type { Logger } from '../notify/Logger.js';
+import type { UnusedOrderingsCleanup } from './UnusedOrderingsCleanup.js';
 import type { SeasonCacheJob } from './SeasonCacheJob.js';
 
 /** Runs the season cache check once at start and then on a fixed tick. */
@@ -9,6 +10,7 @@ export class SeasonCacheScheduler {
   constructor(
     private readonly job: SeasonCacheJob,
     private readonly logger: Logger,
+    private readonly cleanup?: UnusedOrderingsCleanup,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -26,17 +28,27 @@ export class SeasonCacheScheduler {
     }
   }
 
-  /** Runs one pass unless one is still going; answers how many season entries differ. */
+  /** Runs one pass unless one is still going, then the ordering cleanup; answers how many season entries differ. */
   async tick(): Promise<number> {
     if (this.running) return 0;
     this.running = true;
     try {
-      return await this.job.run(this.now());
-    } catch (error) {
-      this.logger.error(
-        `season cache check failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return 0;
+      let differing = 0;
+      try {
+        differing = await this.job.run(this.now());
+      } catch (error) {
+        this.logger.error(
+          `season cache check failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      try {
+        await this.cleanup?.run();
+      } catch (error) {
+        this.logger.error(
+          `ordering cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return differing;
     } finally {
       this.running = false;
     }

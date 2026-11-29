@@ -8,6 +8,11 @@ export function orderingsFromRows(rows: readonly Row[]): (string | null)[] {
   return [...groups].sort().map((group) => (group === '' ? null : group));
 }
 
+/** How many distinct orderings of a series the rows (one per season) belong to. */
+export function countOrderings(rows: readonly Row[]): number {
+  return new Set(rows.map((row) => `${row.series_id}:${row.episode_group}`)).size;
+}
+
 export function noticeFromRow(row: Row): SeasonOrderingNotice {
   return {
     episodeGroup: String(row.episode_group) || null,

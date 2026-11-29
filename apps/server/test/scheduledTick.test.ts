@@ -3,6 +3,7 @@ import { AccountDeletionService } from '../src/account/AccountDeletionService.js
 import type { ImageStore } from '../src/images/ImageStore.js';
 import type { AccountRepository } from '../src/storage/repositories/AccountRepository.js';
 import type { UserRepository } from '../src/storage/repositories/UserRepository.js';
+import type { UnusedOrderingsCleanup } from '../src/seasons/UnusedOrderingsCleanup.js';
 import type { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
 import { ScheduledTick } from '../src/worker/ScheduledTick.js';
@@ -63,6 +64,20 @@ describe('ScheduledTick', () => {
     await tick.run(at(3));
     expect(lines.at(-1)).toBe(
       'scheduled tick 2026-11-20T03:00:00.000Z: erased=0 seasonCacheDiffers=2',
+    );
+  });
+
+  it('deletes unused orderings when nothing else ran and logs how many', async () => {
+    const { service, lines } = setup();
+    const orderingCleanup = { run: async () => 3 } as unknown as UnusedOrderingsCleanup;
+    const tick = new ScheduledTick({
+      accounts: service,
+      orderingCleanup,
+      logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
+    });
+    await tick.run(at(3));
+    expect(lines.at(-1)).toBe(
+      'scheduled tick 2026-11-20T03:00:00.000Z: erased=0 orderingsDeleted=3',
     );
   });
 

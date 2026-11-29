@@ -25,6 +25,11 @@ export interface SeasonRepository extends MediaEntityRepository<Season> {
    */
   listOrderingsInUse(seriesId: number): Promise<(string | null)[]>;
   /**
+   * Deletes up to `limit` orderings, never the regular seasons, that no user follows and where no user has a
+   * season entry of any kind, with their episode catalog and filler. Answers how many orderings it deleted. Not scoped.
+   */
+  deleteUnusedOrderings(limit: number): Promise<number>;
+  /**
    * What the user in scope wrote (ratings, reviews, tags) in the seasons of the orderings of one series other
    * than the one they follow, one row per ordering that holds something.
    */
