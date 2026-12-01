@@ -15,6 +15,11 @@ export class R2ImageBlobStore implements ImageBlobStore {
     return new Uint8Array(await object.arrayBuffer());
   }
 
+  async readIfPresent(name: string): Promise<Uint8Array | undefined> {
+    const object = await this.bucket.get(name);
+    return object ? new Uint8Array(await object.arrayBuffer()) : undefined;
+  }
+
   async write(name: string, bytes: Uint8Array): Promise<void> {
     await this.bucket.put(name, bytes);
   }

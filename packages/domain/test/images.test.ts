@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canUseOwnArtwork, isLinkedImageUrl, sizedImageUrl } from '../src/index.js';
+import {
+  canUseOwnArtwork,
+  isLinkedImageUrl,
+  parseImageVariantWidth,
+  sizedImageUrl,
+  widthForDisplay,
+} from '../src/index.js';
 
 describe('isLinkedImageUrl', () => {
   it.each([
@@ -35,6 +41,13 @@ describe('sizedImageUrl', () => {
     );
   });
 
+  it('asks the server for the stored variant of the display width', () => {
+    const own = `/api/images/${'ab'.repeat(32)}`;
+    expect(sizedImageUrl(own, 'thumb')).toBe(`${own}?w=342`);
+    expect(sizedImageUrl(own, 'cover')).toBe(`${own}?w=780`);
+    expect(sizedImageUrl(own, 'banner')).toBe(`${own}?w=1280`);
+  });
+
   it('leaves stored copies and Steam art alone', () => {
     const steam = 'https://cdn.cloudflare.steamstatic.com/steam/apps/17410/library_600x900_2x.jpg';
     expect(sizedImageUrl(steam, 'thumb')).toBe(steam);
@@ -47,5 +60,22 @@ describe('canUseOwnArtwork', () => {
     expect(canUseOwnArtwork('owner')).toBe(true);
     expect(canUseOwnArtwork('trusted')).toBe(true);
     expect(canUseOwnArtwork('normal')).toBe(false);
+  });
+});
+
+describe('image variant widths', () => {
+  it('parses only the stored widths', () => {
+    expect(parseImageVariantWidth('342')).toBe(342);
+    expect(parseImageVariantWidth('780')).toBe(780);
+    expect(parseImageVariantWidth('1280')).toBe(1280);
+    for (const value of ['', '0', '100', '342px', '0342', 'abc']) {
+      expect(parseImageVariantWidth(value)).toBeUndefined();
+    }
+  });
+
+  it('maps each display to its width', () => {
+    expect([widthForDisplay('thumb'), widthForDisplay('cover'), widthForDisplay('banner')]).toEqual(
+      [342, 780, 1280],
+    );
   });
 });

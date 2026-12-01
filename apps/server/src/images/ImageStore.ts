@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import {
+  IMAGE_VARIANT_WIDTHS,
   isLinkedImageUrl,
   sizedImageUrl,
   type ImageDisplay,
   type ImageKind,
   type ImageEncodingSite,
   type ImageUsage,
+  type ImageVariantWidth,
   type MediaType,
   type User,
 } from '@metrack/domain';
@@ -17,7 +19,9 @@ import type { ImageEncoder } from './ImageEncoder.js';
 import { ImageRejectedError } from './ImageRejectedError.js';
 import { OversizeImageError } from './OversizeImageError.js';
 import { imageRef } from './imageRef.js';
+import { imageVariantName } from './imageVariantName.js';
 import type { ImageStoreSetup } from './ImageStoreSetup.js';
+import type { SizedImage } from './SizedImage.js';
 import { readBodyWithLimit } from './readBodyWithLimit.js';
 import { readImageSize } from './readImageSize.js';
 import type { StoredImage } from './StoredImage.js';
@@ -215,12 +219,30 @@ export class ImageStore {
     return this.blobs.read(fileName(image));
   }
 
-  /** Deletes the file and its row and clears every cover or banner that referenced it. */
+  /**
+   * The image at a variant width: the WebP variant stored next to the original when there is one, otherwise
+   * the original itself, so a missing variant never breaks a page.
+   */
+  async readSized(image: StoredImage, width: ImageVariantWidth): Promise<SizedImage> {
+    const variant = await this.blobs.readIfPresent(imageVariantName(image.hash, width));
+    if (variant) return { bytes: variant, mimeType: 'image/webp', variant: true };
+    return { bytes: await this.read(image), mimeType: image.mimeType, variant: false };
+  }
+
+  /** Writes the variant of an image at a width, replacing any earlier one. */
+  writeVariant(image: StoredImage, width: ImageVariantWidth, bytes: Uint8Array): Promise<void> {
+    return this.blobs.write(imageVariantName(image.hash, width), bytes);
+  }
+
+  /** Deletes the file, its variants and its row and clears every cover or banner that referenced it. */
   async delete(hash: string): Promise<boolean> {
     const image = await this.rows.get(hash);
     if (!image) return false;
     await this.rows.delete(hash);
     await this.blobs.delete(fileName(image));
+    for (const width of IMAGE_VARIANT_WIDTHS) {
+      await this.blobs.delete(imageVariantName(hash, width));
+    }
     return true;
   }
 

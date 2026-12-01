@@ -1,3 +1,5 @@
+import { bytesBody } from '../api/bytesBody.js';
+import { createHash } from 'node:crypto';
 import type { R2Config } from './R2Config.js';
 import type { R2Object } from './R2Object.js';
 import { signAwsRequest } from './signAwsRequest.js';
@@ -57,6 +59,11 @@ export class R2Client {
     return response.ok;
   }
 
+  /** Writes one object, replacing any earlier one. */
+  async upload(key: string, body: Uint8Array, contentType = 'image/webp'): Promise<void> {
+    await this.send(this.objectUrl(key), 'PUT', false, body, contentType);
+  }
+
   /** Deletes one object; deleting one that does not exist succeeds. */
   async delete(key: string): Promise<void> {
     await this.send(this.objectUrl(key), 'DELETE');
@@ -70,17 +77,33 @@ export class R2Client {
     return new URL(`${this.config.endpoint}/${encodeURIComponent(this.config.bucket)}${path}`);
   }
 
-  private async send(url: URL, method = 'GET', missingIsOk = false): Promise<Response> {
+  private async send(
+    url: URL,
+    method = 'GET',
+    missingIsOk = false,
+    body?: Uint8Array,
+    contentType?: string,
+  ): Promise<Response> {
     const headers = signAwsRequest({
       method,
       url,
+      ...(body && contentType
+        ? {
+            headers: { 'content-type': contentType },
+            payloadHash: createHash('sha256').update(body).digest('hex'),
+          }
+        : {}),
       accessKeyId: this.config.accessKeyId,
       secretAccessKey: this.config.secretAccessKey,
       region: REGION,
       service: SERVICE,
       date: this.now(),
     });
-    const response = await this.fetchFn(url, { method, headers });
+    const response = await this.fetchFn(url, {
+      method,
+      headers,
+      ...(body ? { body: bytesBody(body) } : {}),
+    });
     if (!response.ok && !(missingIsOk && response.status === 404)) {
       const detail = /<Code>([\s\S]*?)<\/Code>/.exec(await response.text())?.[1];
       throw new Error(`R2 request failed: HTTP ${response.status}${detail ? ` ${detail}` : ''}`);

@@ -18,6 +18,7 @@ import {
 } from '@metrack/site';
 import { isImageHash } from '../images/imageRef.js';
 import type { ImageStore } from '../images/ImageStore.js';
+import { requestedImageWidth } from '../images/requestedImageWidth.js';
 import type { PublicProfileRepository } from '../storage/repositories/PublicProfileRepository.js';
 import type { UserScope } from '../users/UserScope.js';
 import { loadLibrary } from './loadLibrary.js';
@@ -51,6 +52,7 @@ const HTML = 'text/html; charset=utf-8';
 const JSON_TYPE = 'application/json; charset=utf-8';
 const PUBLISHED_IMAGES = 'published-images';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
+const STAND_IN = 'public, max-age=3600';
 const MAX_STORED_CHARS = 1_000_000;
 
 /**
@@ -174,7 +176,8 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
 
   app.get('/u/:handle/images/:hash', async (context) => {
     const { handle, hash } = context.req.param();
-    if (!deps.images || !isImageHash(hash)) return notFound(context);
+    const width = requestedImageWidth(context.req.query('w'));
+    if (!deps.images || !isImageHash(hash) || width === null) return notFound(context);
     const found = await renders.lookup(handle, PUBLISHED_IMAGES);
     if (!found?.enabled) return notFound(context);
     let list = found.cached?.body;
@@ -187,7 +190,11 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     if (!list.includes(`"${hash}"`)) return notFound(context);
     const image = await deps.images.get(hash);
     if (!image || !(await deps.images.hasFile(image))) return notFound(context);
-    return publicResponse(await deps.images.read(image), image.mimeType, IMMUTABLE);
+    if (width === undefined) {
+      return publicResponse(await deps.images.read(image), image.mimeType, IMMUTABLE);
+    }
+    const sized = await deps.images.readSized(image, width);
+    return publicResponse(sized.bytes, sized.mimeType, sized.variant ? IMMUTABLE : STAND_IN);
   });
 
   app.get('/u/:handle/:type/:id', async (context) => {

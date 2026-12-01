@@ -36,7 +36,7 @@ describe('renderMarkdown', () => {
 
   it('points stored images at the public image address and drops unknown ones', () => {
     expect(renderMarkdown(`![foto](/api/images/${HASH_A})`, context)).toBe(
-      `<p><img src="/u/ana/images/${HASH_A}" alt="foto" loading="lazy"></p>`,
+      `<p><img src="/u/ana/images/${HASH_A}?w=780" alt="foto" loading="lazy"></p>`,
     );
     expect(renderMarkdown('![x](file:///etc/passwd)', context)).toBe('<p>x</p>');
     expect(renderMarkdown('![x](/api/images/short)', context)).toBe('<p>x</p>');

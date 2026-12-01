@@ -141,7 +141,9 @@ describe('renderHome', () => {
       ),
     );
     const match = /<script type="application\/json" id="site-data">(.*?)<\/script>/.exec(page);
-    expect(JSON.parse(match?.[1] ?? 'null')).toEqual({ banners: [`/u/ana/images/${HASH_A}`] });
+    expect(JSON.parse(match?.[1] ?? 'null')).toEqual({
+      banners: [`/u/ana/images/${HASH_A}?w=1280`],
+    });
   });
 
   it('has no inline style anywhere', () => {
@@ -184,7 +186,7 @@ describe('renderHome', () => {
     );
     expect(custom).toContain('<h1 class="profile-name">Mi sitio</h1>');
     expect(custom).toContain('<p class="profile-bio">Lo que veo</p>');
-    expect(custom).toContain(`src="/u/ana/images/${HASH_A}"`);
+    expect(custom).toContain(`src="/u/ana/images/${HASH_A}?w=342"`);
     expect(custom).not.toContain('Acerca de');
     expect(html).not.toContain('Acerca de');
   });
@@ -267,7 +269,7 @@ describe('renderDetail', () => {
     );
     const shared = renderDetail(own, 'movie', 1, 'https://example.org') as string;
     expect(shared).toContain(
-      `<meta property="og:image" content="https://example.org/u/ana/images/${HASH_B}">`,
+      `<meta property="og:image" content="https://example.org/u/ana/images/${HASH_B}?w=1280">`,
     );
     expect(shared).toContain('<meta name="twitter:card" content="summary_large_image">');
     expect(shared).toContain(
@@ -287,7 +289,7 @@ describe('renderDetail', () => {
       }),
     );
     expect(renderDetail(both, 'movie', 1, 'https://example.org')).toContain(
-      `<meta property="og:image" content="https://example.org/u/ana/images/${HASH_A}">`,
+      `<meta property="og:image" content="https://example.org/u/ana/images/${HASH_A}?w=780">`,
     );
   });
 

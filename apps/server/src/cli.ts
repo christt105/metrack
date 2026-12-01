@@ -12,6 +12,8 @@ import { runConnector } from './connector/runConnector.js';
 import { loadCloudBackupConfig } from './cloudbackup/loadCloudBackupConfig.js';
 import { loadCloudImageCleanupConfig } from './cloudcleanup/loadCloudImageCleanupConfig.js';
 import { runCloudImageCleanupCommand } from './cloudcleanup/runCloudImageCleanupCommand.js';
+import { loadCloudImageVariantsConfig } from './cloudvariants/loadCloudImageVariantsConfig.js';
+import { runCloudImageVariantsCommand } from './cloudvariants/runCloudImageVariantsCommand.js';
 import { runCloudBackupCommand } from './cloudbackup/runCloudBackupCommand.js';
 import { runConnectorCommand } from './connector/runConnectorCommand.js';
 import { openJellystatPool } from './sync/jellystat/openJellystatPool.js';
@@ -32,6 +34,7 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
        metrack connector [report|sync --user <id|name|jellyfinUser>] [--verbose] [--data-dir <dir>]
        metrack connector cloud-backup
        metrack connector cloud-image-cleanup [--apply]
+       metrack connector image-variants [--apply]
        metrack connector restore-sql <database.db> [--out <file.sql>]
        metrack connector row-counts <database.db>
        metrack mirror <vaultMediaTrackerDir> [--apply] [--verbose] [--user <id>] [--data-dir <dir>] [--web-url <url>] [--link-prefix <path>]
@@ -60,6 +63,10 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
   connector cloud-image-cleanup lists the orphan images of the cloud (unused for over 24 hours) and their size, and with --apply
   deletes them from D1 and R2. It needs the cloud backup settings with the R2 bucket, and an R2 credential that may delete.
   It refuses to delete more than CLOUD_IMAGE_CLEANUP_MAX_COUNT images or CLOUD_IMAGE_CLEANUP_MAX_FRACTION of all of them.
+
+  connector image-variants lists the images of the cloud that lack their WebP variants (<hash>.w342.webp, .w780.webp and .w1280.webp next to the
+  original, served with ?w=) and with --apply generates and uploads them. The originals are never changed. It needs the cloud backup
+  settings with the R2 bucket, and an R2 credential that may write. A run makes at most CLOUD_IMAGE_VARIANTS_MAX images' variants (1000).
 
   backups lists stored backups, backup creates one now (and prunes to BACKUP_RETENTION), restore replaces the
   database and image store with a backup (stop the server first). When BACKUP_COPY_DIR is set, every backup is
@@ -148,6 +155,23 @@ async function main(argv: string[]): Promise<number> {
     }
     const logger = { info: console.log, error: console.error };
     console.log(await runCloudImageCleanupCommand(config, values.apply, logger));
+    return 0;
+  }
+  if (!values.help && command === 'connector' && target === 'image-variants') {
+    if (positionals.length > 2) {
+      console.error(USAGE);
+      return 2;
+    }
+    const backup = loadCloudBackupConfig(process.env);
+    const config = loadCloudImageVariantsConfig(process.env, backup.config);
+    if (!config) {
+      console.error(
+        `The cloud image variants needs the cloud backup with its R2 bucket${backup.missing.length > 0 ? `, missing: ${backup.missing.join(', ')}` : ' (CLOUD_BACKUP_DIR, the D1 variables and CLOUD_BACKUP_R2_*)'}`,
+      );
+      return 2;
+    }
+    const logger = { info: console.log, error: console.error };
+    console.log(await runCloudImageVariantsCommand(config, values.apply, logger));
     return 0;
   }
   if (

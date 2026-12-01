@@ -68,6 +68,17 @@ describe('CloudBackup', () => {
     expect(r2.fetched).toEqual(['aaa.webp', 'bbb.png']);
   });
 
+  it('never copies the variants of an image', async () => {
+    const hash = 'a'.repeat(64);
+    images = [`${hash}.png`];
+    r2.put(`${hash}.png`);
+    r2.put(`${hash}.w342.webp`);
+    r2.put(`${hash}.w1280.webp`);
+    await backup().run();
+    expect(imageFiles()).toEqual([`${hash}.png`]);
+    expect(r2.fetched).toEqual([`${hash}.png`]);
+  });
+
   it('counts the images a database lists that the bucket does not have', async () => {
     images = ['aaa.webp', 'gone.webp'];
     r2.put('aaa.webp');

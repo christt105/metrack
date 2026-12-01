@@ -18,6 +18,15 @@ export class DiskImageBlobStore implements ImageBlobStore {
     return readFile(this.pathOf(name));
   }
 
+  async readIfPresent(name: string): Promise<Uint8Array | undefined> {
+    try {
+      return await readFile(this.pathOf(name));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw error;
+    }
+  }
+
   async write(name: string, bytes: Uint8Array): Promise<void> {
     const target = this.pathOf(name);
     const temp = `${target}.${randomBytes(8).toString('hex')}.tmp`;

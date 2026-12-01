@@ -2,7 +2,10 @@ import type { ExecutionContext, Hono } from 'hono';
 import type { ApiEnv } from '../api/ApiEnv.js';
 import { createWorkerApp } from './createWorkerApp.js';
 import { createWorkerServices } from './createWorkerServices.js';
+import type { EdgeCache } from './EdgeCache.js';
 import { isAppPath } from './isAppPath.js';
+import { isPublicImagePath } from './isPublicImagePath.js';
+import { serveThroughEdgeCache } from './serveThroughEdgeCache.js';
 import { serveApp } from './serveApp.js';
 import { serveAsset } from './serveAsset.js';
 import type { ScheduledController } from './ScheduledController.js';
@@ -14,7 +17,7 @@ import type { WorkerServices } from './WorkerServices.js';
  * while the bindings stay the same; the Hono app is only built when a request needs it, so a cron tick does
  * not pay for the routes.
  */
-export function createWorkerHandler(): {
+export function createWorkerHandler(edgeCache: () => EdgeCache | undefined = defaultEdgeCache): {
   fetch(request: Request, env: WorkerEnv, context: ExecutionContext): Response | Promise<Response>;
   scheduled(
     controller: ScheduledController,
@@ -50,7 +53,10 @@ export function createWorkerHandler(): {
       if (env.ASSETS && isAppPath(path)) return serveApp(request, env);
       const current = servicesFor(env);
       app ??= createWorkerApp(env, undefined, current);
-      return app.fetch(request, env, context);
+      const answer = (): Response | Promise<Response> => app!.fetch(request, env, context);
+      return isPublicImagePath(path)
+        ? serveThroughEdgeCache(request, edgeCache(), (work) => context.waitUntil(work), answer)
+        : answer();
     },
     async scheduled(controller, env) {
       try {
@@ -62,4 +68,8 @@ export function createWorkerHandler(): {
       }
     },
   };
+}
+
+function defaultEdgeCache(): EdgeCache | undefined {
+  return (globalThis as { caches?: { default?: EdgeCache } }).caches?.default;
 }

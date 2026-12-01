@@ -1,4 +1,4 @@
-import { sizedImageUrl, type ImageDisplay } from '@metrack/domain';
+import { widthForDisplay, sizedImageUrl, type ImageDisplay } from '@metrack/domain';
 import { imagePath } from './sitePaths.js';
 
 const OWN_IMAGE = /^\/api\/images\/([0-9a-f]{64})$/;
@@ -11,7 +11,7 @@ export function ownImageHash(ref: string): string | null {
 
 /**
  * Where an anonymous visitor can load an image: stored images through the user's own public image
- * address, linked provider images at the size the display needs. Anything else is left out.
+ * address at the width of the display's variant, linked provider images at the size the display needs. Anything else is left out.
  */
 export function imageSrc(
   ref: string | null,
@@ -21,6 +21,6 @@ export function imageSrc(
 ): string | null {
   if (ref === null) return null;
   const hash = ownImageHash(ref);
-  if (hash !== null) return `${origin}${imagePath(handle, hash)}`;
+  if (hash !== null) return `${origin}${imagePath(handle, hash)}?w=${widthForDisplay(display)}`;
   return WEB_URL.test(ref) ? sizedImageUrl(ref, display) : null;
 }
