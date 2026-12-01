@@ -16,6 +16,8 @@ class MemoryCache implements EdgeCache {
 }
 
 const url = `https://metrack.example/u/ana/images/${'a'.repeat(64)}?w=342`;
+const immutable = (body: string) =>
+  new Response(body, { headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } });
 
 describe('serveThroughEdgeCache', () => {
   it('answers the second request from the cache without calling respond', async () => {
@@ -55,13 +57,13 @@ describe('serveThroughEdgeCache', () => {
       new Request(url),
       cache,
       (w) => pending.push(w),
-      () => new Response('a'),
+      () => immutable('a'),
     );
     await serveThroughEdgeCache(
       new Request(url.replace('342', '780')),
       cache,
       (w) => pending.push(w),
-      () => new Response('b'),
+      () => immutable('b'),
     );
     await serveThroughEdgeCache(
       new Request(url.replace('342', '1280')),
@@ -71,6 +73,20 @@ describe('serveThroughEdgeCache', () => {
     );
     await Promise.all(pending);
     expect(cache.entries.size).toBe(2);
+  });
+
+  it('never stores an answer that is not immutable', async () => {
+    const cache = new MemoryCache();
+    const pending: Promise<unknown>[] = [];
+    const response = await serveThroughEdgeCache(
+      new Request(url),
+      cache,
+      (w) => pending.push(w),
+      () => new Response('original', { headers: { 'Cache-Control': 'public, max-age=3600' } }),
+    );
+    await Promise.all(pending);
+    expect(await response.text()).toBe('original');
+    expect(cache.entries.size).toBe(0);
   });
 
   it('goes straight to respond when there is no cache or the request is not a GET', async () => {

@@ -225,8 +225,8 @@ export class ImageStore {
    */
   async readSized(image: StoredImage, width: ImageVariantWidth): Promise<SizedImage> {
     const variant = await this.blobs.readIfPresent(imageVariantName(image.hash, width));
-    if (variant) return { bytes: variant, mimeType: 'image/webp' };
-    return { bytes: await this.read(image), mimeType: image.mimeType };
+    if (variant) return { bytes: variant, mimeType: 'image/webp', variant: true };
+    return { bytes: await this.read(image), mimeType: image.mimeType, variant: false };
   }
 
   /** Writes the variant of an image at a width, replacing any earlier one. */

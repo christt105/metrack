@@ -50,14 +50,16 @@ export function registerImageRoutes(routes: ApiRoutes, images: ImageStore): void
       if (!image || !(await images.canView(hash, requireUser(request.user)))) {
         throw ApiError.notFound();
       }
-      const { bytes, mimeType } =
+      const { bytes, mimeType, variant } =
         width === undefined
-          ? { bytes: await images.read(image), mimeType: image.mimeType }
+          ? { bytes: await images.read(image), mimeType: image.mimeType, variant: true }
           : await images.readSized(image, width);
       return new Response(bytesBody(bytes), {
         headers: {
           'Content-Type': mimeType,
-          'Cache-Control': 'private, max-age=31536000, immutable',
+          'Cache-Control': variant
+            ? 'private, max-age=31536000, immutable'
+            : 'private, max-age=3600',
         },
       });
     },

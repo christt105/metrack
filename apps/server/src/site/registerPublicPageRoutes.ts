@@ -52,6 +52,7 @@ const HTML = 'text/html; charset=utf-8';
 const JSON_TYPE = 'application/json; charset=utf-8';
 const PUBLISHED_IMAGES = 'published-images';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
+const STAND_IN = 'public, max-age=3600';
 const MAX_STORED_CHARS = 1_000_000;
 
 /**
@@ -193,7 +194,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
       return publicResponse(await deps.images.read(image), image.mimeType, IMMUTABLE);
     }
     const sized = await deps.images.readSized(image, width);
-    return publicResponse(sized.bytes, sized.mimeType, IMMUTABLE);
+    return publicResponse(sized.bytes, sized.mimeType, sized.variant ? IMMUTABLE : STAND_IN);
   });
 
   app.get('/u/:handle/:type/:id', async (context) => {

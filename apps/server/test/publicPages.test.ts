@@ -422,6 +422,7 @@ describe('the public images', () => {
     const original = await visitor(`${path}?w=342`);
     expect(original.headers['content-type']).toBe('image/webp');
     expect(original.rawPayload.equals(Buffer.from(await api.store.read(image)))).toBe(true);
+    expect(original.headers['cache-control']).toBe('public, max-age=3600');
     await api.store.writeVariant(image, 342, Buffer.from('variant'));
     const variant = await visitor(`${path}?w=342`);
     expect(variant.body).toBe('variant');

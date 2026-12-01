@@ -42,11 +42,13 @@ describe('image routes', () => {
     expect(absent.statusCode).toBe(200);
     expect(absent.headers['content-type']).toBe('image/png');
     expect(absent.rawPayload.equals(png(2, 3))).toBe(true);
+    expect(absent.headers['cache-control']).toBe('private, max-age=3600');
     const variant = Buffer.from('webp variant');
     await store.writeVariant(image, 342, variant);
     const present = await app.inject({ method: 'GET', url: `${image.ref}?w=342` });
     expect(present.headers['content-type']).toBe('image/webp');
     expect(present.rawPayload.equals(variant)).toBe(true);
+    expect(present.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     const other = await app.inject({ method: 'GET', url: `${image.ref}?w=780` });
     expect(other.rawPayload.equals(png(2, 3))).toBe(true);
     expect((await app.inject({ method: 'GET', url: image.ref })).rawPayload.equals(png(2, 3))).toBe(
