@@ -17,6 +17,12 @@ export const SITE_JS = String.raw`"use strict";
 	// client/collage.ts
 	var TILE_WIDTH = 300;
 	var TILE_HEIGHT = 450;
+	var MAX_SCALE = 2;
+	var MAX_SIDE = 16384;
+	var MAX_AREA = 16777216;
+	function exportScale(width, height) {
+		return width * MAX_SCALE <= MAX_SIDE && height * MAX_SCALE <= MAX_SIDE && width * MAX_SCALE * height * MAX_SCALE <= MAX_AREA ? MAX_SCALE : 1;
+	}
 	function collage(siteData) {
 		const grid = document.getElementById("collage-grid");
 		if (!grid) return;
@@ -98,10 +104,15 @@ export const SITE_JS = String.raw`"use strict";
 			downloadLabel.textContent = data.generating;
 			Promise.all(images.map(settle)).then(() => {
 				const canvas = document.createElement("canvas");
-				canvas.width = shownColumns * TILE_WIDTH;
-				canvas.height = Math.ceil(images.length / shownColumns) * TILE_HEIGHT;
+				const width = shownColumns * TILE_WIDTH;
+				const height = Math.ceil(images.length / shownColumns) * TILE_HEIGHT;
+				const scale = exportScale(width, height);
+				canvas.width = Math.round(width * scale);
+				canvas.height = Math.round(height * scale);
 				const context = canvas.getContext("2d");
 				if (!context) throw new Error("no canvas");
+				context.scale(scale, scale);
+				context.imageSmoothingQuality = "high";
 				images.forEach((image, index) => {
 					const x = index % shownColumns * TILE_WIDTH;
 					const y = Math.floor(index / shownColumns) * TILE_HEIGHT;

@@ -61,6 +61,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (env.TVDB_API_KEY) {
     config.tvdb = { apiKey: env.TVDB_API_KEY, pin: env.TVDB_PIN || undefined };
   }
+  if (env.HARDCOVER_API_KEY) config.hardcover = { apiKey: env.HARDCOVER_API_KEY };
   if (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET) {
     if (!env.GOOGLE_CLIENT_ID)
       throw new Error('GOOGLE_CLIENT_SECRET is set but GOOGLE_CLIENT_ID is not');
