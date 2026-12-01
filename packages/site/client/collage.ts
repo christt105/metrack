@@ -3,6 +3,17 @@ import type { CollageData } from './CollageData.js';
 
 const TILE_WIDTH = 300;
 const TILE_HEIGHT = 450;
+const MAX_SCALE = 2;
+const MAX_SIDE = 16384;
+const MAX_AREA = 100_000_000;
+
+function exportScale(width: number, height: number): number {
+  const fits =
+    width * MAX_SCALE <= MAX_SIDE &&
+    height * MAX_SCALE <= MAX_SIDE &&
+    width * MAX_SCALE * height * MAX_SCALE <= MAX_AREA;
+  return fits ? MAX_SCALE : 1;
+}
 
 export function collage(siteData: Partial<CollageData>): void {
   const grid = document.getElementById('collage-grid');
@@ -106,10 +117,15 @@ export function collage(siteData: Partial<CollageData>): void {
     Promise.all(images.map(settle))
       .then(() => {
         const canvas = document.createElement('canvas');
-        canvas.width = shownColumns * TILE_WIDTH;
-        canvas.height = Math.ceil(images.length / shownColumns) * TILE_HEIGHT;
+        const width = shownColumns * TILE_WIDTH;
+        const height = Math.ceil(images.length / shownColumns) * TILE_HEIGHT;
+        const scale = exportScale(width, height);
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
         const context = canvas.getContext('2d');
         if (!context) throw new Error('no canvas');
+        context.scale(scale, scale);
+        context.imageSmoothingQuality = 'high';
         images.forEach((image, index) => {
           const x = (index % shownColumns) * TILE_WIDTH;
           const y = Math.floor(index / shownColumns) * TILE_HEIGHT;
