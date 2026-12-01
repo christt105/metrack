@@ -5,6 +5,7 @@ import type { GoogleLoginConfig } from './GoogleLoginConfig.js';
 import type { NtfyConfig } from '../notify/NtfyConfig.js';
 import type { NtfyServer } from '../notify/NtfyServer.js';
 import type { IgdbClientOptions } from '../providers/igdb/IgdbClientOptions.js';
+import type { HardcoverClientOptions } from '../providers/hardcover/HardcoverClientOptions.js';
 import type { TvdbClientOptions } from '../providers/tvdb/TvdbClientOptions.js';
 
 export interface Config {
@@ -24,6 +25,8 @@ export interface Config {
   igdb?: IgdbClientOptions;
   /** TheTVDB credentials (TVDB_API_KEY and optionally TVDB_PIN); without them TheTVDB offers no artwork. */
   tvdb?: TvdbClientOptions;
+  /** Hardcover token (HARDCOVER_API_KEY); without it Hardcover offers no book covers. */
+  hardcover?: HardcoverClientOptions;
   /** Offers "Sign in with Google" to users that already exist (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET). */
   google?: GoogleLoginConfig;
   backup: BackupConfig;

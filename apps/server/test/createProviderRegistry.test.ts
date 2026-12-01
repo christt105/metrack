@@ -95,4 +95,34 @@ describe('createProviderRegistry', () => {
     );
     expect(imageProviders.map((provider) => provider.name)).toEqual(names);
   });
+
+  it.each([
+    {
+      label: 'with a Hardcover key',
+      hardcover: { apiKey: 'k' },
+      names: ['tmdb', 'steam', 'openlibrary', 'hardcover', 'metrack'],
+    },
+    {
+      label: 'without a Hardcover key',
+      hardcover: undefined,
+      names: ['tmdb', 'steam', 'openlibrary', 'metrack'],
+    },
+  ])('registers the Hardcover covers only $label', ({ hardcover, names }) => {
+    const db = openTestDatabase();
+    const dir = mkdtempSync(join(tmpdir(), 'metrack-provider-registry-'));
+    onTestFinished(() => {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+    const repositories = createSqliteRepositories(db, OWNER_SCOPE);
+    const { fetch } = fakeFetch({});
+    const { imageProviders } = createProviderRegistry(
+      { tmdbApiKey: 'k', tmdbLanguage: 'es-ES', openLibraryLanguage: 'es', hardcover },
+      fetch,
+      repositories,
+      createImageStore(db, dir, fetch),
+      {},
+    );
+    expect(imageProviders.map((provider) => provider.name)).toEqual(names);
+  });
 });

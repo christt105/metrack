@@ -23,7 +23,13 @@ describe('AboutPanel', () => {
     expect(tvdb.find('a[href="https://thetvdb.com/subscribe"]').exists()).toBe(true);
     const credits = wrapper.get('[data-test="credits"]');
     expect(credits.text()).toContain('Data and images from');
-    for (const host of ['igdb.com', 'openlibrary.org', 'steampowered.com', 'steamgriddb.com']) {
+    for (const host of [
+      'igdb.com',
+      'openlibrary.org',
+      'hardcover.app',
+      'steampowered.com',
+      'steamgriddb.com',
+    ]) {
       expect(credits.find(`a[href*="${host}"]`).exists()).toBe(true);
     }
   });

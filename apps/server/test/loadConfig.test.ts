@@ -51,6 +51,11 @@ describe('loadConfig', () => {
     });
   });
 
+  it('reads the Hardcover token only when HARDCOVER_API_KEY is set', () => {
+    expect(loadConfig({}).hardcover).toBeUndefined();
+    expect(loadConfig({ HARDCOVER_API_KEY: 'Bearer k' }).hardcover).toEqual({ apiKey: 'Bearer k' });
+  });
+
   it('reads the Google client when both parts are set and fails when only one is', () => {
     expect(loadConfig({}).google).toBeUndefined();
     expect(loadConfig({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' }).google).toEqual({

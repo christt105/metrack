@@ -45,6 +45,9 @@ const REPOSITORY = 'https://github.com/christt105/metrack';
       <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">{{
         messages.about.openLibrary
       }}</a>,
+      <a href="https://hardcover.app" target="_blank" rel="noopener noreferrer">{{
+        messages.about.hardcover
+      }}</a>,
       <a href="https://store.steampowered.com" target="_blank" rel="noopener noreferrer">{{
         messages.about.steam
       }}</a>,

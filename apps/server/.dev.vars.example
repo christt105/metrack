@@ -5,6 +5,7 @@ IGDB_CLIENT_ID=
 IGDB_CLIENT_SECRET=
 STEAMGRIDDB_TOKEN=
 TVDB_API_KEY=
+HARDCOVER_API_KEY=
 # Only for a user-supported TheTVDB key:
 # TVDB_PIN=
 # Local only: lets anyone sign in as any user without a password (the web app has no other sign-in yet).
