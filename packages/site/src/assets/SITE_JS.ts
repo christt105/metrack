@@ -19,7 +19,7 @@ export const SITE_JS = String.raw`"use strict";
 	var TILE_HEIGHT = 450;
 	var MAX_SCALE = 2;
 	var MAX_SIDE = 16384;
-	var MAX_AREA = 1e8;
+	var MAX_AREA = 16777216;
 	function exportScale(width, height) {
 		return width * MAX_SCALE <= MAX_SIDE && height * MAX_SCALE <= MAX_SIDE && width * MAX_SCALE * height * MAX_SCALE <= MAX_AREA ? MAX_SCALE : 1;
 	}

@@ -5,7 +5,7 @@ const TILE_WIDTH = 300;
 const TILE_HEIGHT = 450;
 const MAX_SCALE = 2;
 const MAX_SIDE = 16384;
-const MAX_AREA = 100_000_000;
+const MAX_AREA = 16_777_216;
 
 function exportScale(width: number, height: number): number {
   const fits =
