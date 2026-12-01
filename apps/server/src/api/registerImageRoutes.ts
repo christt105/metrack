@@ -6,6 +6,7 @@ import { bytesBody } from './bytesBody.js';
 import { ApiError } from './ApiError.js';
 import { requireUser } from './requireUser.js';
 import { isImageHash } from '../images/imageRef.js';
+import { requestedImageWidth } from '../images/requestedImageWidth.js';
 import type { ImageStore } from '../images/ImageStore.js';
 
 const UPLOAD_TYPES = /^(image\/[a-z0-9.+-]+|application\/octet-stream)$/i;
@@ -37,19 +38,30 @@ export function registerImageRoutes(routes: ApiRoutes, images: ImageStore): void
     return images.usage(user.id, user.role === 'owner');
   });
 
-  routes.get<{ Params: { hash: string } }>('/api/images/:hash', async (request) => {
-    const { hash } = request.params;
-    const image = isImageHash(hash) ? await images.get(hash) : undefined;
-    if (!image || !(await images.canView(hash, requireUser(request.user)))) {
-      throw ApiError.notFound();
-    }
-    return new Response(bytesBody(await images.read(image)), {
-      headers: {
-        'Content-Type': image.mimeType,
-        'Cache-Control': 'private, max-age=31536000, immutable',
-      },
-    });
-  });
+  routes.get<{ Params: { hash: string }; Querystring: { w?: string } }>(
+    '/api/images/:hash',
+    async (request) => {
+      const { hash } = request.params;
+      const width = requestedImageWidth(request.query.w);
+      if (width === null) {
+        throw ApiError.badRequest('invalid_width', 'w must be one of 342, 780 or 1280');
+      }
+      const image = isImageHash(hash) ? await images.get(hash) : undefined;
+      if (!image || !(await images.canView(hash, requireUser(request.user)))) {
+        throw ApiError.notFound();
+      }
+      const { bytes, mimeType } =
+        width === undefined
+          ? { bytes: await images.read(image), mimeType: image.mimeType }
+          : await images.readSized(image, width);
+      return new Response(bytesBody(bytes), {
+        headers: {
+          'Content-Type': mimeType,
+          'Cache-Control': 'private, max-age=31536000, immutable',
+        },
+      });
+    },
+  );
 
   routes.delete<{ Params: { hash: string } }>(
     '/api/images/:hash',

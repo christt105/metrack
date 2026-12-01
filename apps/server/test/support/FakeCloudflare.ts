@@ -22,7 +22,7 @@ export class FakeCloudflare {
     const url = new URL(String(input));
     const method = init?.method ?? 'GET';
     if (url.hostname === 'api.cloudflare.com') return this.query(url, init);
-    return this.object(url, method);
+    return this.object(url, method, init?.body);
   }) as unknown as typeof fetch;
 
   private async query(url: URL, init?: RequestInit): Promise<Response> {
@@ -56,9 +56,24 @@ export class FakeCloudflare {
     }
   }
 
-  private object(url: URL, method: string): Response {
+  private object(url: URL, method: string, body?: BodyInit | null): Response {
     this.requests.push({ method, url: url.pathname });
     const key = decodeURIComponent(url.pathname.split('/').slice(2).join('/'));
+    if (key === '' && url.searchParams.get('list-type') === '2') {
+      const contents = [...this.objects]
+        .map(
+          ([name, bytes]) =>
+            `<Contents><Key>${name}</Key><Size>${bytes.byteLength}</Size></Contents>`,
+        )
+        .join('');
+      return new Response(
+        `<ListBucketResult><IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`,
+      );
+    }
+    if (method === 'PUT') {
+      this.objects.set(key, new Uint8Array(body as Uint8Array));
+      return new Response(null, { status: 200 });
+    }
     if (method === 'HEAD') return new Response(null, { status: this.objects.has(key) ? 200 : 404 });
     if (method === 'DELETE') {
       if (this.failDelete(key)) {

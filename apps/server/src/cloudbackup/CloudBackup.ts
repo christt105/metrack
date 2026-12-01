@@ -2,6 +2,7 @@ import { existsSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } 
 import { join } from 'node:path';
 import { ensureOwnedDir } from '../files/ensureOwnedDir.js';
 import { matchParentOwner } from '../files/matchParentOwner.js';
+import { isImageVariantName } from '../images/imageVariantName.js';
 import { listedImages } from '../backup/listedImages.js';
 import { checkIntegrity } from '../storage/checkIntegrity.js';
 import type { CloudBackupResult } from './CloudBackupResult.js';
@@ -98,7 +99,7 @@ export class CloudBackup {
     let downloaded = 0;
     let bytes = 0;
     for (const { key, size } of objects) {
-      if (!IMAGE_KEY.test(key) || (wanted && !wanted.has(key))) continue;
+      if (!IMAGE_KEY.test(key) || isImageVariantName(key) || (wanted && !wanted.has(key))) continue;
       if (existsSync(join(target, key))) continue;
       const body = await this.r2.get(key);
       if (body.length !== size) {

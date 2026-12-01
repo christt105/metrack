@@ -1,5 +1,6 @@
 import { loadSyncConfig } from '../sync/loadSyncConfig.js';
 import { loadCloudBackupConfig } from '../cloudbackup/loadCloudBackupConfig.js';
+import { loadCloudImageVariantsConfig } from '../cloudvariants/loadCloudImageVariantsConfig.js';
 import { loadCloudImageCleanupConfig } from '../cloudcleanup/loadCloudImageCleanupConfig.js';
 import type { ReleaseAlertsConfig } from './ReleaseAlertsConfig.js';
 import type { ConnectorConfig } from './ConnectorConfig.js';
@@ -93,6 +94,12 @@ export function loadConnectorConfig(
       'CLOUD_IMAGE_CLEANUP needs the cloud backup with its R2 bucket (CLOUD_BACKUP_DIR, the D1 variables and CLOUD_BACKUP_R2_*)',
     );
   }
+  const cloudImageVariants = loadCloudImageVariantsConfig(env, cloudBackup.config);
+  if (env.CLOUD_IMAGE_VARIANTS === 'true' && !cloudImageVariants) {
+    throw new Error(
+      'CLOUD_IMAGE_VARIANTS needs the cloud backup with its R2 bucket (CLOUD_BACKUP_DIR, the D1 variables and CLOUD_BACKUP_R2_*)',
+    );
+  }
   return {
     missing: [],
     config: {
@@ -104,6 +111,7 @@ export function loadConnectorConfig(
       releaseAlerts: loadReleaseAlerts(env),
       cloudBackup: cloudBackup.config,
       cloudImageCleanup: env.CLOUD_IMAGE_CLEANUP === 'true' ? cloudImageCleanup : undefined,
+      cloudImageVariants: env.CLOUD_IMAGE_VARIANTS === 'true' ? cloudImageVariants : undefined,
     },
   };
 }

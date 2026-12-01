@@ -1,12 +1,10 @@
-import sharp, { type Sharp } from 'sharp';
-import { decodeBmp } from './decodeBmp.js';
+import type { Sharp } from 'sharp';
 import type { ImageEncoder } from './ImageEncoder.js';
 import type { ImageEncoding } from './ImageEncoding.js';
 import { ImageRejectedError } from './ImageRejectedError.js';
+import { openSharpInput } from './openSharpInput.js';
 
 export const DEFAULT_IMAGE_ENCODING: ImageEncoding = { maxDimension: 1920, quality: 82 };
-
-const MAX_INPUT_PIXELS = 50_000_000;
 
 /**
  * Re-encodes with sharp: applies the EXIF orientation, drops every metadata block (EXIF, GPS, XMP, ICC),
@@ -35,12 +33,6 @@ export class SharpImageEncoder implements ImageEncoder {
   }
 
   private pipeline(bytes: Uint8Array): Sharp {
-    if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
-      const bitmap = decodeBmp(bytes);
-      return sharp(bitmap.pixels, {
-        raw: { width: bitmap.width, height: bitmap.height, channels: 4 },
-      });
-    }
-    return sharp(bytes, { animated: true, limitInputPixels: MAX_INPUT_PIXELS });
+    return openSharpInput(bytes);
   }
 }

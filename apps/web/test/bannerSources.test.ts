@@ -10,7 +10,15 @@ describe('bannerSources', () => {
     );
   });
 
-  it('keeps a stored image as it is, without a srcset', () => {
+  it('offers the stored variants of an own image', () => {
+    const own = `/api/images/${'cd'.repeat(32)}`;
+    expect(bannerSources(own)).toEqual({
+      src: `${own}?w=1280`,
+      srcset: `${own}?w=780 780w, ${own}?w=1280 1280w`,
+    });
+  });
+
+  it('keeps an address that is not a stored image as it is, without a srcset', () => {
     expect(bannerSources('/api/images/abc')).toEqual({ src: '/api/images/abc', srcset: undefined });
   });
 });

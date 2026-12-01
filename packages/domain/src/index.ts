@@ -227,6 +227,11 @@ export {
 export { canUseOwnArtwork } from './canUseOwnArtwork.js';
 export { isLinkedImageUrl } from './images/isLinkedImageUrl.js';
 export { sizedImageUrl } from './images/sizedImageUrl.js';
+export { IMAGE_VARIANT_WIDTHS } from './images/IMAGE_VARIANT_WIDTHS.js';
+export type { ImageVariantWidth } from './images/ImageVariantWidth.js';
+export { widthForDisplay } from './images/widthForDisplay.js';
+export { parseImageVariantWidth } from './images/parseImageVariantWidth.js';
+export { OWN_IMAGE_PATH } from './images/OWN_IMAGE_PATH.js';
 export type { ImageDisplay } from './images/ImageDisplay.js';
 export type { ImageEncodingSite } from './api/ImageEncodingSite.js';
 export type { ImageUsage } from './api/ImageUsage.js';

@@ -42,6 +42,8 @@ services:
       # CLOUDFLARE_USAGE_TOKEN: ${CLOUDFLARE_USAGE_TOKEN}
       # Optional daily deletion of orphan images in the cloud, section 9 (needs an R2 key that may delete):
       # CLOUD_IMAGE_CLEANUP: 'true'
+      # Optional daily generation of image variants in the cloud, section 11 (needs an R2 key that may write):
+      # CLOUD_IMAGE_VARIANTS: 'true'
     volumes:
       - ./connector-data:/data
       # - /path/to/backups/metrack-cloud:/cloud-backup
@@ -90,6 +92,7 @@ The service joins the Jellystat network to reach its Postgres by container name.
 | `CLOUD_BACKUP_RETENTION`                                                                   | 14                                           | Copied databases to keep                                                                                                                                                                                                    |
 | `CLOUD_BACKUP_TIME`                                                                        | `04:30`                                      | Time of the daily copy, in the container's time zone (`TZ`)                                                                                                                                                                 |
 | `CLOUD_IMAGE_CLEANUP`, `CLOUD_IMAGE_CLEANUP_MAX_FRACTION`, `CLOUD_IMAGE_CLEANUP_MAX_COUNT` | unset (off), `0.5`, `1000`                   | Turns on the daily deletion of orphan images in the cloud (section 9) and sets the most it may delete in one run: a share of all the images and a count                                                                     |
+| `CLOUD_IMAGE_VARIANTS`, `CLOUD_IMAGE_VARIANTS_MAX`                                         | unset (off), `1000`                          | Turns on the daily generation of the missing image variants in the cloud (section 11) and sets the most images one run handles                                                                                              |
 | `PORT`, `HOST`                                                                             | 8097, `0.0.0.0`                              | Where the webhook listens                                                                                                                                                                                                   |
 
 ## 4. Jellyfin webhook
@@ -112,7 +115,7 @@ docker exec metrack-connector node --disable-warning=ExperimentalWarning apps/se
 docker exec metrack-connector node --disable-warning=ExperimentalWarning apps/server/dist/cli.js connector sync --user <id|name|jellyfinUser>
 ```
 
-`metrack connector` with no subcommand is the long-lived service. `connector cloud-backup`, `connector restore-sql` and `connector row-counts` belong to the cloud copy (section 8) and `connector cloud-image-cleanup` to the image cleanup (section 9). `connector report` prints the plan for one user and writes nothing, like `metrack sync` does at home. `connector sync` computes and applies the plan for one user once and exits, the same path a webhook takes (re-planning on a 409, then refreshing the created titles and the ones without metadata), and prints the result; `report` also says how many titles have no metadata yet. `--user` takes the user's id, name or Jellyfin account. Both need the same environment variables as the service.
+`metrack connector` with no subcommand is the long-lived service. `connector cloud-backup`, `connector restore-sql` and `connector row-counts` belong to the cloud copy (section 8) and `connector cloud-image-cleanup` to the image cleanup (section 9) and `connector image-variants` to the image variants (section 11). `connector report` prints the plan for one user and writes nothing, like `metrack sync` does at home. `connector sync` computes and applies the plan for one user once and exits, the same path a webhook takes (re-planning on a 409, then refreshing the created titles and the ones without metadata), and prints the result; `report` also says how many titles have no metadata yet. `--user` takes the user's id, name or Jellyfin account. Both need the same environment variables as the service.
 
 ## 7. Release alerts
 
@@ -191,3 +194,14 @@ The token needs only the `Account Analytics: Read` permission on the account. Th
 | `CLOUDFLARE_LIMIT_R2_STORAGE_BYTES`                                  | 10 GB                 | R2 storage, all buckets                               |
 
 The connector protocol keeps `rewatches` as a list of finish dates (strings): the sync state the cloud serves carries only the finish dates of closed viewings, and the plan the connector sends carries dates too (viewing objects are also accepted). When the cloud applies a movie change it merges: stored viewings keep their starts and an open viewing stays, and a closed viewing is added for each date not already present. Connectors from before viewings existed keep working unchanged.
+
+## 11. Image variants in the cloud
+
+Stored images are served whole, so a card that shows 300 pixels can download a megabyte. Next to each original (`<hash>.<ext>`) the bucket can hold WebP variants named `<hash>.w342.webp`, `<hash>.w780.webp` and `<hash>.w1280.webp`, the three widths of `sizedImageUrl` for a card, a cover and a banner. The image routes (`/api/images/<hash>` and the public `/u/<handle>/images/<hash>`) accept `?w=342|780|1280` and answer with the variant when it exists and with the original when it does not; any other `w` is refused. The keys of the originals never change, and the Worker never re-encodes anything. The web app and the public pages ask for the width of each display.
+
+- **What it makes:** for every image, the variants below its own width, and for an image that is not WebP also the wider ones, at its own size (so a 600 pixel PNG gets a WebP for each width). A WebP at most as wide as a width is served as it is. Nothing is enlarged. Variants that exist are not touched, so the command can be run any time.
+- **Credential:** it writes objects, so the R2 key of the backup must be an Object Read and Write key, the same as the cleanup of section 9. It needs the cloud backup settings with the R2 bucket.
+- **One run now:** `docker exec metrack-connector node --disable-warning=ExperimentalWarning apps/server/dist/cli.js connector image-variants` lists how many images lack variants and how many bytes it would read, and writes nothing; add `--apply` to generate and upload them. It does not need `CLOUD_IMAGE_VARIANTS` to be set.
+- **Schedule:** with `CLOUD_IMAGE_VARIANTS=true` it runs after the daily cloud backup (and after the orphan cleanup when that is on), so images added since get their variants. A run handles at most `CLOUD_IMAGE_VARIANTS_MAX` images (1000); the rest wait for the next run. After three failed runs in a row the connector notifies through ntfy.
+- **Cleanup and backup:** deleting an image deletes its variants with it, and the daily copy of section 8 skips the variants, since they can be generated again.
+- **Edge cache:** on a custom domain the Worker keeps the answers of the public image route in the Cloudflare cache for an hour, so repeated requests skip D1 and R2. On `workers.dev` the cache holds nothing and every request is answered as before. An image whose page is unpublished can be served from the edge for up to an hour.

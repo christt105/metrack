@@ -15,6 +15,9 @@ import { createCloudflareUsageScheduler } from '../cloudflare-usage/createCloudf
 import { loadCloudflareUsageConfig } from '../cloudflare-usage/loadCloudflareUsageConfig.js';
 import { CloudImageCleanupJob } from '../cloudcleanup/CloudImageCleanupJob.js';
 import { createCloudImageCleanup } from '../cloudcleanup/createCloudImageCleanup.js';
+import { AfterBackupTasks } from '../cloudbackup/AfterBackupTasks.js';
+import { CloudImageVariantsJob } from '../cloudvariants/CloudImageVariantsJob.js';
+import { createCloudImageVariants } from '../cloudvariants/createCloudImageVariants.js';
 import { CloudClient } from './CloudClient.js';
 import type { ConnectorConfig } from './ConnectorConfig.js';
 import { ConnectorQueue } from './ConnectorQueue.js';
@@ -75,19 +78,33 @@ export function runConnector(
       config.cloudBackup.time,
       scheduler,
       undefined,
-      config.cloudImageCleanup
-        ? new CloudImageCleanupJob(
-            createCloudImageCleanup(config.cloudImageCleanup, logger),
-            notifier,
-            logger,
-          )
-        : undefined,
+      new AfterBackupTasks([
+        ...(config.cloudImageCleanup
+          ? [
+              new CloudImageCleanupJob(
+                createCloudImageCleanup(config.cloudImageCleanup, logger),
+                notifier,
+                logger,
+              ),
+            ]
+          : []),
+        ...(config.cloudImageVariants
+          ? [
+              new CloudImageVariantsJob(
+                createCloudImageVariants(config.cloudImageVariants, logger),
+                notifier,
+                logger,
+              ),
+            ]
+          : []),
+      ]),
     ).start();
     const { hour, minute } = config.cloudBackup.time;
     logger.info(
       `cloud backup on: every day at ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} into ${config.cloudBackup.dir}, keeping ${config.cloudBackup.retention}`,
     );
     if (config.cloudImageCleanup) logger.info('cloud image cleanup on: after each cloud backup');
+    if (config.cloudImageVariants) logger.info('cloud image variants on: after each cloud backup');
   }
   const alertScheduler = startReleaseAlerts(config, cloud, store, tmdb, logger);
   const usageScheduler = createCloudflareUsageScheduler(env, app.ntfy, config.dataDir, logger);

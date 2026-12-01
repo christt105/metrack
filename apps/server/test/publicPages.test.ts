@@ -414,6 +414,21 @@ describe('the public images', () => {
     expect((await visitor(`/api/images/${cover}`)).statusCode).toBe(401);
   });
 
+  it('serve the variant of a width and refuse an unknown width', async () => {
+    await publish(OWNER, 'christian');
+    const image = await uploadAs(OWNER.id, 11);
+    await addMovie(OWNER, { title: 'Dune', cover: image.ref });
+    const path = `/u/christian/images/${image.hash}`;
+    const original = await visitor(`${path}?w=342`);
+    expect(original.headers['content-type']).toBe('image/webp');
+    expect(original.rawPayload.equals(Buffer.from(await api.store.read(image)))).toBe(true);
+    await api.store.writeVariant(image, 342, Buffer.from('variant'));
+    const variant = await visitor(`${path}?w=342`);
+    expect(variant.body).toBe('variant');
+    expect(variant.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect((await visitor(`${path}?w=100`)).statusCode).toBe(404);
+  });
+
   it('keep other images private: unpublished, pending or another user’s', async () => {
     await publish(OWNER, 'christian');
     await publish(FRIEND, 'friend');
@@ -573,7 +588,9 @@ describe('the public page profile', () => {
       expect((await visitor(`/u/christian/images/${hash}`)).statusCode).toBe(404);
       const saved = await owner.patch('/api/settings/public-page', { avatar: image.ref });
       expect(saved.json().avatar).toBe(image.ref);
-      expect((await visitor('/u/christian/')).body).toContain(`src="/u/christian/images/${hash}"`);
+      expect((await visitor('/u/christian/')).body).toContain(
+        `src="/u/christian/images/${hash}?w=342"`,
+      );
       expect((await visitor(`/u/christian/images/${hash}`)).statusCode).toBe(200);
       expect((await visitor(`/u/friend/images/${hash}`)).statusCode).toBe(404);
       await owner.patch('/api/settings/public-page', { avatar: null });
