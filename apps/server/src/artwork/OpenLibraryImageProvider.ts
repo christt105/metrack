@@ -16,7 +16,10 @@ const LANGUAGES: Record<string, string> = {
   kor: 'ko',
 };
 
-/** Offers the covers of a book's work and of its editions, those in the configured language first. */
+/**
+ * Offers the cover of a book's own ISBN first, then the covers of its work and of its editions, those in
+ * the configured language first.
+ */
 export class OpenLibraryImageProvider implements ImageProvider {
   readonly name = 'openlibrary';
 
@@ -27,11 +30,12 @@ export class OpenLibraryImageProvider implements ImageProvider {
   }
 
   async candidates(subject: ImageSubject): Promise<ImageCandidate[]> {
-    if (subject.type !== 'book' || subject.entity.openLibraryId === null) return [];
-    const workId = subject.entity.openLibraryId;
-    const [record, editions] = await Promise.all([
-      this.client.workRecord(workId),
-      this.client.editions(workId),
+    if (subject.type !== 'book') return [];
+    const { isbn, openLibraryId: workId } = subject.entity;
+    const [isbnCover, record, editions] = await Promise.all([
+      isbn === null ? null : this.client.coverIdForIsbn(isbn),
+      workId === null ? null : this.client.workRecord(workId),
+      workId === null ? [] : this.client.editions(workId),
     ]);
     const languages = new Map<number, string | null>();
     for (const edition of editions) {
@@ -43,10 +47,18 @@ export class OpenLibraryImageProvider implements ImageProvider {
     const own: number[] = [];
     const rest: number[] = [];
     for (const [id, language] of languages) {
+      if (id === isbnCover) continue;
       (language === this.client.language ? own : rest).push(id);
     }
-    const fromWork = [...new Set(record.covers ?? [])].filter((id) => id > 0 && !own.includes(id));
-    const ordered = [...own, ...fromWork, ...rest.filter((id) => !fromWork.includes(id))];
+    const fromWork = [...new Set(record?.covers ?? [])].filter(
+      (id) => id > 0 && id !== isbnCover && !own.includes(id),
+    );
+    const ordered = [
+      ...(isbnCover === null ? [] : [isbnCover]),
+      ...own,
+      ...fromWork,
+      ...rest.filter((id) => !fromWork.includes(id)),
+    ];
     return ordered.map((id) => ({
       provider: this.name,
       url: openLibraryCoverUrl(id, 'L') ?? '',
