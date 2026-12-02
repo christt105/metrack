@@ -11,7 +11,7 @@ export { renderPrivacy } from './renderPrivacy.js';
 export type { PrivacyOptions } from './PrivacyOptions.js';
 export { renderStats } from './renderStats.js';
 export { publishedImageHashes } from './publishedImageHashes.js';
-export { siteAsset } from './siteAssets.js';
+export { siteAsset, siteAssetVersion } from './siteAssets.js';
 export {
   ASSET_ROOT,
   aboutPath,

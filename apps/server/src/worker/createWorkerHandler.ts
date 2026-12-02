@@ -4,6 +4,7 @@ import { createWorkerApp } from './createWorkerApp.js';
 import { createWorkerServices } from './createWorkerServices.js';
 import type { EdgeCache } from './EdgeCache.js';
 import { isAppPath } from './isAppPath.js';
+import { isPublicAssetPath } from './isPublicAssetPath.js';
 import { isPublicImagePath } from './isPublicImagePath.js';
 import { serveThroughEdgeCache } from './serveThroughEdgeCache.js';
 import { serveApp } from './serveApp.js';
@@ -54,7 +55,7 @@ export function createWorkerHandler(edgeCache: () => EdgeCache | undefined = def
       const current = servicesFor(env);
       app ??= createWorkerApp(env, undefined, current);
       const answer = (): Response | Promise<Response> => app!.fetch(request, env, context);
-      return isPublicImagePath(path)
+      return isPublicImagePath(path) || isPublicAssetPath(path)
         ? serveThroughEdgeCache(request, edgeCache(), (work) => context.waitUntil(work), answer)
         : answer();
     },

@@ -1,3 +1,4 @@
+import { ASSET_VERSIONS } from './assets/ASSET_VERSIONS.js';
 import { DEFAULT_AVATAR_SVG } from './assets/DEFAULT_AVATAR_SVG.js';
 import { DEFAULT_POSTER_SVG } from './assets/DEFAULT_POSTER_SVG.js';
 import { FAVICON_SVG } from './assets/FAVICON_SVG.js';
@@ -30,6 +31,11 @@ const ASSETS = new Map<string, SiteAsset>([
   ['default-avatar.svg', { contentType: SVG, body: DEFAULT_AVATAR_SVG }],
   ['tmdb-logo.svg', { contentType: SVG, body: TMDB_LOGO_SVG }],
 ]);
+
+/** The current content version of the shared file `name`, or undefined when there is none. */
+export function siteAssetVersion(name: string): string | undefined {
+  return ASSET_VERSIONS[name];
+}
 
 /** The shared file served at `/u/assets/<name>`, or undefined when there is none. */
 export function siteAsset(name: string): SiteAsset | undefined {

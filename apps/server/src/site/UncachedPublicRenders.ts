@@ -14,6 +14,7 @@ export class UncachedPublicRenders implements PublicRenderCache {
           enabled: profile.enabled,
           language: profile.language ?? 'es',
           version: null,
+          build: null,
           cached: null,
         }
       : undefined;

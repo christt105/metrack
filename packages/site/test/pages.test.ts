@@ -8,6 +8,7 @@ import {
   renderHome,
   renderNotFound,
   renderPrivacy,
+  assetPath,
 } from '../src/index.js';
 import { HASH_A, HASH_B, NO_PROFILE, book, game, input, movie, season, series } from './support.js';
 
@@ -112,7 +113,7 @@ describe('renderHome', () => {
       '<a class="site-nav-link" href="/u/ana/" aria-current="page">Biblioteca</a>',
     );
     expect(html).toContain('<div class="profile-backdrop" id="profile-backdrop"></div>');
-    expect(html).toContain('class="profile-avatar" src="/u/assets/default-avatar.svg"');
+    expect(html).toContain(`class="profile-avatar" src="${assetPath('default-avatar.svg')}"`);
     expect(html).toContain('<h1 class="profile-name">@ana</h1>');
     expect(html).toContain('id="filter-bar"');
     expect(html).toContain('data-filter-group="platform"');
@@ -122,7 +123,7 @@ describe('renderHome', () => {
     expect(html).toContain('<a href="#year-unknown" class="year-nav-link">?</a>');
     expect(html).toContain('id="year-unknown"');
     expect(html).toContain('Ver en pausa y abandonados (1)');
-    expect(html).toContain('<script src="/u/assets/site.js" defer></script>');
+    expect(html).toContain(`<script src="${assetPath('site.js')}" defer></script>`);
   });
 
   it('gives the script the banners to pick the backdrop from, without seasons', () => {
@@ -401,7 +402,7 @@ describe('renderPrivacy', () => {
     expect(page).toContain(
       'This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
     );
-    expect(page).toContain('src="/u/assets/tmdb-logo.svg"');
+    expect(page).toContain(`src="${assetPath('tmdb-logo.svg')}"`);
     expect(page).not.toContain('https://www.themoviedb.org/assets');
     expect(page).toContain('Served by metrack');
     expect(page).not.toContain('<script');
