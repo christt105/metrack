@@ -3,6 +3,7 @@ import {
   planSeasonRefresh,
   type SeasonRefreshPlan,
   type ProviderSeason,
+  type Season,
   type Series,
 } from '@metrack/domain';
 import type { ImageStore } from '../images/ImageStore.js';
@@ -21,9 +22,11 @@ const COVER_DOWNLOADS = 4;
  * Brings the stored seasons of a series in line with TMDB. Every ordering a user follows, and the regular seasons,
  * has its own rows (`season.episode_group`), each read against its own provider list: title, overview, first air
  * date and episode count follow the provider, a cover is filled in only when the season has none, and seasons
- * without a provider number are linked by the date of their first episode. Only the rows the user in scope has
- * an entry for are refreshed, and an ordering without any is not fetched, so a refresh costs one TMDB request
- * per ordering the user holds rows in. When the regular seasons have seasons TMDB does not know, the only
+ * without a provider number are linked by the date of their first episode. The seasons the provider lists that
+ * no stored row matches are created in that ordering, as when a series is added by hand, so a series that came
+ * with only the seasons a library holds gets the rest. Only the orderings the user in scope holds rows in are
+ * refreshed, and an ordering without any is not fetched, so a refresh costs one TMDB request per ordering the
+ * user holds rows in. When the regular seasons have seasons TMDB does not know, the only
  * "Seasons" group that has them is returned as the series' suggestion; it moves nobody. Provider failures leave
  * the seasons as they were. No row and no entry is ever deleted or moved to another ordering.
  */
@@ -34,7 +37,10 @@ export class SeasonRefresher {
     private readonly images: ImageStore,
   ) {}
 
-  /** Returns the episode group the regular seasons point to as a suggestion, or null. */
+  /**
+   * Refreshes every ordering the user in scope holds rows in and creates the seasons each one lacks, special
+   * seasons excluded. Returns the episode group the regular seasons point to as a suggestion, or null.
+   */
   async refresh(series: Series, details: TmdbTitleResponse): Promise<string | null> {
     const suggestion =
       series.tmdbEpisodeGroup === null ? await this.suggest(series, details) : null;
@@ -48,7 +54,7 @@ export class SeasonRefresher {
               mapGroupSeasons(await this.client.episodeGroup(ordering)),
             );
       if (!provider) continue;
-      await this.applyUpdates(planSeasonRefresh(stored, provider).updates);
+      await this.syncOrdering(series, ordering, stored, provider);
     }
     return suggestion;
   }
@@ -70,6 +76,15 @@ export class SeasonRefresher {
     provider: readonly ProviderSeason[],
   ): Promise<void> {
     const stored = await this.seasons.listByOrdering(series.id, episodeGroup);
+    await this.syncOrdering(series, episodeGroup, stored, provider);
+  }
+
+  private async syncOrdering(
+    series: Series,
+    episodeGroup: string | null,
+    stored: readonly Season[],
+    provider: readonly ProviderSeason[],
+  ): Promise<void> {
     const plan = planSeasonRefresh(stored, provider);
     await this.applyUpdates(plan.updates);
     const covers = new Map(
