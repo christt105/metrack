@@ -115,7 +115,7 @@ describe('the pages of an English owner', () => {
       index: '/u/ana/index.json',
       download: 'Download PNG',
       generating: 'Generating...',
-      tooLarge: 'Error: Image is too large for the browser.',
+      original: 'Original',
       failed: 'Error :(',
     });
   });

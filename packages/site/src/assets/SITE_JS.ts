@@ -14,17 +14,258 @@ export const SITE_JS = String.raw`"use strict";
 		image.src = banners[Math.floor(Math.random() * banners.length)];
 		target.appendChild(image);
 	}
-	// client/collage.ts
-	var TILE_WIDTH = 300;
-	var TILE_HEIGHT = 450;
-	var MAX_SCALE = 2;
-	var MAX_SIDE = 16384;
-	var MAX_AREA = 16777216;
-	var SCALE_STEPS = 150;
-	function exportScale(width, height) {
-		const largest = Math.min(MAX_SCALE, MAX_SIDE / width, MAX_SIDE / height, Math.sqrt(MAX_AREA / (width * height)));
-		return Math.max(1, Math.floor(largest * SCALE_STEPS) / SCALE_STEPS);
+	var FIXED_SCALES = [
+		2,
+		1,
+		.5
+	];
+	var BYTES_PER_PIXEL_AT_1X = 1.53;
+	var BYTES_PER_PIXEL_SLOPE = .28;
+	/** The scale at which the covers of images are stored: their median, on a step of 1/150, at least 1. */
+	function sourceScale(sizes) {
+		const scales = sizes.filter((size) => size.width > 0 && size.height > 0).map((size) => Math.min(size.width / 300, size.height / 450)).sort((a, b) => a - b);
+		if (scales.length === 0) return 1;
+		const middle = scales.length >> 1;
+		const median = scales.length % 2 ? scales[middle] : (scales[middle - 1] + scales[middle]) / 2;
+		return Math.max(1, Math.floor(median * 150 + 1e-9) / 150);
 	}
+	/** The original scale first, then the fixed scales below it. */
+	function scaleChoices(original) {
+		const choices = [{
+			key: "original",
+			scale: original,
+			original: true
+		}];
+		for (const scale of FIXED_SCALES) if (scale < original) choices.push({
+			key: String(scale),
+			scale,
+			original: false
+		});
+		return choices;
+	}
+	function outputSize(scale, columns, rows) {
+		return {
+			width: Math.round(columns * 300 * scale),
+			height: Math.round(rows * 450 * scale)
+		};
+	}
+	/** Estimated PNG size: bytes per pixel fall with the log of the scale because upscaled covers are smoother. */
+	function estimateBytes(width, height, scale) {
+		const perPixel = BYTES_PER_PIXEL_AT_1X - BYTES_PER_PIXEL_SLOPE * Math.log(scale);
+		return width * height * perPixel;
+	}
+	function formatBytes(bytes) {
+		const megabytes = bytes / 1e6;
+		if (megabytes >= 10) return Math.round(megabytes) + " MB";
+		if (megabytes >= 1) return megabytes.toFixed(1) + " MB";
+		return Math.max(1, Math.round(bytes / 1e3)) + " KB";
+	}
+	// client/png/crc32.ts
+	var TABLE = /* @__PURE__ */ new Uint32Array(256);
+	for (let n = 0; n < 256; n++) {
+		let c = n;
+		for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+		TABLE[n] = c >>> 0;
+	}
+	/** The CRC-32 used by PNG chunks, over each given byte array in order. */
+	function crc32(...parts) {
+		let c = 4294967295;
+		for (const bytes of parts) for (let i = 0; i < bytes.length; i++) c = TABLE[(c ^ bytes[i]) & 255] ^ c >>> 8;
+		return (c ^ 4294967295) >>> 0;
+	}
+	// client/png/filterScanline.ts
+	var NONE = 0;
+	var SUB = 1;
+	var UP = 2;
+	var PAETH = 4;
+	var BYTES_PER_PIXEL = 3;
+	function cost(bytes, from) {
+		let sum = 0;
+		for (let i = from; i < bytes.length; i++) {
+			const value = bytes[i];
+			sum += value < 128 ? value : 256 - value;
+		}
+		return sum;
+	}
+	function paeth(left, up, upLeft) {
+		const p = left + up - upLeft;
+		const pa = Math.abs(p - left);
+		const pb = Math.abs(p - up);
+		const pc = Math.abs(p - upLeft);
+		if (pa <= pb && pa <= pc) return left;
+		return pb <= pc ? up : upLeft;
+	}
+	/**
+	* Writes one RGB scanline into out as a filter type byte followed by the filtered bytes, choosing
+	* the filter whose output has the smallest sum of absolute signed byte values, as libpng does.
+	* out and the two scratch arrays must hold row.length + 1 bytes.
+	*/
+	function filterScanline(row, previous, out, scratch) {
+		const length = row.length;
+		const sub = scratch[0];
+		const other = scratch[1];
+		sub[0] = SUB;
+		for (let i = 0; i < length; i++) {
+			const left = i >= BYTES_PER_PIXEL ? row[i - BYTES_PER_PIXEL] : 0;
+			sub[i + 1] = row[i] - left;
+		}
+		other[0] = UP;
+		for (let i = 0; i < length; i++) other[i + 1] = row[i] - previous[i];
+		let bestType = NONE;
+		let best = cost(row, 0);
+		const subCost = cost(sub, 1);
+		if (subCost < best) {
+			best = subCost;
+			bestType = SUB;
+		}
+		const upCost = cost(other, 1);
+		if (upCost < best) {
+			best = upCost;
+			bestType = UP;
+			out.set(other);
+		}
+		if (bestType === SUB) out.set(sub);
+		other[0] = PAETH;
+		for (let i = 0; i < length; i++) {
+			const left = i >= BYTES_PER_PIXEL ? row[i - BYTES_PER_PIXEL] : 0;
+			const upLeft = i >= BYTES_PER_PIXEL ? previous[i - BYTES_PER_PIXEL] : 0;
+			other[i + 1] = row[i] - paeth(left, previous[i], upLeft);
+		}
+		if (cost(other, 1) < best) {
+			bestType = PAETH;
+			out.set(other);
+		}
+		if (bestType === NONE) {
+			out[0] = NONE;
+			out.set(row, 1);
+		}
+	}
+	// \0@oxc-project+runtime@0.156.0/helpers/esm/typeof.js
+	function _typeof(o) {
+		"@babel/helpers - typeof";
+		return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
+			return typeof o;
+		} : function(o) {
+			return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
+		}, _typeof(o);
+	}
+	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPrimitive.js
+	function toPrimitive(t, r) {
+		if ("object" != _typeof(t) || !t) return t;
+		var e = t[Symbol.toPrimitive];
+		if (void 0 !== e) {
+			var i = e.call(t, r || "default");
+			if ("object" != _typeof(i)) return i;
+			throw new TypeError("@@toPrimitive must return a primitive value.");
+		}
+		return ("string" === r ? String : Number)(t);
+	}
+	// \0@oxc-project+runtime@0.156.0/helpers/esm/toPropertyKey.js
+	function toPropertyKey(t) {
+		var i = toPrimitive(t, "string");
+		return "symbol" == _typeof(i) ? i : i + "";
+	}
+	// \0@oxc-project+runtime@0.156.0/helpers/esm/defineProperty.js
+	function _defineProperty(e, r, t) {
+		return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
+			value: t,
+			enumerable: !0,
+			configurable: !0,
+			writable: !0
+		}) : e[r] = t, e;
+	}
+	// client/png/PngEncoder.ts
+	var SIGNATURE = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+	var CHANNELS = 3;
+	function chunk(type, data) {
+		const head = /* @__PURE__ */ new Uint8Array(8);
+		new DataView(head.buffer).setUint32(0, data.length);
+		for (let i = 0; i < 4; i++) head[4 + i] = type.charCodeAt(i);
+		const tail = /* @__PURE__ */ new Uint8Array(4);
+		new DataView(tail.buffer).setUint32(0, crc32(head.subarray(4), data));
+		return [
+			head,
+			data,
+			tail
+		];
+	}
+	/**
+	* Builds an opaque 8-bit RGB PNG from rows of RGBA pixels without holding the raw image in memory:
+	* each row is filtered, deflated by a CompressionStream and appended as IDAT chunks.
+	*/
+	var PngEncoder = class {
+		constructor(width, height) {
+			_defineProperty(this, "width", void 0);
+			_defineProperty(this, "height", void 0);
+			_defineProperty(this, "parts", []);
+			_defineProperty(this, "writer", void 0);
+			_defineProperty(this, "pump", void 0);
+			_defineProperty(this, "rowBytes", void 0);
+			_defineProperty(this, "current", void 0);
+			_defineProperty(this, "previous", void 0);
+			_defineProperty(this, "scratch", void 0);
+			_defineProperty(this, "rowsLeft", void 0);
+			this.width = width;
+			this.height = height;
+			this.rowBytes = width * CHANNELS;
+			this.rowsLeft = height;
+			this.current = new Uint8Array(this.rowBytes);
+			this.previous = new Uint8Array(this.rowBytes);
+			this.scratch = [new Uint8Array(this.rowBytes + 1), new Uint8Array(this.rowBytes + 1)];
+			const header = /* @__PURE__ */ new Uint8Array(13);
+			const view = new DataView(header.buffer);
+			view.setUint32(0, width);
+			view.setUint32(4, height);
+			header[8] = 8;
+			header[9] = 2;
+			this.parts.push(SIGNATURE, ...chunk("IHDR", header));
+			const stream = new CompressionStream("deflate");
+			this.writer = stream.writable.getWriter();
+			const reader = stream.readable.getReader();
+			this.pump = (async () => {
+				for (;;) {
+					const { done, value } = await reader.read();
+					if (done) return;
+					if (value.length > 0) this.parts.push(...chunk("IDAT", value));
+				}
+			})();
+		}
+		/** Appends rows scanlines taken from rgba, which holds width * 4 bytes per row. */
+		async addRows(rgba, rows) {
+			if (rows > this.rowsLeft) throw new Error("more rows than the image height");
+			const stride = this.rowBytes + 1;
+			const filtered = new Uint8Array(stride * rows);
+			const out = new Uint8Array(stride);
+			for (let y = 0; y < rows; y++) {
+				let source = y * this.width * 4;
+				for (let i = 0; i < this.rowBytes; i += CHANNELS) {
+					this.current[i] = rgba[source];
+					this.current[i + 1] = rgba[source + 1];
+					this.current[i + 2] = rgba[source + 2];
+					source += 4;
+				}
+				filterScanline(this.current, this.previous, out, this.scratch);
+				filtered.set(out, y * stride);
+				const swap = this.previous;
+				this.previous = this.current;
+				this.current = swap;
+			}
+			this.rowsLeft -= rows;
+			await this.writer.write(filtered);
+		}
+		/** Ends the stream and returns the finished PNG. */
+		async finish() {
+			if (this.rowsLeft !== 0) throw new Error("fewer rows than the image height");
+			await this.writer.close();
+			await this.pump;
+			this.parts.push(...chunk("IEND", /* @__PURE__ */ new Uint8Array(0)));
+			return new Blob(this.parts, { type: "image/png" });
+		}
+	};
+	// client/collage.ts
+	var SEPARATOR = " " + String.fromCharCode(183) + " ";
+	var TIMES = String.fromCharCode(215);
+	var TILE_COLOR = "#1f2725";
 	function collage(siteData) {
 		const grid = document.getElementById("collage-grid");
 		if (!grid) return;
@@ -35,6 +276,7 @@ export const SITE_JS = String.raw`"use strict";
 		const columnsValue = document.getElementById("collage-columns-value");
 		const count = document.getElementById("collage-count");
 		const download = document.querySelector("#collage-download");
+		const quality = document.querySelector("#collage-quality");
 		const downloadLabel = document.getElementById("collage-download-label");
 		const controls = document.querySelector("#collage-controls");
 		let items = [];
@@ -65,7 +307,7 @@ export const SITE_JS = String.raw`"use strict";
 			count.textContent = String(chosen.length);
 			grid.style.setProperty("--columns", String(shownColumns));
 			grid.replaceChildren(...chosen.map((item) => {
-				const image = new Image(TILE_WIDTH, TILE_HEIGHT);
+				const image = new Image(300, 450);
 				image.crossOrigin = "anonymous";
 				image.alt = item.title;
 				image.decoding = "async";
@@ -73,17 +315,18 @@ export const SITE_JS = String.raw`"use strict";
 				return image;
 			}));
 			download.disabled = chosen.length === 0;
+			refreshQuality();
 		};
-		function drawTile(context, image, x, y) {
-			context.fillStyle = "#1f2725";
-			context.fillRect(x, y, TILE_WIDTH, TILE_HEIGHT);
+		function drawTile(context, image, x) {
+			context.fillStyle = TILE_COLOR;
+			context.fillRect(x, 0, 300, 450);
 			if (!image.complete || image.naturalWidth === 0) return;
-			const scale = Math.max(TILE_WIDTH / image.naturalWidth, TILE_HEIGHT / image.naturalHeight);
-			const width = TILE_WIDTH / scale;
-			const height = TILE_HEIGHT / scale;
+			const scale = Math.max(300 / image.naturalWidth, 450 / image.naturalHeight);
+			const width = 300 / scale;
+			const height = 450 / scale;
 			const left = (image.naturalWidth - width) / 2;
 			const top = (image.naturalHeight - height) / 2;
-			context.drawImage(image, left, top, width, height, x, y, TILE_WIDTH, TILE_HEIGHT);
+			context.drawImage(image, left, top, width, height, x, 0, 300, 450);
 		}
 		function settle(image) {
 			if (image.complete) return Promise.resolve();
@@ -96,49 +339,90 @@ export const SITE_JS = String.raw`"use strict";
 			downloadLabel.textContent = text;
 			setTimeout(() => {
 				downloadLabel.textContent = data.download;
-				download.disabled = false;
+				download.disabled = items.length === 0;
 			}, text === data.download ? 0 : 2e3);
+		}
+		function loadedSizes(images) {
+			return images.filter((image) => image.complete && image.naturalWidth > 0).map((image) => ({
+				width: image.naturalWidth,
+				height: image.naturalHeight
+			}));
+		}
+		function chosenScale(images) {
+			var _choices$find;
+			const choices = scaleChoices(sourceScale(loadedSizes(images)));
+			return ((_choices$find = choices.find((choice) => choice.key === quality.value)) !== null && _choices$find !== void 0 ? _choices$find : choices[0]).scale;
+		}
+		let qualityRun = 0;
+		function refreshQuality() {
+			const run = ++qualityRun;
+			const images = Array.from(document.querySelectorAll("#collage-grid img"));
+			quality.disabled = true;
+			Promise.all(images.map(settle)).then(() => {
+				if (run !== qualityRun || images.length === 0) return;
+				const previous = quality.value;
+				const rows = Math.ceil(images.length / shownColumns);
+				const choices = scaleChoices(sourceScale(loadedSizes(images)));
+				quality.replaceChildren(...choices.map((choice) => {
+					const size = outputSize(choice.scale, shownColumns, rows);
+					const name = choice.original ? data.original : choice.key + "x";
+					const option = document.createElement("option");
+					option.value = choice.key;
+					option.textContent = name + SEPARATOR + size.width + TIMES + size.height + " · ~" + formatBytes(estimateBytes(size.width, size.height, choice.scale));
+					option.selected = choice.key === previous;
+					return option;
+				}));
+				quality.disabled = false;
+			});
+		}
+		async function encode(images, scale) {
+			const columnsCount = shownColumns;
+			const rows = Math.ceil(images.length / columnsCount);
+			const size = outputSize(scale, columnsCount, 1);
+			const canvas = document.createElement("canvas");
+			canvas.width = size.width;
+			canvas.height = size.height;
+			const context = canvas.getContext("2d", { willReadFrequently: true });
+			if (!context) throw new Error("no canvas");
+			context.imageSmoothingQuality = "high";
+			const encoder = new PngEncoder(size.width, size.height * rows);
+			for (let row = 0; row < rows; row++) {
+				context.setTransform(scale, 0, 0, scale, 0, 0);
+				context.fillStyle = TILE_COLOR;
+				context.fillRect(0, 0, columnsCount * 300, 450);
+				for (let column = 0; column < columnsCount; column++) {
+					const image = images[row * columnsCount + column];
+					if (image) drawTile(context, image, column * 300);
+				}
+				const pixels = context.getImageData(0, 0, size.width, size.height);
+				await encoder.addRows(pixels.data, size.height);
+				downloadLabel.textContent = data.generating + " " + Math.round((row + 1) / rows * 100) + "%";
+				await new Promise((resolve) => setTimeout(resolve));
+			}
+			return encoder.finish();
 		}
 		download.addEventListener("click", () => {
 			const images = Array.from(grid.querySelectorAll("img"));
 			if (images.length === 0) return;
 			download.disabled = true;
+			quality.disabled = true;
 			downloadLabel.textContent = data.generating;
-			Promise.all(images.map(settle)).then(() => {
-				const canvas = document.createElement("canvas");
-				const width = shownColumns * TILE_WIDTH;
-				const height = Math.ceil(images.length / shownColumns) * TILE_HEIGHT;
-				const scale = exportScale(width, height);
-				canvas.width = Math.round(width * scale);
-				canvas.height = Math.round(height * scale);
-				const context = canvas.getContext("2d");
-				if (!context) throw new Error("no canvas");
-				context.scale(scale, scale);
-				context.imageSmoothingQuality = "high";
-				images.forEach((image, index) => {
-					const x = index % shownColumns * TILE_WIDTH;
-					const y = Math.floor(index / shownColumns) * TILE_HEIGHT;
-					drawTile(context, image, x, y);
-				});
-				canvas.toBlob((blob) => {
-					if (!blob) {
-						finish(data.tooLarge);
-						return;
-					}
-					const url = URL.createObjectURL(blob);
-					const link = document.createElement("a");
-					link.download = "collage_" + day(/* @__PURE__ */ new Date()) + ".png";
-					link.href = url;
-					document.body.appendChild(link);
-					link.click();
-					link.remove();
-					setTimeout(() => {
-						URL.revokeObjectURL(url);
-					}, 1e3);
-					finish(data.download);
-				}, "image/png");
+			Promise.all(images.map(settle)).then(() => encode(images, chosenScale(images))).then((blob) => {
+				const url = URL.createObjectURL(blob);
+				const link = document.createElement("a");
+				link.download = "collage_" + day(/* @__PURE__ */ new Date()) + ".png";
+				link.href = url;
+				document.body.appendChild(link);
+				link.click();
+				link.remove();
+				setTimeout(() => {
+					URL.revokeObjectURL(url);
+				}, 1e3);
+				finish(data.download);
 			}).catch(() => {
 				finish(data.failed);
+			}).finally(() => {
+				quality.disabled = false;
 			});
 		});
 		if (window.matchMedia("(max-width: 759px)").matches) {

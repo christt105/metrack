@@ -128,7 +128,8 @@ export const en: SiteMessages = {
     itemsFound: 'Items found:',
     download: 'Download PNG',
     generating: 'Generating...',
-    tooLarge: 'Error: Image is too large for the browser.',
+    quality: 'Quality:',
+    original: 'Original',
     failed: 'Error :(',
   },
   notFound: {
