@@ -14,6 +14,7 @@ import {
   renderIndex,
   renderStats,
   siteAsset,
+  siteAssetVersion,
   type Library,
 } from '@metrack/site';
 import { isImageHash } from '../images/imageRef.js';
@@ -82,7 +83,8 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     const name = decodePath(new URL(context.req.url).pathname.slice('/u/assets/'.length));
     const asset = name === undefined ? undefined : siteAsset(name);
     if (!asset) return notFound(context);
-    return publicResponse(asset.body, asset.contentType, 'public, max-age=3600');
+    const current = context.req.query('v') === siteAssetVersion(name!);
+    return publicResponse(asset.body, asset.contentType, current ? IMMUTABLE : STAND_IN);
   });
 
   const renders = deps.renderCache ?? new UncachedPublicRenders(deps.profiles);
@@ -110,9 +112,14 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     const found = await renders.lookup(handle, cacheKey);
     if (!found?.enabled) return notFound(context);
     const tagOf = (renderedAt: number | null): string | undefined =>
-      found.version === null || renderedAt === null
+      found.version === null || found.build === null || renderedAt === null
         ? undefined
-        : renderEtag(found.userId, found.version, renderedAt, `${cacheKey}#${found.language}`);
+        : renderEtag(
+            found.userId,
+            found.version,
+            renderedAt,
+            `${cacheKey}#${found.language}@${found.build}`,
+          );
     if (found.cached) {
       const etag = tagOf(found.cached.renderedAt);
       if (etag !== undefined && matchesEtag(context.req.header('if-none-match') ?? null, etag)) {

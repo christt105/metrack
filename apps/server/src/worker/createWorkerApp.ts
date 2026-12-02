@@ -99,7 +99,7 @@ export function createWorkerApp(
       },
       publicUrl: config.publicUrl,
       contactEmail: config.contactEmail,
-      renderCache: new D1PublicRenderCache(env.DB, now),
+      renderCache: new D1PublicRenderCache(env.DB, config.appVersion, now),
     },
     contentVersions,
     connector: new ConnectorService({

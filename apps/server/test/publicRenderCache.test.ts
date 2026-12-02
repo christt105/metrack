@@ -15,6 +15,7 @@ const BASE = 'http://localhost';
 
 let miniflare: Miniflare;
 let app: ReturnType<typeof createWorkerApp>;
+let nextBuild: () => ReturnType<typeof createWorkerApp>;
 let DB: Awaited<ReturnType<Miniflare['getD1Database']>>;
 let reads: string[];
 const START = Date.parse('2026-06-01T12:00:00Z');
@@ -31,6 +32,8 @@ beforeAll(async () => {
   DB = await miniflare.getD1Database('DB');
   const IMAGES = await miniflare.getR2Bucket('IMAGES');
   await applyD1Migrations(DB);
+  const env = { DB, IMAGES, IMAGE_ENCODED_BY: 'server', APP_VERSION: 'v2' } as unknown as WorkerEnv;
+  nextBuild = () => createWorkerApp(env, () => new Date(clock));
   const spy = {
     prepare: (sql: string) => {
       reads.push(sql);
@@ -138,7 +141,7 @@ describe('a public page', () => {
   it('answers 304 to a matching If-None-Match, with a strong ETag of user, version and page', async () => {
     const first = await get('/u/test/');
     const etag = first.headers.get('etag');
-    expect(etag).toBe(renderEtag(1, 0, RENDERED_AT, 'home#es'));
+    expect(etag).toBe(renderEtag(1, 0, RENDERED_AT, 'home#es@dev'));
     expect(etag).not.toMatch(/^W\//);
     const again = await get('/u/test/', { 'if-none-match': etag ?? '' });
     expect(again.status).toBe(304);
@@ -163,7 +166,7 @@ describe('a public page', () => {
     clock = START + 24 * 3_600_000;
     const expired = await get('/u/test/', { 'if-none-match': etag });
     expect(expired.status).toBe(200);
-    expect(expired.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT + 86_400, 'home#es'));
+    expect(expired.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT + 86_400, 'home#es@dev'));
     expect(expired.headers.get('etag')).not.toBe(etag);
     expect(await expired.text()).toContain('Changed behind the cache');
     const again = await get('/u/test/', { 'if-none-match': expired.headers.get('etag') ?? '' });
@@ -178,7 +181,7 @@ describe('a public page', () => {
     });
     expect(stale.status).toBe(200);
     expect(stale.headers.get('etag')).toBe(
-      renderEtag(1, 1, RENDERED_AT, 'movie/1@http://localhost#es'),
+      renderEtag(1, 1, RENDERED_AT, 'movie/1@http://localhost#es@dev'),
     );
     expect(await stale.text()).toContain('Rewritten after the first visit');
   });
@@ -203,6 +206,28 @@ describe('a public page', () => {
     expect(await stored()).toBe(4);
   });
 
+  it('is rendered again by a new build, with another ETag, and the rows of the old build are removed', async () => {
+    const first = await get('/u/test/');
+    await get('/u/test/stats');
+    const etag = first.headers.get('etag') ?? '';
+    await DB.prepare("UPDATE movie SET title = 'Changed behind the cache' WHERE id = 1").run();
+    expect(await (await get('/u/test/')).text()).toContain('Sample Movie');
+    const next = nextBuild();
+    const rebuilt = await next.request(`${BASE}/u/test/`, { headers: { 'if-none-match': etag } });
+    expect(rebuilt.status).toBe(200);
+    expect(await rebuilt.text()).toContain('Changed behind the cache');
+    expect(rebuilt.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT, 'home#es@v2'));
+    expect(rebuilt.headers.get('etag')).not.toBe(etag);
+    const keys = (
+      await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
+    ).results.map((row: Record<string, unknown>) => row.cache_key);
+    expect(keys).toEqual(['home#es@v2', 'stats#es@dev']);
+    const hit = await next.request(`${BASE}/u/test/`, {
+      headers: { 'if-none-match': rebuilt.headers.get('etag') ?? '' },
+    });
+    expect(hit.status).toBe(304);
+  });
+
   it('keeps the feed of each address apart', async () => {
     await get('/u/test/feed.xml');
     const other = await get('/u/test/feed.xml', { host: 'other.example' });
@@ -217,9 +242,9 @@ describe('a public page', () => {
     const english = await get('/u/test/', { 'if-none-match': spanish.headers.get('etag') ?? '' });
     expect(english.status).toBe(200);
     expect(await english.text()).toContain('<html lang="en"');
-    expect(english.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT, 'home#en'));
+    expect(english.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT, 'home#en@dev'));
     expect(english.headers.get('etag')).not.toBe(spanish.headers.get('etag'));
-    expect(await stored()).toBe(2);
+    expect(await stored()).toBe(1);
     const hit = await get('/u/test/');
     expect(await hit.text()).toContain('<html lang="en"');
     await DB.prepare('UPDATE user_setting SET language = NULL WHERE user_id = 1').run();

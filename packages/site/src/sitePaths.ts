@@ -1,9 +1,13 @@
+import { ASSET_VERSIONS } from './assets/ASSET_VERSIONS.js';
 import type { PublicKind } from './PublicKind.js';
 
 export const ASSET_ROOT = '/u/assets';
 
+/** The URL of a shared file with its content version, so a browser keeps it until the file changes. */
 export function assetPath(name: string): string {
-  return `${ASSET_ROOT}/${name}`;
+  const version = ASSET_VERSIONS[name];
+  if (version === undefined) throw new Error(`Unknown site asset ${name}`);
+  return `${ASSET_ROOT}/${name}?v=${version}`;
 }
 
 export function homePath(handle: string): string {
