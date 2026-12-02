@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EdgeCache } from '../src/worker/EdgeCache.js';
+import { isPublicAssetPath } from '../src/worker/isPublicAssetPath.js';
 import { isPublicImagePath } from '../src/worker/isPublicImagePath.js';
 import { serveThroughEdgeCache } from '../src/worker/serveThroughEdgeCache.js';
 
@@ -105,5 +106,13 @@ describe('isPublicImagePath', () => {
     expect(isPublicImagePath(`/u/ana/images/${'b'.repeat(64)}`)).toBe(true);
     expect(isPublicImagePath(`/api/images/${'b'.repeat(64)}`)).toBe(false);
     expect(isPublicImagePath('/u/ana/images/short')).toBe(false);
+  });
+});
+
+describe('isPublicAssetPath', () => {
+  it('matches only the shared theme files', () => {
+    expect(isPublicAssetPath('/u/assets/site.css')).toBe(true);
+    expect(isPublicAssetPath('/u/ana/')).toBe(false);
+    expect(isPublicAssetPath('/assets/app.js')).toBe(false);
   });
 });

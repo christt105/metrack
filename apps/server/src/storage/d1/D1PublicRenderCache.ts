@@ -7,10 +7,11 @@ import { execute, queryFirst } from './d1Query.js';
 /** How long a stored render counts as fresh, so changes the version cannot see (shared catalog rows, the year) show up within a day. */
 export const RENDER_MAX_AGE_SECONDS = 24 * 3600;
 
-/** Keeps rendered public pages in the `public_render` table of D1, one row per user and page, kept in the owner's language. */
+/** Keeps rendered public pages in the `public_render` table of D1, one row per user and page, kept in the owner's language and counted as fresh only for the build that rendered it: rows of other builds are removed when a page is stored again. */
 export class D1PublicRenderCache implements PublicRenderCache {
   constructor(
     private readonly db: D1Database,
+    private readonly build: string,
     private readonly now: () => Date = () => new Date(),
     private readonly maxAgeSeconds = RENDER_MAX_AGE_SECONDS,
   ) {}
@@ -23,9 +24,10 @@ export class D1PublicRenderCache implements PublicRenderCache {
               r.version AS render_version, r.rendered_at, r.content_type, r.body
          FROM user u
          LEFT JOIN user_setting s ON s.user_id = u.id
-         LEFT JOIN public_render r ON r.user_id = u.id AND r.cache_key = ? || '#' || CASE WHEN s.language = 'en' THEN 'en' ELSE 'es' END
+         LEFT JOIN public_render r ON r.user_id = u.id AND r.cache_key = ? || '#' || CASE WHEN s.language = 'en' THEN 'en' ELSE 'es' END || '@' || ?
          WHERE u.handle = ? COLLATE NOCASE`,
       cacheKey,
+      this.build,
       normalizeHandle(handle),
     );
     if (!row) return undefined;
@@ -39,6 +41,7 @@ export class D1PublicRenderCache implements PublicRenderCache {
       enabled: Number(row.public_page) === 1,
       language: row.language === 'en' ? 'en' : 'es',
       version,
+      build: this.build,
       cached: fresh
         ? {
             contentType: String(row.content_type),
@@ -58,15 +61,25 @@ export class D1PublicRenderCache implements PublicRenderCache {
     body: string,
   ): Promise<number> {
     const renderedAt = this.seconds();
+    const prefix = `${cacheKey}#`;
+    const key = `${prefix}${language}@${this.build}`;
     await execute(
       this.db,
       'INSERT OR REPLACE INTO public_render (user_id, cache_key, version, rendered_at, content_type, body) VALUES (?, ?, ?, ?, ?, ?)',
       userId,
-      `${cacheKey}#${language}`,
+      key,
       version,
       renderedAt,
       contentType,
       body,
+    );
+    await execute(
+      this.db,
+      'DELETE FROM public_render WHERE user_id = ? AND substr(cache_key, 1, ?) = ? AND cache_key <> ?',
+      userId,
+      prefix.length,
+      prefix,
+      key,
     );
     return renderedAt;
   }

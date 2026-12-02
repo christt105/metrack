@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { User } from '@metrack/domain';
+import { siteAssetVersion } from '@metrack/site';
 import type { Authenticator } from '../src/auth/Authenticator.js';
 import { emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
@@ -174,6 +175,36 @@ describe('the public routes', () => {
     expect(font.statusCode).toBe(200);
     expect(font.rawPayload.byteLength).toBeGreaterThan(10000);
     expect((await visitor('/u/assets/missing.js')).statusCode).toBe(404);
+  });
+
+  it('keep a shared file for a year only when its version is the current one', async () => {
+    const version = siteAssetVersion('site.css');
+    const current = await visitor(`/u/assets/site.css?v=${version}`);
+    expect(current.statusCode).toBe(200);
+    expect(current.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    for (const path of ['/u/assets/site.css', '/u/assets/site.css?v=0000000000']) {
+      const other = await visitor(path);
+      expect(other.statusCode).toBe(200);
+      expect(other.headers['cache-control']).toBe('public, max-age=3600');
+    }
+    expect((await visitor(`/u/assets/missing.js?v=${version}`)).statusCode).toBe(404);
+  });
+
+  it('link every shared file of the home page and the stylesheet with its version', async () => {
+    await publish(OWNER, 'christian');
+    const home = (await visitor('/u/christian/')).body;
+    const css = (await visitor(`/u/assets/site.css?v=${siteAssetVersion('site.css')}`)).body;
+    const linked = [...home.matchAll(/\/u\/assets\/[^"'\s)]+/g)].map((match) => match[0]);
+    const fonts = [...css.matchAll(/url\('(fonts\/[^']+)'\)/g)].map((match) => match[1] ?? '');
+    expect(linked.length).toBeGreaterThan(0);
+    expect(fonts).toHaveLength(2);
+    for (const reference of [...linked, ...fonts]) {
+      const [name, query] = reference.replace('/u/assets/', '').split('?');
+      expect(query).toBe(`v=${siteAssetVersion(name ?? '')}`);
+      expect((await visitor(`/u/assets/${name}?${query}`)).headers['cache-control']).toContain(
+        'immutable',
+      );
+    }
   });
 
   it('keep every /api route closed', async () => {
@@ -499,7 +530,7 @@ describe('the public page profile', () => {
     const home = (await visitor('/u/christian/')).body;
     expect(home).toContain('<h1 class="profile-name">Mi sitio</h1>');
     expect(home).toContain('<p class="profile-bio">Lo que veo</p>');
-    expect(home).toContain('src="/u/assets/default-avatar.svg"');
+    expect(home).toMatch(/src="\/u\/assets\/default-avatar\.svg\?v=[0-9a-f]{10}"/);
     expect((await visitor('/u/assets/default-avatar.svg')).statusCode).toBe(200);
     const poster = await visitor('/u/assets/default-poster.svg');
     expect(poster.statusCode).toBe(200);

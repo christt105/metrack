@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   buildLibrary,
@@ -9,6 +10,8 @@ import {
   renderIndex,
   renderStats,
   siteAsset,
+  assetPath,
+  siteAssetVersion,
 } from '../src/index.js';
 import { HASH_A, HASH_B, NO_PROFILE, game, input, movie, season, series } from './support.js';
 
@@ -98,7 +101,7 @@ describe('renderIndex', () => {
     expect(items.find((item) => item.title === 'Lupin')?.type).toBe('tv');
     expect(items.find((item) => item.title === 'Dune')?.banner).toContain('/t/p/w1280/banner.jpg');
     expect(items.find((item) => item.title === 'Alien')?.image).toBe(
-      '/u/assets/default-poster.svg',
+      assetPath('default-poster.svg'),
     );
   });
 });
@@ -279,7 +282,7 @@ describe('site assets', () => {
     const css = String(siteAsset('site.css')?.body);
     expect(css).toContain('.rating-7 { --rating: #a855f7; }');
     expect(css).toContain('.rating-1 { --rating: #b91c1c; }');
-    expect(css).toContain("src: url('fonts/host-grotesk-latin.woff2')");
+    expect(css).toMatch(/src: url\('fonts\/host-grotesk-latin\.woff2\?v=[0-9a-f]{10}'\)/);
   });
 
   it('credits TMDB in the footer with the vendored logo', () => {
@@ -288,7 +291,7 @@ describe('site assets', () => {
       'This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
     );
     expect(html).toContain('<a href="https://www.themoviedb.org"');
-    expect(html).toContain('src="/u/assets/tmdb-logo.svg"');
+    expect(html).toContain(`src="${assetPath('tmdb-logo.svg')}"`);
     expect(siteAsset('tmdb-logo.svg')?.contentType).toBe('image/svg+xml');
     expect(String(siteAsset('tmdb-logo.svg')?.body)).toContain('<svg');
   });
@@ -297,5 +300,35 @@ describe('site assets', () => {
     expect(renderHome(library)).toContain(
       '<a href="https://github.com/christt105/metrack" target="_blank" rel="noopener noreferrer">metrack</a>',
     );
+  });
+});
+
+describe('asset versions', () => {
+  const hashOf = (source: string | Uint8Array): string =>
+    createHash('sha256').update(source).digest('hex').slice(0, 10);
+
+  it('give every shared file the version of what is served', () => {
+    for (const name of ['site.css', 'site.js']) {
+      expect(siteAssetVersion(name)).toBe(hashOf(String(siteAsset(name)?.body)));
+    }
+  });
+
+  it('make every reference to a shared file carry the version', () => {
+    const pages = [renderHome(library), renderCollage(library), renderStats(library)].join('\n');
+    const css = String(siteAsset('site.css')?.body);
+    const references = [
+      ...pages.matchAll(/\/u\/assets\/[^"'\s)]+/g),
+      ...css.matchAll(/url\('([^']+)'\)/g),
+    ];
+    expect(references.length).toBeGreaterThan(0);
+    for (const [reference] of references) expect(reference).toMatch(/\?v=[0-9a-f]{10}/);
+    expect(css).toContain(
+      `fonts/host-grotesk-latin.woff2?v=${siteAssetVersion('fonts/host-grotesk-latin.woff2')}`,
+    );
+  });
+
+  it('refuse a link to a file that does not exist', () => {
+    expect(() => assetPath('missing.css')).toThrow();
+    expect(siteAssetVersion('missing.css')).toBeUndefined();
   });
 });
