@@ -20,8 +20,10 @@ export const SITE_JS = String.raw`"use strict";
 	var MAX_SCALE = 2;
 	var MAX_SIDE = 16384;
 	var MAX_AREA = 16777216;
+	var SCALE_STEPS = 150;
 	function exportScale(width, height) {
-		return width * MAX_SCALE <= MAX_SIDE && height * MAX_SCALE <= MAX_SIDE && width * MAX_SCALE * height * MAX_SCALE <= MAX_AREA ? MAX_SCALE : 1;
+		const largest = Math.min(MAX_SCALE, MAX_SIDE / width, MAX_SIDE / height, Math.sqrt(MAX_AREA / (width * height)));
+		return Math.max(1, Math.floor(largest * SCALE_STEPS) / SCALE_STEPS);
 	}
 	function collage(siteData) {
 		const grid = document.getElementById("collage-grid");

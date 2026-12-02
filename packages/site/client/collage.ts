@@ -6,13 +6,16 @@ const TILE_HEIGHT = 450;
 const MAX_SCALE = 2;
 const MAX_SIDE = 16384;
 const MAX_AREA = 16_777_216;
+const SCALE_STEPS = 150;
 
 function exportScale(width: number, height: number): number {
-  const fits =
-    width * MAX_SCALE <= MAX_SIDE &&
-    height * MAX_SCALE <= MAX_SIDE &&
-    width * MAX_SCALE * height * MAX_SCALE <= MAX_AREA;
-  return fits ? MAX_SCALE : 1;
+  const largest = Math.min(
+    MAX_SCALE,
+    MAX_SIDE / width,
+    MAX_SIDE / height,
+    Math.sqrt(MAX_AREA / (width * height)),
+  );
+  return Math.max(1, Math.floor(largest * SCALE_STEPS) / SCALE_STEPS);
 }
 
 export function collage(siteData: Partial<CollageData>): void {
