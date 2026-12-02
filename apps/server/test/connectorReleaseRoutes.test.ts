@@ -11,12 +11,9 @@ import { connectorHarness } from './support/connectorHarness.js';
 
 async function harnessWithTopics() {
   const harness = await connectorHarness();
-  await harness.repositories.settings.save(2, {
-    ...NO_SETTINGS,
-    jellyfinUser: 'friend-jf',
-    ntfyTopic: 'friend-topic',
-  });
-  await harness.repositories.settings.save(3, { ...NO_SETTINGS, ntfyTopic: 'nojelly-topic' });
+  await harness.repositories.settings.save(2, { ...NO_SETTINGS, jellyfinUser: 'friend-jf' });
+  await harness.push.addDevice(2);
+  await harness.push.addDevice(3);
   return harness;
 }
 
@@ -68,7 +65,7 @@ describe('release alert routes: access', () => {
     ).toBe(403);
   });
 
-  it('answers 404 for a user without an ntfy topic', async () => {
+  it('answers 404 for a user without a device', async () => {
     const { createToken, call } = await harnessWithTopics();
     const { secret } = await createToken(1, 'connector');
     for (const [method, url] of [
@@ -81,7 +78,7 @@ describe('release alert routes: access', () => {
 });
 
 describe('GET /api/connector/alert-users', () => {
-  it('lists every user with an ntfy topic to a connector token, only the own one to a write token', async () => {
+  it('lists every user with a device to a connector token, only the own one to a write token', async () => {
     const { createToken, call } = await harnessWithTopics();
     const connector = (await createToken(1, 'connector')).secret;
     const all = await call('GET', '/api/connector/alert-users', connector);
@@ -96,7 +93,7 @@ describe('GET /api/connector/alert-users', () => {
 });
 
 describe('GET /api/connector/users/{id}/release-state', () => {
-  it('returns the followed titles with a TMDB id, the recorded alert keys and the topic of that user only', async () => {
+  it('returns the followed titles with a TMDB id, and the recorded alert keys of that user only', async () => {
     const { createToken, call, scope, repositories } = await harnessWithTopics();
     const { secret } = await createToken(1, 'connector');
     const { movies, series, releaseAlerts } = repositories;
@@ -132,7 +129,6 @@ describe('GET /api/connector/users/{id}/release-state', () => {
     const response = await call('GET', '/api/connector/users/2/release-state', secret);
     expect(response.statusCode).toBe(200);
     expect(response.json<ReleaseState>()).toEqual({
-      ntfyTopic: 'friend-topic',
       series: [{ id: ids.lupin, tmdbId: 10, title: 'Lupin' }],
       movies: [{ id: ids.dune, tmdbId: 20, title: 'Dune' }],
       alerts: [{ subjectType: 'movie', subjectId: ids.dune, kind: 'releases_today' }],
@@ -169,6 +165,71 @@ describe('GET /api/connector/users/{id}/release-state', () => {
     const few = await readsFor(2);
     const many = await readsFor(150);
     expect(many).toBe(few);
+  });
+});
+
+describe('POST /api/connector/users/{id}/push', () => {
+  const body = {
+    title: 'Lupin, season 2',
+    message: 'Premieres tomorrow',
+    imageUrl: 'https://image.tmdb.org/t/p/w500/lupin.jpg',
+    url: '/seasons/7',
+    tag: 'season-7-releases_tomorrow',
+  };
+
+  it('sends to every device of the user and says it was delivered', async () => {
+    const { createToken, call, push } = await harnessWithTopics();
+    await push.addDevice(2, 'laptop');
+    const { secret } = await createToken(1, 'connector');
+    const response = await call('POST', '/api/connector/users/2/push', secret, body);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ delivered: true });
+    expect(push.delivered.map((d) => d.endpoint).sort()).toEqual([
+      'https://push.test/2/device-1',
+      'https://push.test/2/laptop',
+    ]);
+    expect(push.delivered[0]!.message).toEqual({
+      title: body.title,
+      body: body.message,
+      image: body.imageUrl,
+      url: body.url,
+      tag: body.tag,
+    });
+  });
+
+  it('says it was not delivered when the user has no device or every push service refuses', async () => {
+    const { createToken, call, push } = await harnessWithTopics();
+    const { secret } = await createToken(1, 'connector');
+    const none = await call('POST', '/api/connector/users/1/push', secret, body);
+    expect(none.json()).toEqual({ delivered: false });
+    push.status = 503;
+    const refused = await call('POST', '/api/connector/users/2/push', secret, body);
+    expect(refused.json()).toEqual({ delivered: false });
+    expect(push.delivered).toEqual([]);
+  });
+
+  it('forgets a device whose subscription the push service says is gone', async () => {
+    const { createToken, call, push, scope, repositories } = await harnessWithTopics();
+    const gone = await push.addDevice(2, 'old-phone');
+    push.statusByEndpoint.set(gone, 410);
+    const { secret } = await createToken(1, 'connector');
+    const response = await call('POST', '/api/connector/users/2/push', secret, body);
+    expect(response.json()).toEqual({ delivered: true });
+    const left = await scope.run(2, () => repositories.pushSubscriptions.list());
+    expect(left.map((device) => device.endpoint)).toEqual(['https://push.test/2/device-1']);
+  });
+
+  it('lets a write token reach only its own user and checks the body', async () => {
+    const { createToken, call, push } = await harnessWithTopics();
+    const write = (await createToken(2, 'write')).secret;
+    expect((await call('POST', '/api/connector/users/2/push', write, body)).statusCode).toBe(200);
+    const other = await call('POST', '/api/connector/users/3/push', write, body);
+    expect(other.statusCode).toBe(403);
+    expect(
+      (await call('POST', '/api/connector/users/2/push', write, { message: 'no title' }))
+        .statusCode,
+    ).toBe(400);
+    expect(push.delivered).toHaveLength(1);
   });
 });
 

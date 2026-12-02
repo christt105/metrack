@@ -8,6 +8,7 @@ import type { InviteRepository } from './InviteRepository.js';
 import type { MetadataStateRepository } from './MetadataStateRepository.js';
 import type { MovieRuntimeRepository } from './MovieRuntimeRepository.js';
 import type { MovieRepository } from './MovieRepository.js';
+import type { PushSubscriptionRepository } from './PushSubscriptionRepository.js';
 import type { ReleaseAlertRepository } from './ReleaseAlertRepository.js';
 import type { EpisodeWatchRepository } from './EpisodeWatchRepository.js';
 import type { SeasonEpisodesRepository } from './SeasonEpisodesRepository.js';
@@ -35,6 +36,7 @@ export interface Repositories {
   episodeWatches: EpisodeWatchRepository;
   unlinked: UnlinkedTitleRepository;
   releaseAlerts: ReleaseAlertRepository;
+  pushSubscriptions: PushSubscriptionRepository;
   metadataStates: MetadataStateRepository;
   images: ImageRepository;
   users: UserRepository;

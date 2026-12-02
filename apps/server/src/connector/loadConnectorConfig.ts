@@ -12,10 +12,8 @@ export interface ConnectorConfigResult {
 }
 
 const DEFAULT_PASS_HOURS = 6;
-const DEFAULT_ALERTS_NTFY_URL = 'https://ntfy.sh';
 const DEFAULT_ALERTS_FROM_HOUR = 9;
 const DEFAULT_ALERTS_TICK_MINUTES = 5;
-const DEFAULT_ALERTS_DAILY_LIMIT = 200;
 
 function numberFrom(
   env: Record<string, string | undefined>,
@@ -32,14 +30,7 @@ function loadReleaseAlerts(
   env: Record<string, string | undefined>,
 ): ReleaseAlertsConfig | undefined {
   if (env.CONNECTOR_RELEASE_ALERTS !== 'true') return undefined;
-  const ntfyUrl = env.CONNECTOR_RELEASE_NTFY_URL || DEFAULT_ALERTS_NTFY_URL;
-  try {
-    new URL(ntfyUrl);
-  } catch {
-    throw new Error(`Invalid CONNECTOR_RELEASE_NTFY_URL: ${ntfyUrl}`);
-  }
   return {
-    ntfyUrl,
     notifyFromHour: numberFrom(
       env,
       'CONNECTOR_RELEASE_FROM_HOUR',
@@ -53,12 +44,6 @@ function loadReleaseAlerts(
         DEFAULT_ALERTS_TICK_MINUTES,
         (v) => v >= 1 && v <= 1440,
       ) * 60_000,
-    dailyLimit: numberFrom(
-      env,
-      'CONNECTOR_RELEASE_DAILY_LIMIT',
-      DEFAULT_ALERTS_DAILY_LIMIT,
-      (v) => Number.isInteger(v) && v >= 1,
-    ),
   };
 }
 

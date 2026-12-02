@@ -36,13 +36,11 @@ async function mountApp(publicPage: PublicPage) {
         settings: {
           language: null,
           jellyfinUser: null,
-          ntfyTopic: null,
           steamId: null,
           mirrorDir: null,
           mirrorLinkPrefix: null,
         },
         owner: false,
-        ntfyTopicGenerated: false,
       }),
     },
   });

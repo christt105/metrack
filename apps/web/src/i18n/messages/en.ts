@@ -694,7 +694,7 @@ export const en = {
     notSet: 'Not set',
     users: 'Users',
     usersHint:
-      "Each setting points this server's Jellyfin, ntfy or Cloudflare credentials at something, so only the owner changes them. An empty field clears the setting.",
+      "Each setting points this server's Jellyfin credentials at something, so only the owner changes them. An empty field clears the setting.",
     mirrorDirHint: (userId: number) =>
       `Set from the command line: metrack users set ${userId} --mirror-dir <folder>`,
     save: 'Save',
@@ -708,7 +708,6 @@ export const en = {
     } satisfies Record<UserRole, string>,
     settingLabels: {
       jellyfinUser: 'Jellyfin account',
-      ntfyTopic: 'ntfy topic',
       mirrorDir: 'Vault folder',
       mirrorLinkPrefix: 'Folder path in the vault',
     } satisfies Record<EditableSetting, string>,
@@ -812,24 +811,33 @@ export const en = {
     },
     unmatchedHint: 'These are not in your library and cannot be imported.',
   },
-  ntfyAlerts: {
+  pushAlerts: {
     title: 'Release alerts',
-    hint: 'Get a notification on your phone when something you follow premieres or becomes available. ntfy is a free app that delivers push notifications. Install it on your phone and turn the alerts on to get a private topic.',
-    android: 'Android: tap the button below to open the topic in the ntfy app.',
-    openInApp: 'Open in the ntfy app (Android)',
-    iphone:
-      'iPhone: open the ntfy app, tap +, enter the topic name below and keep the server as ntfy.sh.',
-    topicLabel: 'Topic name',
-    browser: 'Open in the browser',
-    copy: 'Copy',
-    copied: 'Copied.',
-    copyFailed: 'Could not copy. Select the topic name and copy it by hand.',
-    secret: 'Anyone with this topic name can read your alerts, so do not share it.',
-    turnOn: 'Turn on release alerts',
-    regenerate: 'Generate a new topic',
-    regenerateConfirm:
-      'Generate a new topic? The current subscription stops receiving alerts and you must subscribe again.',
-    turnOff: 'Turn off release alerts',
+    hint: 'Get a notification on this device when something you follow premieres or becomes available. Turn it on for each phone or computer where you want them, installed or in the browser.',
+    notConfigured:
+      'This server cannot send notifications yet: its administrator has not set up Web Push.',
+    unsupported:
+      'This browser cannot receive notifications from a website. On iPhone, add metrack to the home screen first.',
+    denied:
+      'Notifications are blocked for this site. Allow them in the browser settings for this address, then try again.',
+    noServiceWorker:
+      'The app is not ready to receive notifications yet. Reload the page and try again.',
+    turnOn: 'Turn on for this device',
+    turnOff: 'Turn off for this device',
+    active: 'Release alerts are on for this device.',
+    devices: 'Your devices',
+    noDevices: 'No device receives release alerts yet.',
+    thisDevice: '(this device)',
+    details: (added: string, lastSuccess: string | null) =>
+      lastSuccess === null ? `Added ${added}` : `Added ${added}, last delivered ${lastSuccess}`,
+    remove: 'Remove',
+    test: 'Send a test notification',
+    testTitle: 'metrack',
+    testMessage: 'Notifications are working on this device.',
+    testResult: (devices: number, delivered: number) =>
+      delivered === 0
+        ? `Could not deliver the test to any of your ${devices} device${devices === 1 ? '' : 's'}.`
+        : `Sent to ${delivered} of ${devices} device${devices === 1 ? '' : 's'}.`,
   },
   account: {
     title: 'Your data and account',
@@ -1055,8 +1063,8 @@ export const en = {
         title: 'Following and release alerts',
         steps: [
           '"Following" lists the movies and series you follow so you know when something new comes out. Use the "Follow for releases" button on a title to add it.',
-          'To get a notification on your phone, install the free ntfy app, then open Settings, Connections, "Release alerts" and turn the alerts on. On Android, tap "Open in the ntfy app". On iPhone, open the ntfy app, tap +, and enter the topic name shown there with the server ntfy.sh.',
-          'Keep that link private: anyone who has it can read your alerts.',
+          'To get a notification on your phone, open Settings, Connections, "Release alerts" and tap "Turn on for this device", then allow notifications when the browser asks. Do it on each device where you want them, and send a test notification to check.',
+          'Alerts are sent to every device you turned them on for. Remove a device from the same panel to stop them there.',
         ],
       },
       {

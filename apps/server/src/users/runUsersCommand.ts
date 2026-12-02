@@ -12,7 +12,7 @@ import {
 } from '@metrack/domain';
 import { openAccountTools } from '../account/openAccountTools.js';
 import type { FetchFn } from '../http/FetchFn.js';
-import type { NtfyServer } from '../notify/NtfyServer.js';
+import type { VapidConfig } from '../push/VapidConfig.js';
 import type { UserRepository } from '../storage/repositories/UserRepository.js';
 import { MigrationRunner } from '../storage/MigrationRunner.js';
 import { migrations } from '../storage/migrations/index.js';
@@ -49,13 +49,13 @@ export interface UsersCommand {
   };
   /**
    * Schedules the user's account for deletion after the grace period, or with `cancel` withdraws the request.
-   * The user is told through the ntfy topic in their settings, if they have one and a server is given.
+   * The user is told through Web Push on their devices, if they have any and `vapid` is given.
    */
   delete?: { userId: number; cancel: boolean };
   /** Writes the user's export ZIP to a file. */
   exportTo?: { userId: number; file: string };
-  ntfy?: NtfyServer;
-  /** Replaces the network for the ntfy message, for tests. */
+  vapid?: VapidConfig;
+  /** Replaces the network for the push message, for tests. */
   fetchFn?: FetchFn;
 }
 
@@ -65,7 +65,7 @@ export interface UsersCommand {
  */
 export async function runUsersCommand(command: UsersCommand): Promise<string> {
   if (command.delete)
-    return runDelete(command.dataDir, command.delete, command.ntfy, command.fetchFn);
+    return runDelete(command.dataDir, command.delete, command.vapid, command.fetchFn);
   if (command.exportTo) return runExport(command.dataDir, command.exportTo);
   const db = openDatabase(join(command.dataDir, 'metrack.db'));
   try {
@@ -146,10 +146,10 @@ function googleMark(sub: string | null): string {
 async function runDelete(
   dataDir: string,
   { userId, cancel }: { userId: number; cancel: boolean },
-  ntfy: NtfyServer | undefined,
+  vapid: VapidConfig | undefined,
   fetchFn: FetchFn | undefined,
 ): Promise<string> {
-  const { db, deletion } = openAccountTools(dataDir, userId, { ntfy, fetchFn });
+  const { db, deletion } = openAccountTools(dataDir, userId, { vapid, fetchFn });
   try {
     if (cancel) {
       return (await deletion.cancel(userId, true))
@@ -217,11 +217,7 @@ function describe(user: User): string {
 }
 
 function enabledJobs(settings: UserSettings): string {
-  const jobs = [
-    settings.jellyfinUser && 'sync',
-    settings.ntfyTopic && 'alerts',
-    settings.mirrorDir && 'mirror',
-  ].filter(Boolean);
+  const jobs = [settings.jellyfinUser && 'sync', settings.mirrorDir && 'mirror'].filter(Boolean);
   return jobs.length > 0 ? `[${jobs.join(', ')}]` : '[no jobs]';
 }
 

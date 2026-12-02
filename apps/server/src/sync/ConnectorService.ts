@@ -14,6 +14,8 @@ import {
   toWireSyncState,
 } from '@metrack/domain';
 import type { AlertUser } from '../alerts/AlertUser.js';
+import type { DeliverAlertRequest } from '../alerts/DeliverAlertRequest.js';
+import type { DeliverAlertResponse } from '../alerts/DeliverAlertResponse.js';
 import type { FollowedTitle } from '../alerts/FollowedTitle.js';
 import type { ReconcileSeasonsRequest } from '../alerts/ReconcileSeasonsRequest.js';
 import type { ReconcileSeasonsResponse } from '../alerts/ReconcileSeasonsResponse.js';
@@ -76,22 +78,20 @@ export class ConnectorService {
     });
   }
 
-  /** The users with an ntfy topic set, ordered by id. */
+  /** The users with at least one device that receives push notifications, ordered by id. */
   async alertUsers(): Promise<AlertUser[]> {
     const names = new Map((await this.deps.users.list()).map((user) => [user.id, user.name]));
-    return (await this.deps.settings.list()).flatMap(({ userId, settings }) =>
-      settings.ntfyTopic ? [{ id: userId, name: names.get(userId) ?? '' }] : [],
-    );
+    return (await this.deps.subscriptions.userIds()).map((id) => ({
+      id,
+      name: names.get(id) ?? '',
+    }));
   }
 
-  /** The user's followed titles with a TMDB id, their recorded alert keys and their ntfy topic, one read each. */
+  /** The user's followed titles with a TMDB id, and their recorded alert keys, one read each. */
   releaseState(userId: number): Promise<ReleaseState> {
     return this.deps.scope.run(userId, async () => {
-      const ntfyTopic = (await this.deps.settings.get(userId))?.ntfyTopic;
-      if (!ntfyTopic) throw ApiError.notFound('That user has no ntfy topic set');
       const { movies, series } = this.deps.targets;
       return {
-        ntfyTopic,
         series: followed(followedSeriesTitles(await series.listFollowed())),
         movies: followed(await movies.listFollowed()),
         alerts: await this.deps.alerts.allKeys(),
@@ -117,6 +117,17 @@ export class ConnectorService {
         await this.deps.versions.bump(userId);
       }
     });
+  }
+
+  /** Sends a notification to every device of the user and says whether any push service accepted it. */
+  async deliverAlert(userId: number, request: DeliverAlertRequest): Promise<DeliverAlertResponse> {
+    const { title, message, imageUrl, url, tag } = request;
+    const delivered = await this.deps.notifierFor(userId).notify(title, message, {
+      ...(imageUrl === undefined ? {} : { imageUrl }),
+      ...(url === undefined ? {} : { url }),
+      ...(tag === undefined ? {} : { tag }),
+    });
+    return { delivered };
   }
 
   /** Records alerts the connector delivered. Keys that were recorded before are ignored. */

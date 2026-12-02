@@ -6,7 +6,7 @@ import AccountPanel from '../components/AccountPanel.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import InvitationsPanel from '../components/InvitationsPanel.vue';
 import LanguagePanel from '../components/LanguagePanel.vue';
-import NtfyAlertsPanel from '../components/NtfyAlertsPanel.vue';
+import PushPanel from '../components/PushPanel.vue';
 import PublicPagePanel from '../components/PublicPagePanel.vue';
 import SteamPanel from '../components/SteamPanel.vue';
 import SettingsList from '../components/SettingsList.vue';
@@ -120,11 +120,7 @@ const groups = computed(() =>
             <SettingsList v-if="own" :settings="own.settings" />
           </div>
           <ErrorNotice :error="ownError" />
-          <NtfyAlertsPanel
-            v-if="own?.ntfyTopicGenerated"
-            :topic="own.settings.ntfyTopic"
-            @saved="refreshOwn"
-          />
+          <PushPanel v-if="own" />
           <SteamPanel
             v-if="own"
             :steam-id="own.settings.steamId"
@@ -174,7 +170,6 @@ const groups = computed(() =>
               :key="entry.user.id"
               :user="entry.user"
               :settings="entry.settings"
-              :topic-generated="own?.ntfyTopicGenerated === true"
               @saved="refreshOwn"
             />
           </div>

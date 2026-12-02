@@ -52,6 +52,8 @@ import { createSteamServices } from './steam/createSteamServices.js';
 import { IgdbGameProvider } from './titles/IgdbGameProvider.js';
 import { createSyncService } from './sync/createSyncService.js';
 import { loadSyncConfig } from './sync/loadSyncConfig.js';
+import { PushNotifier } from './push/PushNotifier.js';
+import { WebPushSender } from './push/WebPushSender.js';
 import { MemoryContentVersions } from './site/MemoryContentVersions.js';
 import { ConnectorService } from './sync/ConnectorService.js';
 import { SyncApplier } from './sync/SyncApplier.js';
@@ -74,11 +76,15 @@ const schemaVersion = migrationRunner.run();
 const scope = new AsyncUserScope();
 const repositories = createSqliteRepositories(db, scope);
 await seedOwnerSettings(repositories.settings, process.env, logger);
+const pushSender = config.vapid && new WebPushSender(config.vapid, logger, fetchForServer);
+const pushNotifierFor = (userId: number): PushNotifier =>
+  new PushNotifier(userId, repositories.pushSubscriptions, scope, pushSender, logger);
 const jobs = new UserJobContext({
   timer: new TimerScheduler(),
   scope,
   settings: repositories.settings,
-  ntfy: config.ntfyServer,
+  subscriptions: repositories.pushSubscriptions,
+  push: pushSender,
   logger,
 });
 const { movies, series, seasons, videogames, books, unlinked, releaseAlerts, metadataStates } =
@@ -116,7 +122,7 @@ if (tmdb && config.alerts.enabled && jobs.canNotify) {
   const source = new TmdbReleaseSource(tmdb);
   releaseScheduler = new ReleaseWatchScheduler(
     new UserReleaseWatchers(
-      () => jobs.usersWith((settings) => settings.ntfyTopic),
+      () => jobs.usersWithDevices(),
       (userId) =>
         new ReleaseWatcher({
           store: new HomeReleaseStore({
@@ -278,6 +284,8 @@ const connector = new ConnectorService({
   }),
   versions: contentVersions,
   alerts: releaseAlerts,
+  subscriptions: repositories.pushSubscriptions,
+  notifierFor: pushNotifierFor,
   scope,
   states: metadataStates,
   metadata: metadataCache,
@@ -322,6 +330,11 @@ const app = buildApp({
   invites: new InviteService(repositories.invites, repositories.users),
   userAdmin: { users: repositories.users, deletion: accountDeletion },
   handAddedCatalog: repositories.handAddedCatalog,
+  push: {
+    subscriptions: repositories.pushSubscriptions,
+    vapid: config.vapid,
+    notifierFor: pushNotifierFor,
+  },
   settings: {
     users: repositories.users,
     settings: repositories.settings,
@@ -380,7 +393,7 @@ gameArtworkScheduler?.start();
 cloudflareUsageScheduler?.start();
 if (!releaseScheduler)
   console.log(
-    'Release alerts are disabled, they need TMDB_API_KEY, NTFY_URL and ALERTS_ENABLED not set to false',
+    'Release alerts are disabled, they need TMDB_API_KEY, the VAPID_* variables and ALERTS_ENABLED not set to false',
   );
 if (config.devLogin)
   console.log('Dev login is on: anyone who reaches the web can sign in as any user');

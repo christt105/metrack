@@ -119,7 +119,7 @@ describe('the public page settings', () => {
     await api.app.inject({
       method: 'PATCH',
       url: '/api/users/1/settings',
-      payload: { ntfyTopic: 'topic' },
+      payload: { mirrorLinkPrefix: 'topic' },
       headers: { 'x-test-user': '1' },
     });
     expect((await owner.get('/api/settings')).json().publicPage.enabled).toBe(true);

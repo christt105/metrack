@@ -6,7 +6,7 @@ import type { ConnectorState } from './ConnectorState.js';
 const FILE = 'connector-state.json';
 
 function emptyState(): ConnectorState {
-  return { users: [], pending: {}, alertsSent: { day: '', count: 0 } };
+  return { users: [], pending: {} };
 }
 
 /** The connector's state in its data directory, written atomically. A missing or unreadable file reads as empty. */
@@ -24,7 +24,6 @@ export class ConnectorStateStore {
       return {
         users: parsed.users ?? [],
         pending: parsed.pending ?? {},
-        alertsSent: parsed.alertsSent ?? { day: '', count: 0 },
       };
     } catch {
       return emptyState();

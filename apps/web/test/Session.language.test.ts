@@ -16,7 +16,6 @@ describe('Session language', () => {
           settings: { language: 'en' },
           publicPage: EMPTY_PAGE,
           owner: false,
-          ntfyTopicGenerated: false,
         }),
       },
     });

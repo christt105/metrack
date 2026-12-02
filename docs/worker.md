@@ -101,6 +101,7 @@ npx wrangler d1 execute metrack-test --remote --file d1/seed/test-data.sql
 node d1/seed/makeTestToken.mjs > /tmp/token.sql
 npx wrangler d1 execute metrack-test --remote --file /tmp/token.sql
 npx wrangler secret put TMDB_API_KEY         # likewise IGDB_CLIENT_ID, IGDB_CLIENT_SECRET, STEAMGRIDDB_TOKEN, STEAM_API_KEY, TVDB_API_KEY (and TVDB_PIN for a user-supported key), HARDCOVER_API_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY    # likewise VAPID_PUBLIC_KEY and VAPID_SUBJECT, from `metrack push keys`, to turn Web Push on
 cd ../..
 npm run worker:deploy
 ```
@@ -154,9 +155,10 @@ npx wrangler r2 bucket create metrack-images
 npx wrangler d1 migrations apply metrack --remote --env production
 npx wrangler deploy --env production
 npx wrangler secret put TMDB_API_KEY --env production   # likewise IGDB_CLIENT_ID, IGDB_CLIENT_SECRET, STEAMGRIDDB_TOKEN, STEAM_API_KEY, TVDB_API_KEY (and TVDB_PIN for a user-supported key), HARDCOVER_API_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY --env production   # likewise VAPID_PUBLIC_KEY and VAPID_SUBJECT, to turn Web Push on
 ```
 
-Provider keys are Worker secrets set by hand, never by CI. Then attach the custom domain (for example `metrack.example.org`) to the Worker in the dashboard (Workers & Pages, the Worker, Settings, Domains & Routes). Add a Configuration Rule for that host only that turns off Email Obfuscation, Automatic HTTPS Rewrites and Rocket Loader, so the HTML keeps its `ETag`.
+Provider keys and the VAPID keys are Worker secrets set by hand, never by CI. Then attach the custom domain (for example `metrack.example.org`) to the Worker in the dashboard (Workers & Pages, the Worker, Settings, Domains & Routes). Add a Configuration Rule for that host only that turns off Email Obfuscation, Automatic HTTPS Rewrites and Rocket Loader, so the HTML keeps its `ETag`.
 
 ### GitHub setup
 
@@ -204,6 +206,6 @@ The first 8 answer 401 and the rest 429 until 10 seconds after the last blocked 
 - The vault mirror.
 - The account export ZIP (`GET /api/account/export` does not exist: building it costs CPU and memory in proportion to the image bytes, far over the free plan's 10 ms and 128 MB). The web app builds the ZIP in the browser from `GET /api/account/export/data` and one `GET /api/images/{hash}` per image; the data route skips the R2 lookup per image, so an image row whose file is missing is only discovered when the browser fails to fetch it.
 - Backups (`/api/backups` does not exist; `GET /api/health` reports `features.backups: false`, so Settings hides the section) and the archive of images.
-- Release alerts and ntfy notifications: there is no timer. The Worker only stores each user's ntfy topic and never publishes to ntfy. Users turn alerts on in Settings (`POST /api/settings/ntfy-topic`), which makes the server generate a random topic, regenerate it, or turn alerts off (`DELETE`); the owner cannot type a topic for anyone (`PATCH /api/users/{id}/settings` refuses `ntfyTopic`). Sending the alerts is the job of the home connector, from the home IP.
+- Release alerts: there is no timer and no TMDB checking. The Worker stores each user's push subscriptions (`push_subscription`) and, when the home connector hands it an alert (`POST /api/connector/users/{id}/push`) or a user sends a test, encrypts it and posts it to the push service of each device, one subrequest per device. It needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` as Worker secrets (`wrangler secret put VAPID_PRIVATE_KEY`, likewise the other two, with `--env production` on the production Worker; make the pair with `metrack push keys`, see [release-alerts.md](release-alerts.md#web-push)). Without them push is off and `GET /api/push` says so. Finding the releases is the job of the home connector.
 - Erasing deleted accounts: a deletion can be scheduled, but nothing runs the job that carries it out after the grace period.
 - Server-side image recoding: uploads must already be WebP.

@@ -14,7 +14,7 @@ Each backup is a directory `metrack-<UTC timestamp>` containing `metrack.db`, a 
 | `BACKUP_INTERVAL_HOURS`                | `24`                | Minimum age of the newest backup before a new one is taken                                              |
 | `NTFY_URL`, `NTFY_TOPIC`, `NTFY_TOKEN` | unset               | Send a failure alert to ntfy; `NTFY_TOKEN` is optional. Without URL and topic, failures are only logged |
 
-`NTFY_URL` and `NTFY_TOKEN` are also the server every user's alerts go through, to the topic in their settings; `NTFY_TOPIC` is only for instance alerts such as backups, and the starting topic of user 1.
+`NTFY_URL`, `NTFY_TOPIC` and `NTFY_TOKEN` are only for the operator's own alerts, such as backups; users' release alerts go out as Web Push ([release-alerts.md](release-alerts.md#web-push)).
 
 Manual use:
 

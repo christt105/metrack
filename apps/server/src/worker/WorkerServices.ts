@@ -4,6 +4,7 @@ import type { Config } from '../config/Config.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { ImageStore } from '../images/ImageStore.js';
 import type { MetadataCache } from '../metadata/MetadataCache.js';
+import type { PushNotifier } from '../push/PushNotifier.js';
 import type { Logger } from '../notify/Logger.js';
 import type { Repositories } from '../storage/repositories/Repositories.js';
 import type { SteamServices } from '../steam/SteamServices.js';
@@ -22,5 +23,7 @@ export interface WorkerServices {
   edit: EditServices;
   steam: SteamServices;
   accountDeletion: AccountDeletionService;
+  /** Sends to one user's devices. */
+  pushNotifierFor: (userId: number) => PushNotifier;
   scheduled: ScheduledTick;
 }

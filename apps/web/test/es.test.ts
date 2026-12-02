@@ -12,7 +12,6 @@ import { mountWithApi } from './mountWithApi';
 const spanish = { [localeKey as symbol]: new Locale(['es-ES']) };
 const noSettings: UserSettings = {
   jellyfinUser: null,
-  ntfyTopic: null,
   mirrorDir: null,
   mirrorLinkPrefix: null,
   language: null,
@@ -46,7 +45,6 @@ describe('Spanish dictionary in components', () => {
             settings: noSettings,
             publicPage: EMPTY_PAGE,
             owner: true,
-            ntfyTopicGenerated: false,
           } satisfies OwnSettings),
         },
         admin: {

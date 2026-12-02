@@ -27,10 +27,6 @@ export class CloudReleaseStore implements ReleaseStore {
     this.cached = undefined;
   }
 
-  async topic(): Promise<string> {
-    return (await this.state()).ntfyTopic;
-  }
-
   async followedSeries(): Promise<FollowedTitle[]> {
     return (await this.state()).series;
   }

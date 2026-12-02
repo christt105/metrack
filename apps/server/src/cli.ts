@@ -20,6 +20,7 @@ import { openJellystatPool } from './sync/jellystat/openJellystatPool.js';
 import { createSyncSources } from './sync/createSyncSources.js';
 import { TmdbClient } from './providers/tmdb/TmdbClient.js';
 import { runSeasonCacheCommand } from './seasons/runSeasonCacheCommand.js';
+import { runPushCommand } from './push/runPushCommand.js';
 import { runUsersCommand } from './users/runUsersCommand.js';
 import { OWNER_ID } from './users/OWNER_ID.js';
 import { userDataPath } from './users/userDataPath.js';
@@ -39,13 +40,14 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
        metrack connector row-counts <database.db>
        metrack mirror <vaultMediaTrackerDir> [--apply] [--verbose] [--user <id>] [--data-dir <dir>] [--web-url <url>] [--link-prefix <path>]
        metrack users [add <name> [--email <address>]] [--data-dir <dir>]
-       metrack users set <id> [--role trusted|normal] [--jellyfin-user <name>] [--ntfy-topic <topic>]
+       metrack users set <id> [--role trusted|normal] [--jellyfin-user <name>]
                      [--mirror-dir <dir>] [--mirror-link-prefix <path>]
                      [--handle <name>] [--public-page on|off] [--intro <text>] [--description <text>] [--google-sub <sub>] [--data-dir <dir>]
        metrack users delete <id> [--cancel] [--data-dir <dir>]
        metrack users export <id> <file.zip> [--data-dir <dir>]
        metrack catalog [delete <movies|series|games|books> <id>] [--data-dir <dir>]
        metrack season-cache [--repair] [--user <id>] [--data-dir <dir>]
+       metrack push keys
 
   sync compares the Jellyfin playback history (Jellyfin API plus the Jellystat database, configured with JELLYFIN_URL,
   JELLYFIN_TOKEN, JELLYSTAT_DB_HOST and JELLYSTAT_DB_PASSWORD) of the Jellyfin account in a user's settings with that
@@ -82,17 +84,17 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
   users lists who can sign in, their role and which background jobs run for each; users add creates a normal
   user, and users set --role makes one trusted (may add items by hand) or normal again; user 1 is the owner. User 1 owns
   everything stored before users existed. users set changes what a user's jobs act on (an empty value clears it):
-  the Jellyfin account synced, the ntfy topic for release alerts and job failures, the Cloudflare Pages project and
-  address of their site, and the vault folder their notes are mirrored into. A job runs only for users who set what
+  the Jellyfin account synced and the vault folder their notes are mirrored into. A job runs only for users who set what
   it needs. --handle sets the name their public page is served under (/u/<handle>/; an empty value clears it) and
-  --public-page on|off switches the page; it needs a handle. --intro and --description set the title and text of its header (an empty value clears them); --google-sub links the Google account (its OpenID "sub") a user may sign in with and an empty value unlinks it; users marks linked ones [google]. The avatar, about text and comments are set in the web app. User 1's settings start from JELLYFIN_USER, NTFY_TOPIC, CLOUDFLARE_PAGES_PROJECT, PUBLISH_BASE_URL,
-  VAULT_MIRROR_DIR and VAULT_MIRROR_LINK_PREFIX the first time the server starts; after that the stored ones win.
+  --public-page on|off switches the page; it needs a handle. --intro and --description set the title and text of its header (an empty value clears them); --google-sub links the Google account (its OpenID "sub") a user may sign in with and an empty value unlinks it; users marks linked ones [google]. The avatar, about text and comments are set in the web app. User 1's settings start from JELLYFIN_USER, VAULT_MIRROR_DIR and VAULT_MIRROR_LINK_PREFIX the first time the server starts; after that the stored ones win.
 
   users delete schedules the deletion of a user's account: it goes through the same 7 days of grace as when the user
-  asks for it from the web, signing in cancels it, and --cancel withdraws it. The user is told through the ntfy topic
-  in their settings (NTFY_URL must be set). The server erases the account once the grace period has passed; user 1
+  asks for it from the web, signing in cancels it, and --cancel withdraws it. The user is told on their devices through Web Push
+  (the VAPID_* variables must be set). The server erases the account once the grace period has passed; user 1
   cannot be deleted. users export writes the ZIP a user can download from Settings (their data as JSON and the
   images they own) to a file.
+
+  push keys prints a new VAPID key pair for Web Push notifications as VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY lines, plus a VAPID_SUBJECT to edit (a mailto: address or https: URL the push services may contact). Set the three on the server, or the public key and subject as variables and the private key as a secret on the Worker (docs/release-alerts.md). Keep the private key: devices subscribed with one pair stop receiving notifications when it changes.
 
   season-cache compares every season entry (status, dates, rewatches, counters) with what the viewings of its episodes say and lists
   the ones that differ, for every user or for --user; it changes nothing unless --repair is given, which rewrites those entries
@@ -117,7 +119,6 @@ async function main(argv: string[]): Promise<number> {
       user: { type: 'string' },
       out: { type: 'string' },
       'jellyfin-user': { type: 'string' },
-      'ntfy-topic': { type: 'string' },
       role: { type: 'string' },
       handle: { type: 'string' },
       'public-page': { type: 'string' },
@@ -134,7 +135,6 @@ async function main(argv: string[]): Promise<number> {
     (
       [
         ['jellyfinUser', values['jellyfin-user']],
-        ['ntfyTopic', values['ntfy-topic']],
         ['mirrorDir', values['mirror-dir']],
         ['mirrorLinkPrefix', values['mirror-link-prefix']],
       ] as const
@@ -271,6 +271,14 @@ async function main(argv: string[]): Promise<number> {
     console.log(await runBackupCommand(loadConfig(env), command, target));
     return 0;
   }
+  if (!values.help && command === 'push') {
+    if (target !== 'keys' || positionals.length > 2) {
+      console.error(USAGE);
+      return 2;
+    }
+    console.log(await runPushCommand());
+    return 0;
+  }
   if (!values.help && command === 'season-cache') {
     if (positionals.length > 1) {
       console.error(USAGE);
@@ -350,7 +358,7 @@ async function main(argv: string[]): Promise<number> {
           : undefined,
         delete: deleting ? { userId: targetId, cancel: values.cancel } : undefined,
         exportTo: exporting ? { userId: targetId, file: file! } : undefined,
-        ntfy: loadConfig(process.env).ntfyServer,
+        vapid: loadConfig(process.env).vapid,
       }),
     );
     return 0;

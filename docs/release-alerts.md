@@ -1,13 +1,13 @@
 # Release alerts
 
-Following a series (`follow`) or a movie puts it on the watchlist (the "Following" page, or the button on its page). A worker asks TMDB about every followed title and sends an ntfy notification, with the poster attached, once per (movie or season, kind):
+Following a series (`follow`) or a movie puts it on the watchlist (the "Following" page, or the button on its page). A worker asks TMDB about every followed title and sends a Web Push notification to the user's devices, with the poster attached and a click that opens the title in the app, once per (movie or season, kind):
 
 - `releases_tomorrow` the day before the release and `releases_today` on the day. These only fire on their exact day, so a late warning is never sent.
 - `available_es` when TMDB lists a `flatrate` provider for Spain (`buy` and `rent` are ignored) for a release that happened in the last 14 days (seasons) or 60 days (movies).
 
 The release date of a season is its `air_date`, or the date of `next_episode_to_air` when that is the first episode and the season has no date yet. For a movie it is the earliest Spanish premiere or limited release in `release_dates`, falling back to `release_date`. When TMDB announces a season of a followed series that is not stored, the season is created as `planned`. It is paired with an existing season by its stored TMDB number, then by the date of its first episode, and a season override can give it another number. Seasons that are missing locally but were released long ago are left alone. When the season shows up in Jellyfin under another number, the Jellyfin sync pairs it by date, so nothing is duplicated.
 
-How often a title is asked about depends on how close its release is: every 30 minutes from the day before to the day after, every 3 hours while providers may still be catching up, and twice a day otherwise. The scheduler ticks every 10 minutes and keeps the due times in memory. Nothing is checked or sent before `ALERTS_NOTIFY_FROM_HOUR`, so alerts do not arrive at night. An alert is recorded in `release_alert` only once ntfy has accepted it, and recorded alerts are listed on the Following page; an alert ntfy does not accept stays pending and is retried 30 minutes later. Every user with an ntfy topic in their settings (`ntfyTopic`) gets alerts for what they follow, with their own due times. Alerts need `TMDB_API_KEY` and `NTFY_URL`.
+How often a title is asked about depends on how close its release is: every 30 minutes from the day before to the day after, every 3 hours while providers may still be catching up, and twice a day otherwise. The scheduler ticks every 10 minutes and keeps the due times in memory. Nothing is checked or sent before `ALERTS_NOTIFY_FROM_HOUR`, so alerts do not arrive at night. An alert is recorded in `release_alert` only once a push service has accepted it for at least one device, and recorded alerts are listed on the Following page; an alert no push service accepts stays pending and is retried 30 minutes later. Every user with at least one subscribed device gets alerts for what they follow, with their own due times. At home, alerts need `TMDB_API_KEY` and the `VAPID_*` variables below; on the cloud the home connector does the TMDB checks and the Worker only delivers ([connector.md](connector.md#7-release-alerts)).
 
 | Variable                  | Default         | Meaning                                                      |
 | ------------------------- | --------------- | ------------------------------------------------------------ |
@@ -21,6 +21,28 @@ Limitations:
 - There is no free source for "episode X airs in Spain" for weekly broadcast series. Only season premieres are announced, never single episodes, and a season that streams all at once is detected by its provider listing.
 - A season that TMDB lists without any date is not created or announced until it gets one. If a release date moves after an alert was sent, the alert is not repeated.
 - Created seasons have no cover of their own and show the series cover until a metadata refresh or an image choice sets one.
+
+## Web Push
+
+Alerts reach people as Web Push notifications (RFC 8030, 8291 and 8292), which the browser's own push service (Google, Mozilla or Apple) delivers for free and without an account. metrack signs each request with a VAPID key pair of its own and encrypts the message for each device with WebCrypto, so it needs no dependency and the same code runs at home and in the Worker. Nothing is sent when no user has a device, and a push service answering 404 or 410 for a subscription deletes that device.
+
+Set the keys once per instance:
+
+1. `metrack push keys` prints a new pair as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` lines (unpadded base64url, the public key is the 65-byte uncompressed P-256 point), plus a `VAPID_SUBJECT` line to edit.
+2. At home, put the three in the environment of the server. On the Worker, set all three with `wrangler secret put` (only the private key is confidential, but secrets, unlike variables, are kept by every `wrangler deploy` and stay out of the repository's configuration; see [worker.md](worker.md)).
+3. `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL the push services may use to contact the operator.
+
+| Variable            | Default | Meaning                                                                    |
+| ------------------- | ------- | -------------------------------------------------------------------------- |
+| `VAPID_PUBLIC_KEY`  | unset   | Public key browsers subscribe with, sent to the web app by `GET /api/push` |
+| `VAPID_PRIVATE_KEY` | unset   | Private scalar that signs the requests; a secret, never logged             |
+| `VAPID_SUBJECT`     | unset   | `mailto:` or `https:` contact for the push services                        |
+
+Without all three, push is off: `GET /api/push` answers `configured: false`, the subscribe and test routes answer 501 `push_not_configured`, Settings explains it, and alerts are only logged at home. Setting only some of them is an error at start. Do not change the key pair afterwards: every device subscribed with the old public key stops receiving notifications and has to turn them on again.
+
+Every user turns notifications on per device under Settings, Connections, "Release alerts": the button asks the browser for permission only when it is clicked, subscribes the device and registers it (`POST /api/push/subscriptions`). A notification goes to all of a user's devices, at most 10 per user, and each one costs one request to its push service. The panel lists the devices (browser and system, added, last delivered), removes one, and sends a test notification to all of them. Brave on Android needs its "Use Google Services for Push Messaging" setting on; iPhone only receives Web Push for sites added to the home screen. The subscriptions are device secrets: they are not part of the account export.
+
+The instance topic of `NTFY_URL` and `NTFY_TOPIC` is separate and unchanged: the operator's own alerts (failed backups, the connector's runs of failures, Cloudflare usage) still go to ntfy. Users no longer have an ntfy topic: the failures of a user's own sync or vault mirror at home reach them as push notifications too, or are only logged when they have no device.
 
 ## Cloudflare usage alerts
 

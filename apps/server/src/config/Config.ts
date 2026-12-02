@@ -3,7 +3,7 @@ import type { ImageLimits } from '../images/ImageLimits.js';
 import type { AlertsConfig } from './AlertsConfig.js';
 import type { GoogleLoginConfig } from './GoogleLoginConfig.js';
 import type { NtfyConfig } from '../notify/NtfyConfig.js';
-import type { NtfyServer } from '../notify/NtfyServer.js';
+import type { VapidConfig } from '../push/VapidConfig.js';
 import type { IgdbClientOptions } from '../providers/igdb/IgdbClientOptions.js';
 import type { HardcoverClientOptions } from '../providers/hardcover/HardcoverClientOptions.js';
 import type { TvdbClientOptions } from '../providers/tvdb/TvdbClientOptions.js';
@@ -34,8 +34,8 @@ export interface Config {
   alerts: AlertsConfig;
   /** Instance alerts, such as failed backups. */
   ntfy?: NtfyConfig;
-  /** Where each user's alerts go, to the topic in their settings. */
-  ntfyServer?: NtfyServer;
+  /** Signs Web Push notifications (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT); without it push is off. */
+  vapid?: VapidConfig;
   /** Address the public pages and their feed are reached at; the visitor's own address when unset. */
   publicUrl: string | null;
   /** Where the privacy page says to write about one's data. */

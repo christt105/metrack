@@ -40,6 +40,8 @@ import { rewatchIntentMigration } from './0039-rewatch-intent.js';
 import { manualTrackingMigration } from './0040-manual-tracking.js';
 import { lastActivityMigration } from './0037-last-activity.js';
 import { episodeOrderingMigration } from './0041-episode-ordering.js';
+import { pushSubscriptionMigration } from './0042-push-subscription.js';
+import { dropNtfyTopicMigration } from './0043-drop-ntfy-topic.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -83,4 +85,6 @@ export const migrations: readonly Migration[] = [
   rewatchIntentMigration,
   manualTrackingMigration,
   episodeOrderingMigration,
+  pushSubscriptionMigration,
+  dropNtfyTopicMigration,
 ];

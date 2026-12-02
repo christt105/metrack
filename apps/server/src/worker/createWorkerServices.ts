@@ -6,6 +6,8 @@ import type { FetchFn } from '../http/FetchFn.js';
 import { ImageStore } from '../images/ImageStore.js';
 import { R2ImageBlobStore } from '../images/R2ImageBlobStore.js';
 import { WebpValidatingEncoder } from '../images/WebpValidatingEncoder.js';
+import { PushNotifier } from '../push/PushNotifier.js';
+import { WebPushSender } from '../push/WebPushSender.js';
 import { FakeMovieProvider } from '../providers/FakeMovieProvider.js';
 import { createProviderRegistry } from '../providers/createProviderRegistry.js';
 import { IgdbClient } from '../providers/igdb/IgdbClient.js';
@@ -127,6 +129,7 @@ export function createWorkerServices(
     logger,
     now,
   );
+  const pushSender = config.vapid && new WebPushSender(config.vapid, logger, fetchForWorker, now);
   return {
     config,
     logger,
@@ -138,6 +141,16 @@ export function createWorkerServices(
     edit,
     steam,
     accountDeletion,
+    pushNotifierFor: (userId) =>
+      new PushNotifier(
+        userId,
+        repositories.pushSubscriptions,
+        scope,
+        pushSender,
+        logger,
+        undefined,
+        now,
+      ),
     scheduled: new ScheduledTick({
       accounts: accountDeletion,
       ...(tmdb

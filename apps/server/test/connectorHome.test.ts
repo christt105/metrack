@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -269,28 +269,22 @@ describe('loadConnectorConfig', () => {
       loadConnectorConfig({ ...env, CONNECTOR_RELEASE_ALERTS: 'true' }, '/data').config
         ?.releaseAlerts,
     ).toEqual({
-      ntfyUrl: 'https://ntfy.sh',
       notifyFromHour: 9,
       tickMs: 300_000,
-      dailyLimit: 200,
     });
     expect(
       loadConnectorConfig(
         {
           ...env,
           CONNECTOR_RELEASE_ALERTS: 'true',
-          CONNECTOR_RELEASE_NTFY_URL: 'https://ntfy.example.com',
           CONNECTOR_RELEASE_FROM_HOUR: '10',
           CONNECTOR_RELEASE_TICK_MINUTES: '2',
-          CONNECTOR_RELEASE_DAILY_LIMIT: '50',
         },
         '/data',
       ).config?.releaseAlerts,
     ).toEqual({
-      ntfyUrl: 'https://ntfy.example.com',
       notifyFromHour: 10,
       tickMs: 120_000,
-      dailyLimit: 50,
     });
   });
 
@@ -299,8 +293,6 @@ describe('loadConnectorConfig', () => {
     for (const bad of [
       { CONNECTOR_RELEASE_FROM_HOUR: '24' },
       { CONNECTOR_RELEASE_TICK_MINUTES: '0' },
-      { CONNECTOR_RELEASE_DAILY_LIMIT: 'many' },
-      { CONNECTOR_RELEASE_NTFY_URL: 'nope' },
     ]) {
       expect(() => loadConnectorConfig({ ...on, ...bad }, '/d')).toThrow('CONNECTOR_RELEASE_');
     }
@@ -318,14 +310,22 @@ describe('ConnectorStateStore', () => {
   it('reads empty when there is no file or it is unreadable, and round-trips what it writes', () => {
     const dir = mkdtempSync(join(tmpdir(), 'connector-'));
     const store = new ConnectorStateStore(dir);
-    const empty = { users: [], pending: {}, alertsSent: { day: '', count: 0 } };
+    const empty = { users: [], pending: {} };
     expect(store.read()).toEqual(empty);
     const saved = {
       users: [1],
       pending: { '1': { dueAt: 5, failures: 2 } },
-      alertsSent: { day: '2026-11-14', count: 3 },
     };
     store.write(saved);
     expect(store.read()).toEqual(saved);
+  });
+
+  it('ignores the daily alert counter an older connector wrote', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'connector-'));
+    writeFileSync(
+      join(dir, 'connector-state.json'),
+      JSON.stringify({ users: [1], pending: {}, alertsSent: { day: '2026-11-14', count: 3 } }),
+    );
+    expect(new ConnectorStateStore(dir).read()).toEqual({ users: [1], pending: {} });
   });
 });

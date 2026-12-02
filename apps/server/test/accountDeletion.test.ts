@@ -144,15 +144,16 @@ describe('exporting an account', () => {
     ]);
   });
 
-  it('lists token names and dates but never a secret or its hash, and leaves out the ntfy topic', async () => {
+  it('lists token names and dates never a secret or its hash, and leaves out the push subscriptions', async () => {
     const created = await api.tokens.create(3, {
       name: 'Obsidian',
       scope: 'read',
       expiresInDays: 30,
     });
+    api.db.prepare("INSERT INTO user_setting (user_id, jellyfin_user) VALUES (3, 'nia-jf')").run();
     api.db
       .prepare(
-        "INSERT INTO user_setting (user_id, jellyfin_user, ntfy_topic) VALUES (3, 'nia-jf', 'secret-topic')",
+        "INSERT INTO push_subscription (user_id, endpoint, p256dh, auth, created_at) VALUES (3, 'https://push.test/secret-endpoint', 'secret-key', 'secret-auth', 'now')",
       )
       .run();
     const { members, data } = await exportOf(nia);
@@ -160,9 +161,10 @@ describe('exporting an account', () => {
       expect.objectContaining({ name: 'Obsidian', scope: 'read', lastUsedAt: null }),
     ]);
     expect(data.settings).toMatchObject({ jellyfinUser: 'nia-jf' });
-    expect(data.settings).not.toHaveProperty('ntfyTopic');
     const text = members.get('data.json')!.toString('utf8');
-    expect(text).not.toContain('secret-topic');
+    for (const secret of ['secret-endpoint', 'secret-key', 'secret-auth']) {
+      expect(text).not.toContain(secret);
+    }
     expect(text).not.toContain(created.secret);
     expect(text).not.toContain('secretHash');
   });

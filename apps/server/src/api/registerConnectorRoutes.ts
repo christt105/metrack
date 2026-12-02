@@ -1,4 +1,5 @@
 import type { ConnectorSyncRequest, MediaType } from '@metrack/domain';
+import type { DeliverAlertRequest } from '../alerts/DeliverAlertRequest.js';
 import type { ReconcileSeasonsRequest } from '../alerts/ReconcileSeasonsRequest.js';
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { ConnectorService } from '../sync/ConnectorService.js';
@@ -6,6 +7,7 @@ import { ApiError } from './ApiError.js';
 import type { ApiRoutes } from './ApiRoutes.js';
 import { jsonResponse } from './jsonResponse.js';
 import type { RouteRequest } from './RouteRequest.js';
+import { deliverAlertBody } from './schemas/deliverAlertBody.js';
 import { reconcileSeasonsBody } from './schemas/reconcileSeasonsBody.js';
 import { recordAlertsBody } from './schemas/recordAlertsBody.js';
 import { connectorSyncBody } from './schemas/connectorSyncBody.js';
@@ -42,10 +44,12 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * /api/connector/users/{id}/sync-state` reads what the sync compares against with the content version it was read
  * at, `POST /api/connector/users/{id}/sync` applies a plan computed from that state and answers 409 when the version
  * has moved, and `POST /api/connector/users/{id}/refresh/{type}/{titleId}` fetches the metadata of one created title.
- * Release alerts have their own routes: `GET /api/connector/alert-users` lists the users with an ntfy topic, `GET
+ * Release alerts have their own routes: `GET /api/connector/alert-users` lists the users with a device that receives push notifications, `GET
  * /api/connector/users/{id}/release-state` reads what the alerts need in one response, `POST
  * /api/connector/users/{id}/seasons` links and creates the seasons a series announces, and `POST
- * /api/connector/users/{id}/release-alerts` records delivered alerts, ignoring keys already recorded.
+ * /api/connector/users/{id}/push` sends one notification to every device of the user and answers whether any push
+ * service accepted it, and `POST /api/connector/users/{id}/release-alerts` records delivered alerts, ignoring keys
+ * already recorded.
  */
 export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorService): void {
   const mayAct = (request: RouteRequest, userId: number): void => {
@@ -56,7 +60,7 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
   const allowedForAlerts = async (request: RouteRequest, userId: number): Promise<void> => {
     mayAct(request, userId);
     if (!(await service.alertUsers()).some((user) => user.id === userId)) {
-      throw ApiError.notFound('That user has no ntfy topic set');
+      throw ApiError.notFound('That user has no device that receives notifications');
     }
   };
   const allowed = async (request: RouteRequest, userId: number): Promise<void> => {
@@ -128,6 +132,15 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
     async (request) => {
       await allowedForAlerts(request, request.params.id);
       return service.reconcile(request.params.id, request.body);
+    },
+  );
+
+  routes.post<{ Params: { id: number }; Body: DeliverAlertRequest }>(
+    '/api/connector/users/:id/push',
+    { config, schema: { params: userParams, body: deliverAlertBody } },
+    async (request) => {
+      mayAct(request, request.params.id);
+      return service.deliverAlert(request.params.id, request.body);
     },
   );
 

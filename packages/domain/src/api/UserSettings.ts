@@ -4,8 +4,6 @@ import type { Language } from './Language.js';
 export interface UserSettings {
   /** Jellyfin account whose viewings are synced. */
   jellyfinUser: string | null;
-  /** ntfy topic for release alerts and failures of this user's jobs. */
-  ntfyTopic: string | null;
   /** Folder the read-only notes are mirrored into. */
   mirrorDir: string | null;
   /** That folder's path inside the vault, for `[[...]]` links. Defaults to "Media Tracker". */

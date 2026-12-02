@@ -54,10 +54,10 @@ describe('the interface language setting', () => {
   });
 
   it('keeps the other settings when the language changes', async () => {
-    api.db.prepare("INSERT INTO user_setting (user_id, ntfy_topic) VALUES (2, 'topic')").run();
+    api.db.prepare("INSERT INTO user_setting (user_id, jellyfin_user) VALUES (2, 'jf')").run();
     await as(FRIEND).patch('/api/settings', { language: 'es' });
     expect((await as(FRIEND).get('/api/settings')).json().settings).toMatchObject({
-      ntfyTopic: 'topic',
+      jellyfinUser: 'jf',
       language: 'es',
     });
   });
@@ -66,7 +66,7 @@ describe('the interface language setting', () => {
     expect((await as(FRIEND).patch('/api/settings', { language: 'fr' })).statusCode).toBe(400);
     expect((await as(FRIEND).patch('/api/settings', {})).statusCode).toBe(400);
     expect(
-      (await as(FRIEND).patch('/api/settings', { language: 'es', ntfyTopic: 'x' })).statusCode,
+      (await as(FRIEND).patch('/api/settings', { language: 'es', jellyfinUser: 'x' })).statusCode,
     ).toBe(400);
   });
 

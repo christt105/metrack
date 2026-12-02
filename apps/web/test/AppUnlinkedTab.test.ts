@@ -27,13 +27,11 @@ async function mountApp(jellyfinUser: string | null) {
         settings: {
           language: null,
           jellyfinUser,
-          ntfyTopic: null,
           steamId: null,
           mirrorDir: null,
           mirrorLinkPrefix: null,
         },
         owner: false,
-        ntfyTopicGenerated: false,
       }),
     },
     library: { listUnlinked: async () => [] },

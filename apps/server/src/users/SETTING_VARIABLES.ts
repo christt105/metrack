@@ -6,7 +6,6 @@ export const SETTING_VARIABLES: Record<
   string
 > = {
   jellyfinUser: 'JELLYFIN_USER',
-  ntfyTopic: 'NTFY_TOPIC',
   mirrorDir: 'VAULT_MIRROR_DIR',
   mirrorLinkPrefix: 'VAULT_MIRROR_LINK_PREFIX',
 };

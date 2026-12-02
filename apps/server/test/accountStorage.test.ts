@@ -74,17 +74,16 @@ describe.each(backends)('$name: accounts and settings', (backend) => {
     expect(await repos.settings.get(2)).toBeUndefined();
     const settings = {
       jellyfinUser: 'friend',
-      ntfyTopic: 'topic',
       mirrorDir: null,
       mirrorLinkPrefix: null,
       language: null,
       steamId: null,
     };
     await repos.settings.save(2, settings);
-    await repos.settings.save(2, { ...settings, ntfyTopic: 'other' });
-    expect(await repos.settings.get(2)).toEqual({ ...settings, ntfyTopic: 'other' });
+    await repos.settings.save(2, { ...settings, mirrorDir: '/other' });
+    expect(await repos.settings.get(2)).toEqual({ ...settings, mirrorDir: '/other' });
     expect(await repos.settings.list()).toEqual([
-      { userId: 2, settings: { ...settings, ntfyTopic: 'other' } },
+      { userId: 2, settings: { ...settings, mirrorDir: '/other' } },
     ]);
   });
 

@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SeriesRelease } from '../src/alerts/SeriesRelease.js';
 import { CloudClient } from '../src/connector/CloudClient.js';
@@ -8,8 +5,6 @@ import {
   ConnectorReleaseAlerts,
   STATE_REFRESH_MS,
 } from '../src/connector/ConnectorReleaseAlerts.js';
-import { ConnectorStateStore } from '../src/connector/ConnectorStateStore.js';
-import { DailyMessageCounter } from '../src/connector/DailyMessageCounter.js';
 import type { ReleaseAlertsConfig } from '../src/connector/ReleaseAlertsConfig.js';
 import { emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
 import { NO_SETTINGS } from '../src/users/NO_SETTINGS.js';
@@ -17,10 +12,8 @@ import { connectorHarness } from './support/connectorHarness.js';
 import { FakeReleaseSource } from './support/FakeReleaseSource.js';
 
 const CONFIG: ReleaseAlertsConfig = {
-  ntfyUrl: 'https://ntfy.test',
   notifyFromHour: 9,
   tickMs: 300_000,
-  dailyLimit: 200,
 };
 
 function lupin(): SeriesRelease {
@@ -36,20 +29,14 @@ function lupin(): SeriesRelease {
   };
 }
 
-interface Published {
-  topic: string;
-  title: string;
-  message: string;
-}
-
-async function setup(options: { dailyLimit?: number } = {}) {
+async function setup() {
   const harness = await connectorHarness();
   const { repositories, scope } = harness;
   await repositories.settings.save(2, {
     ...NO_SETTINGS,
     jellyfinUser: 'friend-jf',
-    ntfyTopic: 'friend-topic',
   });
+  await harness.push.addDevice(2);
   await scope.run(2, async () => {
     const show = await repositories.series.create({
       ...emptySeries(),
@@ -76,60 +63,46 @@ async function setup(options: { dailyLimit?: number } = {}) {
     }
     return harness.app.request(url, init);
   }) as typeof fetch;
-  const published: Published[] = [];
-  const ntfy = { up: true };
-  const ntfyFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
-    if (!ntfy.up) return new Response('no', { status: 500 });
-    published.push(JSON.parse(String(init?.body)) as Published);
-    return new Response('{}');
-  }) as typeof fetch;
   const source = new FakeReleaseSource();
   source.seriesById.set(10, lupin());
   const errors: string[] = [];
   const logger = { info: () => {}, error: (message: string) => errors.push(message) };
-  const dir = mkdtempSync(join(tmpdir(), 'connector-alerts-'));
   const clock = { now: new Date('2026-10-22T09:00:00Z') };
-  const start = () => {
-    const store = new ConnectorStateStore(dir);
-    return new ConnectorReleaseAlerts(
+  const start = () =>
+    new ConnectorReleaseAlerts(
       new CloudClient('http://cloud.test', secret, cloudFetch),
       source,
-      { ...CONFIG, dailyLimit: options.dailyLimit ?? CONFIG.dailyLimit },
-      new DailyMessageCounter(
-        store,
-        options.dailyLimit ?? CONFIG.dailyLimit,
-        logger,
-        () => clock.now,
-      ),
+      CONFIG,
       logger,
-      ntfyFetch,
       () => clock.now,
     );
-  };
   return {
     ...harness,
     cloudRequests,
     cloudFails,
-    published,
-    ntfy,
+    published: harness.push.delivered,
     source,
     errors,
-    dir,
     clock,
     start,
   };
 }
 
 describe('ConnectorReleaseAlerts', () => {
-  it('creates the announced season in the cloud, sends the alert to the topic and records it', async () => {
+  it('creates the announced season in the cloud, delivers the alert to the device of the user and records it', async () => {
     const { start, published, repositories, scope } = await setup();
     await start().tick();
     expect(published).toEqual([
-      expect.objectContaining({
-        topic: 'friend-topic',
-        title: 'Lupin, season 2',
-        message: expect.stringContaining('tomorrow'),
-      }),
+      {
+        endpoint: 'https://push.test/2/device-1',
+        message: expect.objectContaining({
+          title: 'Lupin, season 2',
+          body: expect.stringContaining('tomorrow'),
+          image: 'https://image.tmdb.org/t/p/w500/lupin.jpg',
+          url: expect.stringMatching(/^\/seasons\/\d+$/),
+          tag: expect.stringMatching(/^season-\d+-releases_tomorrow$/),
+        }),
+      },
     ]);
     expect(await scope.run(2, () => repositories.releaseAlerts.allKeys())).toEqual([
       expect.objectContaining({ subjectType: 'season', kind: 'releases_tomorrow' }),
@@ -185,24 +158,45 @@ describe('ConnectorReleaseAlerts', () => {
     );
     clock.now = new Date(clock.now.getTime() + 60_000);
     await alerts.tick();
-    expect(published.map((p) => p.title)).toEqual(['Lupin, season 2']);
+    expect(published.map((p) => p.message.title)).toEqual(['Lupin, season 2']);
     clock.now = new Date(clock.now.getTime() + STATE_REFRESH_MS);
     await alerts.tick();
-    expect(published.map((p) => p.title)).toContain('Dune');
+    expect(published.map((p) => p.message.title)).toContain('Dune');
   });
 
-  it('records nothing when ntfy fails, and sends it on a later check', async () => {
-    const { start, ntfy, published, clock, repositories, scope } = await setup();
-    ntfy.up = false;
+  it('records nothing when the push service refuses, and sends it on a later check', async () => {
+    const { start, push, published, clock, repositories, scope } = await setup();
+    push.status = 500;
     const alerts = start();
     await alerts.tick();
     expect(published).toEqual([]);
     expect(await scope.run(2, () => repositories.releaseAlerts.allKeys())).toEqual([]);
-    ntfy.up = true;
+    push.status = 201;
     clock.now = new Date(clock.now.getTime() + 31 * 60_000);
     await alerts.tick();
     expect(published).toHaveLength(1);
     expect(await scope.run(2, () => repositories.releaseAlerts.allKeys())).toHaveLength(1);
+  });
+
+  it('sends one alert to every device of the user', async () => {
+    const { start, push, published } = await setup();
+    await push.addDevice(2, 'laptop');
+    await start().tick();
+    expect(published.map((p) => p.endpoint).sort()).toEqual([
+      'https://push.test/2/device-1',
+      'https://push.test/2/laptop',
+    ]);
+  });
+
+  it('skips users without a device and does not look at their titles', async () => {
+    const { start, source, scope, repositories } = await setup();
+    await scope.run(2, async () => {
+      for (const device of await repositories.pushSubscriptions.list()) {
+        await repositories.pushSubscriptions.delete(device.id);
+      }
+    });
+    await start().tick();
+    expect(source.calls).toEqual([]);
   });
 
   it('does not resend a delivered alert whose recording failed, and records it later', async () => {
@@ -219,32 +213,5 @@ describe('ConnectorReleaseAlerts', () => {
     await alerts.tick();
     expect(published).toHaveLength(1);
     expect(await scope.run(2, () => repositories.releaseAlerts.allKeys())).toHaveLength(1);
-  });
-
-  describe('daily limit', () => {
-    it('stops at the limit, logs it, keeps the count across restarts and resets on the next UTC day', async () => {
-      const { start, published, errors, clock, repositories, scope, dir, source } = await setup({
-        dailyLimit: 1,
-      });
-      await scope.run(2, () =>
-        repositories.movies.create({ ...emptyMovie(), tmdbId: 20, title: 'Dune', follow: true }),
-      );
-      source.moviesById.set(20, { posterUrl: null, releaseDate: '2026-10-23', flatrateEs: false });
-      await start().tick();
-      expect(published).toHaveLength(1);
-      expect(errors.some((e) => e.includes('daily limit of 1'))).toBe(true);
-      expect(new ConnectorStateStore(dir).read().alertsSent).toEqual({
-        day: '2026-10-22',
-        count: 1,
-      });
-
-      clock.now = new Date('2026-10-22T20:00:00Z');
-      await start().tick();
-      expect(published).toHaveLength(1);
-
-      clock.now = new Date('2026-10-23T07:00:00Z');
-      await start().tick();
-      expect(new ConnectorStateStore(dir).read().alertsSent).toMatchObject({ day: '2026-10-23' });
-    });
   });
 });

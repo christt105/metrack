@@ -10,6 +10,10 @@ HARDCOVER_API_KEY=
 # TVDB_PIN=
 # Local only: lets anyone sign in as any user without a password (the web app has no other sign-in yet).
 # Never set it on a deployed Worker.
+# Web Push for release alerts (`metrack push keys` makes the pair); without them push is off.
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_SUBJECT=mailto:you@example.com
 # DEV_LOGIN=true
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=

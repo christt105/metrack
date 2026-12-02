@@ -8,6 +8,7 @@ export interface IsolationWorld {
   readonly unlinkedId: number;
   readonly tokenId: number;
   readonly inviteId: number;
+  readonly pushDeviceId: number;
   readonly imageHash: string;
   /** Every string that identifies user 1's data: titles, handle, token name, invite code, image hash. */
   readonly markers: readonly string[];
