@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Series } from '@metrack/domain';
+import type { NextEpisode, Series } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { seriesTable } from '../mapping/seriesTable.js';
 import type { SeriesRepository } from '../repositories/SeriesRepository.js';
@@ -23,6 +23,25 @@ export class SqliteSeriesRepository
 
   async listFollowed(): Promise<Series[]> {
     return this.where('e.follow = 1 ORDER BY c.id');
+  }
+
+  async setNextEpisode(
+    seriesId: number,
+    next: NextEpisode | null,
+    checkedAt: string,
+  ): Promise<void> {
+    this.db
+      .prepare(
+        'UPDATE series SET next_episode_season = ?, next_episode_number = ?, next_episode_air_date = ?, next_episode_name = ?, next_episode_checked_at = ?, owner_id = NULL WHERE id = ?',
+      )
+      .run(
+        next?.seasonNumber ?? null,
+        next?.episodeNumber ?? null,
+        next?.airDate ?? null,
+        next?.name ?? null,
+        checkedAt,
+        seriesId,
+      );
   }
 
   async listNextHidden(): Promise<Map<number, string>> {

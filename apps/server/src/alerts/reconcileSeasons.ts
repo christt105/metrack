@@ -32,8 +32,8 @@ export async function reconcileSeasons(
   today: string,
   ordering: ReconcileOrdering,
   repositories: {
-    series: SeriesRepository;
-    seasons: SeasonRepository;
+    series: Pick<SeriesRepository, 'setNextEpisode'>;
+    seasons: Pick<SeasonRepository, 'listByOrdering' | 'create' | 'updateCatalog'>;
   },
   now: () => Date = () => new Date(),
 ): Promise<ReconciledSeason[]> {
@@ -129,25 +129,25 @@ export async function reconcileSeasons(
     result.push({ season: created, airDate: provider.airDate, created: true });
   }
   if (!ordering.updatesNextEpisode) return result;
-  await series.updateCatalog(seriesId, {
-    nextEpisode:
-      next === null
-        ? null
-        : {
-            seasonNumber:
-              result.find((r) => r.season.tmdbSeasonNumber === next.seasonNumber)?.season.number ??
-              next.seasonNumber,
-            episodeNumber: next.episodeNumber,
-            airDate: next.airDate,
-            name: next.name ?? null,
-          },
-    nextEpisodeCheckedAt: now().toISOString(),
-  });
+  await series.setNextEpisode(
+    seriesId,
+    next === null
+      ? null
+      : {
+          seasonNumber:
+            result.find((r) => r.season.tmdbSeasonNumber === next.seasonNumber)?.season.number ??
+            next.seasonNumber,
+          episodeNumber: next.episodeNumber,
+          airDate: next.airDate,
+          name: next.name ?? null,
+        },
+    now().toISOString(),
+  );
   return result;
 }
 
 async function fillDate(
-  seasons: SeasonRepository,
+  seasons: Pick<SeasonRepository, 'updateCatalog'>,
   season: Season,
   airDate: string,
 ): Promise<Season> {

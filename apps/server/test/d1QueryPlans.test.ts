@@ -3,6 +3,12 @@ import { imageRef } from '../src/images/imageRef.js';
 import { emptyBook, emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
 import { FixedUserScope } from '../src/users/FixedUserScope.js';
+import type { D1Database } from '../src/storage/d1/D1Database.js';
+import { D1ReleaseCheckRepository } from '../src/storage/d1/D1ReleaseCheckRepository.js';
+import { D1ReleasePreloader } from '../src/storage/d1/D1ReleasePreloader.js';
+import { D1ReleaseWriteBuffer } from '../src/storage/d1/D1ReleaseWriteBuffer.js';
+import type { D1SeasonRepository } from '../src/storage/d1/D1SeasonRepository.js';
+import type { SeasonRepository } from '../src/storage/repositories/SeasonRepository.js';
 import { createD1Backend } from './support/d1Backend.js';
 import type { D1Harness } from './support/D1Harness.js';
 import { OWNER_SCOPE } from './support/ownerScope.js';
@@ -397,11 +403,39 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     why: 'orphan detection',
   },
   {
+    sql: /^SELECT e\.user_id AS user_id, 'series' AS subject_type/,
+    scan: /^SCAN e$/,
+    why: 'the release checks look for followed titles that were never checked, once per pass, across users',
+  },
+  {
     sql: /^SELECT id, title, owner_id FROM \w+ WHERE owner_id IS NOT NULL/,
     scan: /^SCAN \w+/,
     why: 'admin list of hand-added items; the optional owner filter keeps the planner from the owner_id index',
   },
 ];
+
+async function exerciseReleaseChecks(
+  owner: Repositories,
+  db: D1Database,
+  seasons: SeasonRepository,
+): Promise<void> {
+  const series = await owner.series.create({
+    ...emptySeries(),
+    tmdbId: 90,
+    title: 'Release',
+    follow: true,
+  });
+  const reader = owner.seasons as unknown as D1SeasonRepository;
+  const [read] = await db.batch([reader.allOrderingsStatement([series.id])]);
+  reader.decodeSeasons(read?.results ?? []);
+  await owner.series.setNextEpisode(series.id, null, '2026-12-01T00:00:00.000Z');
+  await new D1ReleasePreloader(db, OWNER_SCOPE, seasons as D1SeasonRepository).load([series.id]);
+  await new D1ReleaseCheckRepository(db).due('2026-12-01T00:00:00.000Z', 10);
+  const writes = new D1ReleaseWriteBuffer(db);
+  await writes.setNextEpisode(series.id, null, '2026-12-01T00:00:00.000Z');
+  await writes.schedule(1, 'series', series.id, '2026-12-02T00:00:00.000Z');
+  await writes.flush();
+}
 
 describe('D1 query plans', () => {
   let harness: D1Harness;
@@ -429,6 +463,7 @@ describe('D1 query plans', () => {
     const owner = tracked(plain);
     const friend = recording.repositories(new FixedUserScope(friendUser.id));
     await exercise(owner, friend);
+    await exerciseReleaseChecks(owner, recording.db, plain.seasons);
     const everyMethod = new Set(
       Object.values(plain).flatMap((repository) => methodsOf(repository as object)),
     );

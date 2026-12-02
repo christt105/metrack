@@ -2,6 +2,8 @@ import type { Season, SeasonOrderingNotice } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { completedEntryFromRow } from '../mapping/completedEntryFromRow.js';
 import { COMPLETED_ENTRIES_SQL, REOPEN_ENTRY_SQL } from '../mapping/completedEntriesSql.js';
+import type { Row } from '../mapping/Row.js';
+import { placeholders } from '../mapping/mediaTableSql.js';
 import { countOrderings, noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
 import {
   ORDERINGS_IN_USE_SQL,
@@ -17,6 +19,7 @@ import { seasonTable } from '../mapping/seasonTable.js';
 import type { CompletedSeasonEntry } from '../repositories/CompletedSeasonEntry.js';
 import type { SeasonRepository } from '../repositories/SeasonRepository.js';
 import type { D1Database } from './D1Database.js';
+import type { D1PreparedStatement } from './D1PreparedStatement.js';
 import { D1TableRepository } from './D1TableRepository.js';
 import { execute, queryAll, statement } from './d1Query.js';
 
@@ -49,6 +52,18 @@ export class D1SeasonRepository extends D1TableRepository<Season> implements Sea
       seriesId,
       episodeGroup ?? '',
     );
+  }
+
+  /** The statement that reads the user's seasons of every ordering of these series; `decodeSeasons` reads its rows. */
+  allOrderingsStatement(seriesIds: readonly number[]): D1PreparedStatement {
+    return this.whereStatement(
+      `c.series_id IN (${placeholders(seriesIds.length)}) ORDER BY c.series_id, c.number`,
+      ...seriesIds,
+    );
+  }
+
+  decodeSeasons(rows: readonly Row[]): Season[] {
+    return this.decode(rows);
   }
 
   async listOrderingsInUse(seriesId: number): Promise<(string | null)[]> {

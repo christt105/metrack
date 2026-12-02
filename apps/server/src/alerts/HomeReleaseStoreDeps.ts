@@ -6,9 +6,12 @@ import type {
 } from '../storage/repositories/index.js';
 
 export interface HomeReleaseStoreDeps {
-  movies: MovieRepository;
-  series: SeriesRepository;
-  seasons: SeasonRepository;
-  alerts: ReleaseAlertRepository;
+  movies: Pick<MovieRepository, 'listFollowed'>;
+  series: Pick<SeriesRepository, 'listFollowed' | 'setNextEpisode'>;
+  seasons: Pick<
+    SeasonRepository,
+    'listByOrdering' | 'listOrderingsInUse' | 'create' | 'updateCatalog'
+  >;
+  alerts: Pick<ReleaseAlertRepository, 'keysFor' | 'record'>;
   now?: () => Date;
 }

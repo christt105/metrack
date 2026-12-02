@@ -253,6 +253,23 @@ describe.each(backends)('$name repositories', (backend) => {
       expect((await repo.get(created.id))?.nextEpisode).toBeNull();
     });
 
+    it('stores the next episode with one statement and leaves the rest of the series alone', async () => {
+      const repo = repos.series;
+      const created = await repo.create(newSeries({ tmdbId: 1, title: 'Keep' }));
+      const next = { seasonNumber: 2, episodeNumber: 5, airDate: '2026-12-01', name: 'Five' };
+      await repo.setNextEpisode(created.id, next, '2026-11-15T10:00:00.000Z');
+      expect(await repo.get(created.id)).toEqual({
+        ...created,
+        nextEpisode: next,
+        nextEpisodeCheckedAt: '2026-11-15T10:00:00.000Z',
+      });
+      await repo.setNextEpisode(created.id, null, '2026-11-16T10:00:00.000Z');
+      expect(await repo.get(created.id)).toMatchObject({
+        nextEpisode: null,
+        nextEpisodeCheckedAt: '2026-11-16T10:00:00.000Z',
+      });
+    });
+
     it('cascades season deletion with the series and keeps numbers unique per series', async () => {
       const series = repos.series;
       const seasons = repos.seasons;

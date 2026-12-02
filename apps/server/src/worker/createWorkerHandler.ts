@@ -1,6 +1,8 @@
 import type { ExecutionContext, Hono } from 'hono';
 import type { ApiEnv } from '../api/ApiEnv.js';
+import type { ScheduledReleaseChecks } from '../alerts/ScheduledReleaseChecks.js';
 import { createWorkerApp } from './createWorkerApp.js';
+import { createWorkerReleaseChecks } from './createWorkerReleaseChecks.js';
 import { createWorkerServices } from './createWorkerServices.js';
 import type { EdgeCache } from './EdgeCache.js';
 import { isAppPath } from './isAppPath.js';
@@ -28,6 +30,9 @@ export function createWorkerHandler(edgeCache: () => EdgeCache | undefined = def
   let services: WorkerServices | undefined;
   let app: Hono<ApiEnv> | undefined;
   let builtFor: WorkerEnv | undefined;
+  let releases: ScheduledReleaseChecks | undefined;
+  let releaseBuiltFor: WorkerEnv | undefined;
+  let runs = 0;
 
   function servicesFor(env: WorkerEnv): WorkerServices {
     if (!services || builtFor !== env) {
@@ -60,6 +65,19 @@ export function createWorkerHandler(edgeCache: () => EdgeCache | undefined = def
     },
     async scheduled(controller, env) {
       try {
+        if (controller.cron === env.RELEASE_CHECK_CRON) {
+          if (releaseBuiltFor !== env) {
+            releases = createWorkerReleaseChecks(env);
+            releaseBuiltFor = env;
+          }
+          if (releases) {
+            const summary = await releases.run(new Date(controller.scheduledTime));
+            console.log(
+              `release checks ${new Date(controller.scheduledTime).toISOString()}: checked=${summary.checked} seasons=${summary.seasonsCreated} alerts=${summary.alertsSent} failures=${summary.failures} run=${(runs += 1)}`,
+            );
+            return;
+          }
+        }
         await servicesFor(env).scheduled.run(controller.scheduledTime);
       } catch (error) {
         console.error(

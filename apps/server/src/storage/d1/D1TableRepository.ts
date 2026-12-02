@@ -28,6 +28,7 @@ import {
   withoutId,
 } from '../mapping/tableRows.js';
 import type { D1Database } from './D1Database.js';
+import type { D1PreparedStatement } from './D1PreparedStatement.js';
 import { execute, queryAll, queryFirst, statement } from './d1Query.js';
 
 /**
@@ -205,13 +206,21 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
    * end with an `ORDER BY` or `LIMIT`.
    */
   protected async where(condition: string, ...params: SqlValue[]): Promise<T[]> {
-    const rows = await queryAll(
-      this.db,
-      `${selectMedia(this.spec)} WHERE ${condition}`,
-      this.scope.userId(),
-      ...params,
-    );
+    return this.decode(await queryAll(this.db, ...this.whereQuery(condition, params)));
+  }
+
+  /** The statement `where` would run, to run it inside a `batch`; `decode` turns its rows into entities. */
+  protected whereStatement(condition: string, ...params: SqlValue[]): D1PreparedStatement {
+    const [sql, ...values] = this.whereQuery(condition, params);
+    return statement(this.db, sql, values);
+  }
+
+  protected decode(rows: readonly Row[]): T[] {
     return rows.map((row) => this.merge(row));
+  }
+
+  private whereQuery(condition: string, params: SqlValue[]): [string, ...SqlValue[]] {
+    return [`${selectMedia(this.spec)} WHERE ${condition}`, this.scope.userId(), ...params];
   }
 
   private merge(row: Row): T {

@@ -75,7 +75,30 @@ Nothing in a stored render records which version of `packages/site` produced it,
 
 `wrangler.jsonc` declares one cron trigger, `0 * * * *` (hourly), at the top level. Wrangler inherits `triggers` into `env.production` (`unstable_readConfig` for `--env production` reports the same single cron), so the production Worker has exactly that one cron too; do not repeat it there. The Worker's `scheduled` handler (`createWorkerHandler`) builds the same services as `fetch` once per isolate (`createWorkerServices`; the Hono app is only built by a request) and runs `ScheduledTick`, which erases at most one due account per tick and fills in the running time of up to 20 movies that lack one (`MovieRuntimeBackfill`, one TMDB request per movie, stops at the first failure; the home server runs the same backfill hourly) and, only when it erased nobody and filled in no movie, prepares the artwork of games the Steam import left pending (`GameArtworkBackfill` with a budget of 30 subrequests, about 1 to 2 games; see [steam-import.md](steam-import.md)) (its D1 rows in one `batch`; there is no data directory to clean). It does not delete the account's images: the home connector removes orphan images from D1 and R2 once a day (`docs/connector.md`, section 9). That is a capacity of 24 accounts a day; the rest wait for the next tick. One line per tick, `scheduled tick <time>: erased=N` (with ` runtimes=N` and ` artwork=N` when those ran), is visible with `wrangler tail`. A failing account is logged and the handler never rejects. The tick does not refresh Steam achievements: they cost one Steam request per game and are refreshed from the browser (see [steam-import.md](steam-import.md)).
 
-Release alerts are not run by the Worker: they stay on the home server (`ReleaseWatcher`).
+Release alerts are not run by the Worker today: they stay on the home server and the connector (`ReleaseWatcher`). The Worker has a scheduled path for them, off by default (see Release checks on a cron).
+
+### Release checks on a cron
+
+Setting `RELEASE_CHECK_BATCH` to a positive number and `RELEASE_CHECK_CRON` to the expression of a cron trigger makes the Worker, when that trigger fires, run only the release checks (`ScheduledReleaseChecks`, the same per-title logic as `ReleaseWatcher` through `ReleaseTitleChecker`) instead of the scheduled tick above. Neither variable is set in `wrangler.jsonc`, and no cron trigger for it is declared there: `triggers` is inherited by `env.production`, so adding the cron is a separate decision (see the measurements below).
+
+- What is due lives in the D1-only table `release_check` (migration `0028_release_check.sql`, one row per user and followed title with its next check time). A pass takes at most `RELEASE_CHECK_BATCH` titles of users with an ntfy topic, those never checked first and then the most overdue (one query over both followed series and movies, which reads every followed row once). Intervals, the 30 minute retry and the quiet hours (`ALERTS_NOTIFY_FROM_HOUR`) are those of the home watcher.
+- A pass makes three D1 calls however many titles it checks: the due query, one `batch` that reads the orderings, the seasons of every ordering and the recorded alert keys of all the due series of a user (`D1ReleasePreloader`), and one `batch` at the end with every next-episode and `release_check` write (`D1ReleaseWriteBuffer`). Creating a season or recording an alert, which are rare, still happen at once.
+- TMDB is asked once per series (`/tv/{id}?append_to_response=watch/providers`); that subrequest and reading its body is the largest CPU cost left per series.
+- The next episode of a series is stored with `SeriesRepository.setNextEpisode`, one `UPDATE` of the five columns, instead of reading the series with its entry, rewriting the whole row and reading it again.
+- `readClock` keeps its `Intl.DateTimeFormat` per time zone: building one costs far more CPU than formatting with it.
+
+- The cron path builds only what it needs (`createWorkerReleaseChecks`), not the services of the web app, and logs one line per pass, `release checks <time>: checked=N seasons=N alerts=N failures=N run=N`, where `run` counts the passes of the isolate (1 is a fresh isolate).
+
+Measured on `metrack-test` with a user that follows 61 real series, a cron every minute during the measurement only and `wrangler tail` for the CPU of each invocation (all ended `ok`). Per tick, p50 in ms, steady state (series already have their seasons):
+
+| Titles per tick | Before (per-title queries) | After (batched) |
+| --------------- | -------------------------- | --------------- |
+| 1               | 10 (4 to 27)               | 4.5 (2 to 12)   |
+| 2               |                            | 8 (4 to 9)      |
+| 3               |                            | 7 (6 to 10)     |
+| 10              | 55 (47 to 92)              | 14.5 (10 to 19) |
+
+A tick with nothing due costs 0 to 4. What a title costs once the isolate is warm is about 1.4 ms: a TMDB subrequest and its body about 0.5, the writes 0.2, the rest the code. A fresh isolate adds 5 to 8 ms to its first title, and about two in five ticks started one. So a batch of one fits 10 ms most of the time (3 of 14 ticks reached 11 or 12 ms), a batch of two or three sometimes exceeds it and a batch of ten always does. A tick that creates seasons or sends alerts costs more. The free plan's 10 ms is therefore not a limit this can stay under reliably; with the 30 s CPU of the paid plan the batch size is free to grow.
 
 Limits per invocation on the Workers Free plan: 10 ms CPU, 50 subrequests to external hosts and 1000 to Cloudflare services (every D1 statement counts, so does each R2 call). Measured on the test Worker: a tick that finds nothing to erase took 4 to 14 ms of CPU (most of it starting the isolate), erasing an empty account 10 ms, and erasing an account with 61 followed series and one owned image 13 ms and about 1 s of wall time, with no external subrequests; every invocation ended `ok`. Those measurements are from before the Worker stopped deleting images on erase: finding the orphans read every image row (`ImageStore.removeUnused`), so the cost grew with the images stored for all users, and deleting each image took four Cloudflare calls, which hit the 1000 call limit at about 250 images.
 

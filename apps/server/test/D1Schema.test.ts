@@ -25,10 +25,11 @@ describe('D1 schema file', () => {
   ).run();
   applyD1MigrationsToSqlite(homeWithCache, { after: 1, through: 2 });
   new MigrationRunner(homeWithCache, migrations).run();
+  applyD1MigrationsToSqlite(homeWithCache, { after: 27, through: 28 });
   const expected = describeSchema(homeWithCache, ['schema_migrations']);
   const actual = describeSchema(fromSql(), []);
 
-  it('has the same tables as the TypeScript migrations with the D1 render cache', () => {
+  it('has the same tables as the TypeScript migrations with the D1 render cache and release check table', () => {
     expect(Object.keys(actual.tables)).toEqual(Object.keys(expected.tables));
   });
 
@@ -168,5 +169,28 @@ describe('D1 render cache invalidation migrations', () => {
     `);
     applyD1MigrationsToSqlite(db, { after: version - 1, through: version });
     expect(db.prepare('SELECT * FROM public_render').all()).toEqual([]);
+  });
+});
+
+describe('D1 release check migration', () => {
+  it('adds only the release_check table and its index', () => {
+    const before = describeSchema(fromSql(27), []);
+    const db = fromSql(28);
+    const after = describeSchema(db, []);
+    expect(Object.keys(after.tables)).toEqual(
+      [...Object.keys(before.tables), 'release_check'].sort(),
+    );
+    const { release_check: table, ...otherAfter } = after.tables;
+    expect(otherAfter).toEqual(before.tables);
+    expect(table?.map((column) => (column as { name: string }).name)).toEqual([
+      'user_id',
+      'subject_type',
+      'subject_id',
+      'next_check_at',
+    ]);
+    expect(Object.keys(after.indexes)).toEqual(
+      expect.arrayContaining([...Object.keys(before.indexes), 'release_check.release_check_due']),
+    );
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 });
