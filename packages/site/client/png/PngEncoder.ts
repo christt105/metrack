@@ -25,7 +25,6 @@ export class PngEncoder {
   private readonly rowBytes: number;
   private current: Uint8Array;
   private previous: Uint8Array;
-  private readonly scratch: [Uint8Array, Uint8Array];
   private rowsLeft: number;
 
   constructor(
@@ -36,7 +35,6 @@ export class PngEncoder {
     this.rowsLeft = height;
     this.current = new Uint8Array(this.rowBytes);
     this.previous = new Uint8Array(this.rowBytes);
-    this.scratch = [new Uint8Array(this.rowBytes + 1), new Uint8Array(this.rowBytes + 1)];
     const header = new Uint8Array(13);
     const view = new DataView(header.buffer);
     view.setUint32(0, width);
@@ -70,7 +68,7 @@ export class PngEncoder {
         this.current[i + 2] = rgba[source + 2]!;
         source += 4;
       }
-      filterScanline(this.current, this.previous, out, this.scratch);
+      filterScanline(this.current, this.previous, out);
       filtered.set(out, y * stride);
       const swap = this.previous;
       this.previous = this.current;

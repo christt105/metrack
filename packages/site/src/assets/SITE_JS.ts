@@ -74,19 +74,8 @@ export const SITE_JS = String.raw`"use strict";
 		return (c ^ 4294967295) >>> 0;
 	}
 	// client/png/filterScanline.ts
-	var NONE = 0;
-	var SUB = 1;
-	var UP = 2;
 	var PAETH = 4;
 	var BYTES_PER_PIXEL = 3;
-	function cost(bytes, from) {
-		let sum = 0;
-		for (let i = from; i < bytes.length; i++) {
-			const value = bytes[i];
-			sum += value < 128 ? value : 256 - value;
-		}
-		return sum;
-	}
 	function paeth(left, up, upLeft) {
 		const p = left + up - upLeft;
 		const pa = Math.abs(p - left);
@@ -96,48 +85,15 @@ export const SITE_JS = String.raw`"use strict";
 		return pb <= pc ? up : upLeft;
 	}
 	/**
-	* Writes one RGB scanline into out as a filter type byte followed by the filtered bytes, choosing
-	* the filter whose output has the smallest sum of absolute signed byte values, as libpng does.
-	* out and the two scratch arrays must hold row.length + 1 bytes.
+	* Writes one RGB scanline into out as the Paeth filter type byte followed by the filtered bytes.
+	* out must hold row.length + 1 bytes.
 	*/
-	function filterScanline(row, previous, out, scratch) {
-		const length = row.length;
-		const sub = scratch[0];
-		const other = scratch[1];
-		sub[0] = SUB;
-		for (let i = 0; i < length; i++) {
-			const left = i >= BYTES_PER_PIXEL ? row[i - BYTES_PER_PIXEL] : 0;
-			sub[i + 1] = row[i] - left;
-		}
-		other[0] = UP;
-		for (let i = 0; i < length; i++) other[i + 1] = row[i] - previous[i];
-		let bestType = NONE;
-		let best = cost(row, 0);
-		const subCost = cost(sub, 1);
-		if (subCost < best) {
-			best = subCost;
-			bestType = SUB;
-		}
-		const upCost = cost(other, 1);
-		if (upCost < best) {
-			best = upCost;
-			bestType = UP;
-			out.set(other);
-		}
-		if (bestType === SUB) out.set(sub);
-		other[0] = PAETH;
-		for (let i = 0; i < length; i++) {
+	function filterScanline(row, previous, out) {
+		out[0] = PAETH;
+		for (let i = 0; i < row.length; i++) {
 			const left = i >= BYTES_PER_PIXEL ? row[i - BYTES_PER_PIXEL] : 0;
 			const upLeft = i >= BYTES_PER_PIXEL ? previous[i - BYTES_PER_PIXEL] : 0;
-			other[i + 1] = row[i] - paeth(left, previous[i], upLeft);
-		}
-		if (cost(other, 1) < best) {
-			bestType = PAETH;
-			out.set(other);
-		}
-		if (bestType === NONE) {
-			out[0] = NONE;
-			out.set(row, 1);
+			out[i + 1] = row[i] - paeth(left, previous[i], upLeft);
 		}
 	}
 	// \0@oxc-project+runtime@0.156.0/helpers/esm/typeof.js
@@ -203,7 +159,6 @@ export const SITE_JS = String.raw`"use strict";
 			_defineProperty(this, "rowBytes", void 0);
 			_defineProperty(this, "current", void 0);
 			_defineProperty(this, "previous", void 0);
-			_defineProperty(this, "scratch", void 0);
 			_defineProperty(this, "rowsLeft", void 0);
 			this.width = width;
 			this.height = height;
@@ -211,7 +166,6 @@ export const SITE_JS = String.raw`"use strict";
 			this.rowsLeft = height;
 			this.current = new Uint8Array(this.rowBytes);
 			this.previous = new Uint8Array(this.rowBytes);
-			this.scratch = [new Uint8Array(this.rowBytes + 1), new Uint8Array(this.rowBytes + 1)];
 			const header = /* @__PURE__ */ new Uint8Array(13);
 			const view = new DataView(header.buffer);
 			view.setUint32(0, width);
@@ -244,7 +198,7 @@ export const SITE_JS = String.raw`"use strict";
 					this.current[i + 2] = rgba[source + 2];
 					source += 4;
 				}
-				filterScanline(this.current, this.previous, out, this.scratch);
+				filterScanline(this.current, this.previous, out);
 				filtered.set(out, y * stride);
 				const swap = this.previous;
 				this.previous = this.current;
