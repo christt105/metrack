@@ -1460,6 +1460,23 @@ select {
   font-size: 16px;
 }
 
+.field select {
+  min-height: 44px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--outline);
+  background: var(--bg);
+  color: var(--on-surface);
+  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.field select:disabled {
+  opacity: 0.6;
+}
+
 .field input[type='range'] {
   accent-color: var(--primary);
 }

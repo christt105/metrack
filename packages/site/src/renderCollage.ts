@@ -14,7 +14,7 @@ function controls(messages: SiteMessages): string {
     (type) =>
       `<label class="check"><input type="checkbox" name="type" value="${type}" checked> ${names[type]}</label>`,
   ).join('');
-  return `<details class="collage-controls" id="collage-controls" open><summary>${icon('sliders', 18)} ${c.settings}</summary><div class="collage-fields"><label class="field"><span>${c.from}</span><input type="date" id="collage-from"></label><label class="field"><span>${c.to}</span><input type="date" id="collage-to"></label><fieldset class="field"><legend>${c.type}</legend>${types}</fieldset><label class="field"><span>${c.columns} <output id="collage-columns-value">5</output></span><input type="range" id="collage-columns" min="2" max="20" value="5"></label><p class="collage-count">${c.itemsFound} <strong id="collage-count">0</strong></p><button type="button" class="button" id="collage-download">${icon('download', 18)} <span id="collage-download-label">${c.download}</span></button></div></details>`;
+  return `<details class="collage-controls" id="collage-controls" open><summary>${icon('sliders', 18)} ${c.settings}</summary><div class="collage-fields"><label class="field"><span>${c.from}</span><input type="date" id="collage-from"></label><label class="field"><span>${c.to}</span><input type="date" id="collage-to"></label><fieldset class="field"><legend>${c.type}</legend>${types}</fieldset><label class="field"><span>${c.columns} <output id="collage-columns-value">5</output></span><input type="range" id="collage-columns" min="2" max="20" value="5"></label><p class="collage-count">${c.itemsFound} <strong id="collage-count">0</strong></p><label class="field"><span>${c.quality}</span><select id="collage-quality" disabled><option value="original">${c.original}</option></select></label><button type="button" class="button" id="collage-download">${icon('download', 18)} <span id="collage-download-label">${c.download}</span></button></div></details>`;
 }
 
 /** The collage page: a cover grid of what was finished in a period, drawn in the browser from the library index. */
@@ -29,7 +29,7 @@ export function renderCollage(library: Library): string {
       index: indexPath(library.handle),
       download: collage.download,
       generating: collage.generating,
-      tooLarge: collage.tooLarge,
+      original: collage.original,
       failed: collage.failed,
     },
   });

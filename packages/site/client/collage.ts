@@ -1,19 +1,19 @@
 import type { IndexItem } from '../src/renderIndex.js';
 import type { CollageData } from './CollageData.js';
+import {
+  TILE_HEIGHT,
+  TILE_WIDTH,
+  estimateBytes,
+  formatBytes,
+  outputSize,
+  scaleChoices,
+  sourceScale,
+} from './exportScales.js';
+import { PngEncoder } from './png/PngEncoder.js';
 
-const TILE_WIDTH = 300;
-const TILE_HEIGHT = 450;
-const MAX_SCALE = 2;
-const MAX_SIDE = 16384;
-const MAX_AREA = 16_777_216;
-
-function exportScale(width: number, height: number): number {
-  const fits =
-    width * MAX_SCALE <= MAX_SIDE &&
-    height * MAX_SCALE <= MAX_SIDE &&
-    width * MAX_SCALE * height * MAX_SCALE <= MAX_AREA;
-  return fits ? MAX_SCALE : 1;
-}
+const SEPARATOR = ' ' + String.fromCharCode(0xb7) + ' ';
+const TIMES = String.fromCharCode(0xd7);
+const TILE_COLOR = '#1f2725';
 
 export function collage(siteData: Partial<CollageData>): void {
   const grid = document.getElementById('collage-grid');
@@ -25,6 +25,7 @@ export function collage(siteData: Partial<CollageData>): void {
   const columnsValue = document.getElementById('collage-columns-value')!;
   const count = document.getElementById('collage-count')!;
   const download = document.querySelector<HTMLButtonElement>('#collage-download')!;
+  const quality = document.querySelector<HTMLSelectElement>('#collage-quality')!;
   const downloadLabel = document.getElementById('collage-download-label')!;
   const controls = document.querySelector<HTMLDetailsElement>('#collage-controls')!;
   let items: IndexItem[] = [];
@@ -71,23 +72,19 @@ export function collage(siteData: Partial<CollageData>): void {
       }),
     );
     download.disabled = chosen.length === 0;
+    refreshQuality();
   };
 
-  function drawTile(
-    context: CanvasRenderingContext2D,
-    image: HTMLImageElement,
-    x: number,
-    y: number,
-  ) {
-    context.fillStyle = '#1f2725';
-    context.fillRect(x, y, TILE_WIDTH, TILE_HEIGHT);
+  function drawTile(context: CanvasRenderingContext2D, image: HTMLImageElement, x: number) {
+    context.fillStyle = TILE_COLOR;
+    context.fillRect(x, 0, TILE_WIDTH, TILE_HEIGHT);
     if (!image.complete || image.naturalWidth === 0) return;
     const scale = Math.max(TILE_WIDTH / image.naturalWidth, TILE_HEIGHT / image.naturalHeight);
     const width = TILE_WIDTH / scale;
     const height = TILE_HEIGHT / scale;
     const left = (image.naturalWidth - width) / 2;
     const top = (image.naturalHeight - height) / 2;
-    context.drawImage(image, left, top, width, height, x, y, TILE_WIDTH, TILE_HEIGHT);
+    context.drawImage(image, left, top, width, height, x, 0, TILE_WIDTH, TILE_HEIGHT);
   }
 
   function settle(image: HTMLImageElement): Promise<void> {
@@ -103,54 +100,110 @@ export function collage(siteData: Partial<CollageData>): void {
     setTimeout(
       () => {
         downloadLabel.textContent = data.download;
-        download.disabled = false;
+        download.disabled = items.length === 0;
       },
       text === data.download ? 0 : 2000,
     );
+  }
+
+  function loadedSizes(images: HTMLImageElement[]) {
+    return images
+      .filter((image) => image.complete && image.naturalWidth > 0)
+      .map((image) => ({ width: image.naturalWidth, height: image.naturalHeight }));
+  }
+
+  function chosenScale(images: HTMLImageElement[]): number {
+    const choices = scaleChoices(sourceScale(loadedSizes(images)));
+    return (choices.find((choice) => choice.key === quality.value) ?? choices[0]!).scale;
+  }
+
+  let qualityRun = 0;
+  function refreshQuality() {
+    const run = ++qualityRun;
+    const images = Array.from(document.querySelectorAll<HTMLImageElement>('#collage-grid img'));
+    quality.disabled = true;
+    Promise.all(images.map(settle)).then(() => {
+      if (run !== qualityRun || images.length === 0) return;
+      const previous = quality.value;
+      const rows = Math.ceil(images.length / shownColumns);
+      const choices = scaleChoices(sourceScale(loadedSizes(images)));
+      quality.replaceChildren(
+        ...choices.map((choice) => {
+          const size = outputSize(choice.scale, shownColumns, rows);
+          const name = choice.original ? data.original : choice.key + 'x';
+          const option = document.createElement('option');
+          option.value = choice.key;
+          option.textContent =
+            name +
+            SEPARATOR +
+            size.width +
+            TIMES +
+            size.height +
+            SEPARATOR +
+            '~' +
+            formatBytes(estimateBytes(size.width, size.height, choice.scale));
+          option.selected = choice.key === previous;
+          return option;
+        }),
+      );
+      quality.disabled = false;
+    });
+  }
+
+  async function encode(images: HTMLImageElement[], scale: number): Promise<Blob> {
+    const columnsCount = shownColumns;
+    const rows = Math.ceil(images.length / columnsCount);
+    const size = outputSize(scale, columnsCount, 1);
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('no canvas');
+    context.imageSmoothingQuality = 'high';
+    const encoder = new PngEncoder(size.width, size.height * rows);
+    for (let row = 0; row < rows; row++) {
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.fillStyle = TILE_COLOR;
+      context.fillRect(0, 0, columnsCount * TILE_WIDTH, TILE_HEIGHT);
+      for (let column = 0; column < columnsCount; column++) {
+        const image = images[row * columnsCount + column];
+        if (image) drawTile(context, image, column * TILE_WIDTH);
+      }
+      const pixels = context.getImageData(0, 0, size.width, size.height);
+      await encoder.addRows(pixels.data, size.height);
+      downloadLabel.textContent =
+        data.generating + ' ' + Math.round(((row + 1) / rows) * 100) + '%';
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    return encoder.finish();
   }
 
   download.addEventListener('click', () => {
     const images = Array.from(grid.querySelectorAll('img'));
     if (images.length === 0) return;
     download.disabled = true;
+    quality.disabled = true;
     downloadLabel.textContent = data.generating;
     Promise.all(images.map(settle))
-      .then(() => {
-        const canvas = document.createElement('canvas');
-        const width = shownColumns * TILE_WIDTH;
-        const height = Math.ceil(images.length / shownColumns) * TILE_HEIGHT;
-        const scale = exportScale(width, height);
-        canvas.width = Math.round(width * scale);
-        canvas.height = Math.round(height * scale);
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('no canvas');
-        context.scale(scale, scale);
-        context.imageSmoothingQuality = 'high';
-        images.forEach((image, index) => {
-          const x = (index % shownColumns) * TILE_WIDTH;
-          const y = Math.floor(index / shownColumns) * TILE_HEIGHT;
-          drawTile(context, image, x, y);
-        });
-        canvas.toBlob((blob) => {
-          if (!blob) {
-            finish(data.tooLarge);
-            return;
-          }
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.download = 'collage_' + day(new Date()) + '.png';
-          link.href = url;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => {
-            URL.revokeObjectURL(url);
-          }, 1000);
-          finish(data.download);
-        }, 'image/png');
+      .then(() => encode(images, chosenScale(images)))
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = 'collage_' + day(new Date()) + '.png';
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        finish(data.download);
       })
       .catch(() => {
         finish(data.failed);
+      })
+      .finally(() => {
+        quality.disabled = false;
       });
   });
 

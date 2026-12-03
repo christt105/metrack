@@ -128,7 +128,8 @@ export const es: SiteMessages = {
     itemsFound: 'Elementos encontrados:',
     download: 'Descargar PNG',
     generating: 'Generando...',
-    tooLarge: 'Error: la imagen es demasiado grande para el navegador.',
+    quality: 'Calidad:',
+    original: 'Original',
     failed: 'Error :(',
   },
   notFound: {
