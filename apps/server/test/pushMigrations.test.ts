@@ -16,7 +16,7 @@ type Query = (sql: string) => Promise<Record<string, unknown>[]>;
 
 async function check(query: Query): Promise<void> {
   const columns = (await query('PRAGMA table_info(user_setting)')).map((c) => c.name);
-  expect(columns).not.toContain('ntfy_topic');
+  expect(columns).toContain('ntfy_topic');
   expect(await query('SELECT * FROM user_setting ORDER BY user_id')).toEqual([
     expect.objectContaining({
       user_id: 1,
@@ -41,15 +41,15 @@ async function check(query: Query): Promise<void> {
   ]);
 }
 
-describe('push subscription and ntfy topic migrations', () => {
-  it('create the table and drop the topic column keeping every other setting in SQLite', async () => {
+describe('push subscription migration', () => {
+  it('creates the table keeping every setting in SQLite', async () => {
     const db = new DatabaseSync(':memory:');
     new MigrationRunner(
       db,
       migrations.filter(({ version }) => version <= 41),
     ).run();
     db.exec(SEED);
-    expect(new MigrationRunner(db, migrations).run()).toBe(43);
+    expect(new MigrationRunner(db, migrations).run()).toBe(42);
     await check(async (sql) => db.prepare(sql).all());
     db.exec(
       "INSERT INTO push_subscription (user_id, endpoint, p256dh, auth, created_at) VALUES (7, 'https://p/a', 'k', 'a', 't')",
@@ -71,7 +71,7 @@ describe('push subscription and ntfy topic migrations', () => {
     });
     afterAll(() => miniflare.dispose());
 
-    it('do the same from 0027 to 0029', async () => {
+    it('does the same from 0027 to 0028', async () => {
       const db = await miniflare.getD1Database('DB');
       await applyD1Migrations(db, { through: 27 });
       await db
