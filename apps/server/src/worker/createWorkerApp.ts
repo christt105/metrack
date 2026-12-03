@@ -1,4 +1,3 @@
-import { generateNtfyTopic } from '@metrack/domain';
 import type { Hono } from 'hono';
 import { AccountExporter } from '../account/AccountExporter.js';
 import { WatchlistService } from '../alerts/WatchlistService.js';
@@ -14,7 +13,6 @@ import { D1PublicRenderCache } from '../storage/d1/D1PublicRenderCache.js';
 import { SequentialTransactionRunner } from '../storage/SequentialTransactionRunner.js';
 import { ConnectorService } from '../sync/ConnectorService.js';
 import { SyncApplier } from '../sync/SyncApplier.js';
-import { secureRandomBytes } from '../users/secureRandomBytes.js';
 import { createWorkerServices } from './createWorkerServices.js';
 import { D1SchemaVersion } from './D1SchemaVersion.js';
 import type { WorkerEnv } from './WorkerEnv.js';
@@ -77,13 +75,17 @@ export function createWorkerApp(
       users: repositories.users,
     },
     invites: new InviteService(repositories.invites, repositories.users),
+    push: {
+      subscriptions: repositories.pushSubscriptions,
+      vapid: config.vapid,
+      notifierFor: services.pushNotifierFor,
+    },
     userAdmin: { users: repositories.users, deletion: services.accountDeletion },
     handAddedCatalog: repositories.handAddedCatalog,
     settings: {
       users: repositories.users,
       settings: repositories.settings,
       profiles: repositories.profiles,
-      generateNtfyTopic: () => generateNtfyTopic(secureRandomBytes),
       steamIds: services.steam.ids,
     },
     site: {
@@ -109,6 +111,8 @@ export function createWorkerApp(
       applier: new SyncApplier(new SequentialTransactionRunner(), targets),
       versions: contentVersions,
       alerts: repositories.releaseAlerts,
+      subscriptions: repositories.pushSubscriptions,
+      notifierFor: services.pushNotifierFor,
       scope,
       states: repositories.metadataStates,
       metadata: metadataCache,

@@ -23,7 +23,6 @@ import type { ConnectorConfig } from './ConnectorConfig.js';
 import { ConnectorQueue } from './ConnectorQueue.js';
 import { ConnectorReleaseAlerts } from './ConnectorReleaseAlerts.js';
 import { ConnectorStateStore } from './ConnectorStateStore.js';
-import { DailyMessageCounter } from './DailyMessageCounter.js';
 import { createConnectorApp } from './createConnectorApp.js';
 import { describeUserSync } from './describeUserSync.js';
 import { FullPass } from './FullPass.js';
@@ -106,7 +105,7 @@ export function runConnector(
     if (config.cloudImageCleanup) logger.info('cloud image cleanup on: after each cloud backup');
     if (config.cloudImageVariants) logger.info('cloud image variants on: after each cloud backup');
   }
-  const alertScheduler = startReleaseAlerts(config, cloud, store, tmdb, logger);
+  const alertScheduler = startReleaseAlerts(config, cloud, tmdb, logger);
   const usageScheduler = createCloudflareUsageScheduler(env, app.ntfy, config.dataDir, logger);
   if (usageScheduler) {
     usageScheduler.start();
@@ -139,7 +138,6 @@ export function runConnector(
 function startReleaseAlerts(
   config: ConnectorConfig,
   cloud: CloudClient,
-  store: ConnectorStateStore,
   tmdb: TmdbClient | undefined,
   logger: Logger,
 ): ReleaseWatchScheduler | undefined {
@@ -150,18 +148,12 @@ function startReleaseAlerts(
     return undefined;
   }
   const scheduler = new ReleaseWatchScheduler(
-    new ConnectorReleaseAlerts(
-      cloud,
-      new TmdbReleaseSource(tmdb),
-      alerts,
-      new DailyMessageCounter(store, alerts.dailyLimit, logger),
-      logger,
-    ),
+    new ConnectorReleaseAlerts(cloud, new TmdbReleaseSource(tmdb), alerts, logger),
     logger,
   );
   scheduler.start(alerts.tickMs);
   logger.info(
-    `release alerts on: from ${alerts.notifyFromHour}:00 Madrid time to ${alerts.ntfyUrl}, at most ${alerts.dailyLimit} a day`,
+    `release alerts on: from ${alerts.notifyFromHour}:00 Madrid time, delivered through the cloud as Web Push`,
   );
   return scheduler;
 }

@@ -1,12 +1,10 @@
 import { readClock } from '../alerts/readClock.js';
 import { ReleaseWatcher } from '../alerts/ReleaseWatcher.js';
 import type { ReleaseSource } from '../alerts/ReleaseSource.js';
-import type { FetchFn } from '../http/FetchFn.js';
 import type { Logger } from '../notify/Logger.js';
 import type { CloudClient } from './CloudClient.js';
 import { CloudReleaseStore } from './CloudReleaseStore.js';
-import type { DailyMessageCounter } from './DailyMessageCounter.js';
-import { ReleaseAlertNotifier } from './ReleaseAlertNotifier.js';
+import { CloudPushNotifier } from './CloudPushNotifier.js';
 import type { ReleaseAlertsConfig } from './ReleaseAlertsConfig.js';
 
 /** The time zone of every user's alerts. */
@@ -22,8 +20,8 @@ interface UserEntry {
 }
 
 /**
- * Release alerts for every cloud user with an ntfy topic, checked from home. TMDB is asked from here; the cloud is
- * asked only for a user's state when one of their titles is due (and every `STATE_REFRESH_MS` to notice new
+ * Release alerts for every cloud user with a device that receives push notifications, checked from home. TMDB is asked from here; the cloud is
+ * asked only for a user's state, and to send an alert, when one of their titles is due (and every `STATE_REFRESH_MS` to notice new
  * follows), so a tick with nothing due makes no cloud request. Nothing is checked before the configured local hour.
  */
 export class ConnectorReleaseAlerts {
@@ -35,9 +33,7 @@ export class ConnectorReleaseAlerts {
     private readonly cloud: CloudClient,
     private readonly source: ReleaseSource,
     private readonly config: ReleaseAlertsConfig,
-    private readonly counter: DailyMessageCounter,
     private readonly logger: Logger,
-    private readonly fetchFn: FetchFn = fetch,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -81,13 +77,7 @@ export class ConnectorReleaseAlerts {
     const watcher = new ReleaseWatcher({
       store,
       source: this.source,
-      notifier: new ReleaseAlertNotifier(
-        () => store.topic(),
-        this.config.ntfyUrl,
-        this.counter,
-        this.logger,
-        this.fetchFn,
-      ),
+      notifier: new CloudPushNotifier(this.cloud, userId, this.logger),
       logger: this.logger,
       timeZone: ALERTS_TIME_ZONE,
       notifyFromHour: this.config.notifyFromHour,

@@ -9,6 +9,7 @@ import { SqliteInviteRepository } from './SqliteInviteRepository.js';
 import { SqliteMetadataStateRepository } from './SqliteMetadataStateRepository.js';
 import { SqliteMovieRepository } from './SqliteMovieRepository.js';
 import type { Repositories } from '../repositories/Repositories.js';
+import { SqlitePushSubscriptionRepository } from './SqlitePushSubscriptionRepository.js';
 import { SqlitePublicProfileRepository } from './SqlitePublicProfileRepository.js';
 import { SqliteReleaseAlertRepository } from './SqliteReleaseAlertRepository.js';
 import { SqliteEpisodeWatchRepository } from './SqliteEpisodeWatchRepository.js';
@@ -40,6 +41,7 @@ export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Re
     episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
     unlinked: new SqliteUnlinkedTitleRepository(db, scope),
     releaseAlerts: new SqliteReleaseAlertRepository(db, scope),
+    pushSubscriptions: new SqlitePushSubscriptionRepository(db, scope),
     metadataStates: new SqliteMetadataStateRepository(db, scope),
     images: new SqliteImageRepository(db),
     users: new SqliteUserRepository(db),

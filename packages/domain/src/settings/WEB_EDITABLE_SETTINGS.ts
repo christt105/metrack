@@ -6,6 +6,5 @@ import type { EditableSetting } from './EditableSetting.js';
  */
 export const WEB_EDITABLE_SETTINGS: readonly EditableSetting[] = [
   'jellyfinUser',
-  'ntfyTopic',
   'mirrorLinkPrefix',
 ];

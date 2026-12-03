@@ -20,7 +20,7 @@ More in [docs/screenshots.md](docs/screenshots.md).
 - Per-season tracking for series: status, dates, rating, review and rewatches.
 - Jellyfin viewing sync through Jellystat, with a report-only pass before anything is written.
 - Skip the filler of an anime in one step, from AnimeFillerList's episode lists, with a preview and undo ([docs/skip-filler.md](docs/skip-filler.md)).
-- Release alerts over ntfy for followed series and movies.
+- Release alerts as Web Push notifications on your phone or computer for followed series and movies.
 - Scheduled, verified backups with retention and a restore command.
 
 ## Two ways to run it
@@ -47,7 +47,7 @@ The full index is [docs/README.md](docs/README.md).
 - [docs/public-pages.md](docs/public-pages.md): the public pages of each library.
 - [docs/jellyfin-sync.md](docs/jellyfin-sync.md): Jellyfin viewing sync.
 - [docs/steam-import.md](docs/steam-import.md): importing a Steam library.
-- [docs/release-alerts.md](docs/release-alerts.md): release alerts over ntfy.
+- [docs/release-alerts.md](docs/release-alerts.md): release alerts as Web Push notifications.
 - [docs/backups.md](docs/backups.md): backups, restore and copy to another disk.
 - [docs/mirror.md](docs/mirror.md): mirroring to the Obsidian vault.
 - [docs/worker.md](docs/worker.md): the Cloudflare Worker deployment.

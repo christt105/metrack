@@ -10,7 +10,7 @@ metrack runs either as a Cloudflare Worker with D1 and R2 (the cloud version, op
 - [jellyfin-sync.md](jellyfin-sync.md): syncing viewings from Jellyfin and Jellystat.
 - [steam-import.md](steam-import.md): importing a Steam library, on the server and on the Worker.
 - [skip-filler.md](skip-filler.md): skipping the filler episodes of an anime with AnimeFillerList's lists.
-- [release-alerts.md](release-alerts.md): release alerts over ntfy.
+- [release-alerts.md](release-alerts.md): release alerts as Web Push notifications.
 - [backups.md](backups.md): scheduled backups, restore and copy to another disk.
 - [mirror.md](mirror.md): mirroring the library to an Obsidian vault.
 

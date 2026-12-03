@@ -32,8 +32,8 @@ export interface AccountExport {
   format: 1;
   exportedAt: string;
   user: { id: number; name: string; email: string | null; role: string };
-  /** The user's job settings without the ntfy topic, which acts as a password. */
-  settings: Omit<UserSettings, 'ntfyTopic'> | null;
+  /** The user's job settings. */
+  settings: UserSettings | null;
   publicPage: PublicPage;
   /** Name, access and dates only; the secrets are not stored in a form that can be given back. */
   tokens: ApiToken[];

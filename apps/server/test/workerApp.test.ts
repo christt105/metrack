@@ -256,17 +256,22 @@ describe('Worker app over D1 and R2', () => {
   });
 });
 
-describe('Worker ntfy topic routes', () => {
-  it('registers the generated-topic routes behind a browser session', async () => {
+describe('Worker push routes', () => {
+  it('registers the push routes behind a browser session', async () => {
+    const withToken = await app.request('http://localhost/api/push', { headers: auth });
+    expect(withToken.status).toBe(403);
+    const anonymous = await app.request('http://localhost/api/push/unsubscribe', {
+      method: 'POST',
+    });
+    expect(anonymous.status).toBe(401);
+  });
+
+  it('has no routes for the retired ntfy topic', async () => {
     const post = await app.request('http://localhost/api/settings/ntfy-topic', {
       method: 'POST',
       headers: auth,
     });
-    expect(post.status).toBe(403);
-    const anonymous = await app.request('http://localhost/api/settings/ntfy-topic', {
-      method: 'DELETE',
-    });
-    expect(anonymous.status).toBe(401);
+    expect(post.status).toBe(404);
   });
 });
 

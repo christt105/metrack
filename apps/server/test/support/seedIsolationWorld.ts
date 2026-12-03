@@ -4,6 +4,7 @@ import { OWNER_ID } from '../../src/users/OWNER_ID.js';
 import type { TestApi } from './createTestApi.js';
 import type { IsolationWorld } from './IsolationWorld.js';
 import { insertSeason } from './insertSeason.js';
+import { PushSubscriber } from './PushSubscriber.js';
 import { solidImage } from './sampleImages.js';
 
 const OWNER_HEADERS = { 'x-test-user': String(OWNER_ID) };
@@ -72,6 +73,11 @@ export async function seedIsolationWorld(
     enabled: true,
     intro: 'U1 secret intro',
   });
+  const device = new PushSubscriber();
+  const pushDevice = await send('POST', '/api/push/subscriptions', {
+    endpoint: 'https://push.test/u1-secret-device',
+    keys: { p256dh: device.p256dh, auth: device.auth },
+  });
   const image = await api.store.upload(await solidImage(40, 30), OWNER_ID, true);
   const imageHash = image.ref.slice(image.ref.lastIndexOf('/') + 1);
   const otherToken = await api.tokens.create(2, {
@@ -89,8 +95,18 @@ export async function seedIsolationWorld(
     unlinkedId: unlinked.id,
     tokenId: token.token.id,
     inviteId: invite.invite.id,
+    pushDeviceId: pushDevice.id as number,
     imageHash,
-    markers: ['U1 secret', 'u1handle', token.secret, invite.code, imageHash],
+    markers: [
+      'U1 secret',
+      'u1handle',
+      token.secret,
+      invite.code,
+      imageHash,
+      'u1-secret-device',
+      device.p256dh,
+      device.auth,
+    ],
     otherToken: otherToken.secret,
   };
 }

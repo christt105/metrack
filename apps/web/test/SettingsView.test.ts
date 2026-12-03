@@ -23,7 +23,6 @@ const existing: BackupInfo = {
 };
 const noSettings: UserSettings = {
   jellyfinUser: null,
-  ntfyTopic: null,
   mirrorDir: null,
   mirrorLinkPrefix: null,
   language: null,
@@ -44,7 +43,6 @@ function ownerApi(admin: NonNullable<ApiOverrides['admin']> = {}) {
         settings: ownerSettings,
         publicPage: EMPTY_PAGE,
         owner: true,
-        ntfyTopicGenerated: false,
       } satisfies OwnSettings),
     },
     admin: {
@@ -239,7 +237,6 @@ describe('SettingsView user settings', () => {
           settings: { ...noSettings, jellyfinUser: 'haku' },
           publicPage: EMPTY_PAGE,
           owner: false,
-          ntfyTopicGenerated: false,
         } satisfies OwnSettings),
       },
       admin: { listBackups, listUsers },
@@ -273,7 +270,7 @@ describe('SettingsView user settings', () => {
   it('lets the owner change what can be changed from the web', async () => {
     const updateUserSettings = vi
       .fn()
-      .mockResolvedValue({ ...noSettings, jellyfinUser: 'haku', ntfyTopic: 'friend' });
+      .mockResolvedValue({ ...noSettings, jellyfinUser: 'haku', mirrorLinkPrefix: 'friend' });
     const { wrapper } = await mountWithApi(SettingsView, {
       auth: { health: vi.fn().mockResolvedValue(health) },
       ...ownerApi({ listBackups: vi.fn().mockResolvedValue([]), updateUserSettings }),
@@ -284,12 +281,12 @@ describe('SettingsView user settings', () => {
     expect(forms[0]!.find('input[name="mirrorDir"]').exists()).toBe(false);
     expect(forms[0]!.text()).toContain('/vault/Media Tracker');
     await forms[1]!.find('input[name="jellyfinUser"]').setValue('haku');
-    await forms[1]!.find('input[name="ntfyTopic"]').setValue('friend');
+    await forms[1]!.find('input[name="mirrorLinkPrefix"]').setValue('friend');
     await forms[1]!.trigger('submit');
     await flushPromises();
     expect(updateUserSettings).toHaveBeenCalledWith(2, {
       jellyfinUser: 'haku',
-      ntfyTopic: 'friend',
+      mirrorLinkPrefix: 'friend',
     });
     expect(wrapper.text()).toContain('Saved the settings of Friend.');
   });
@@ -297,7 +294,7 @@ describe('SettingsView user settings', () => {
   it('shows the problem next to each invalid setting', async () => {
     const updateUserSettings = vi.fn().mockRejectedValue(
       new ApiRequestError('Some settings are not valid', 400, 'invalid_settings', {
-        ntfyTopic: 'letters, digits, "-" and "_", up to 64',
+        mirrorLinkPrefix: 'a path inside the vault, without a leading "/" or ".."',
       }),
     );
     const { wrapper } = await mountWithApi(SettingsView, {
@@ -306,11 +303,11 @@ describe('SettingsView user settings', () => {
     });
     await flushPromises();
     const form = wrapper.findAll('form.user')[1]!;
-    await form.find('input[name="ntfyTopic"]').setValue('two words');
+    await form.find('input[name="mirrorLinkPrefix"]').setValue('/vault');
     await form.trigger('submit');
     await flushPromises();
-    expect(form.find('.problem').text()).toContain('up to 64');
-    expect(form.find('input[name="ntfyTopic"]').attributes('aria-invalid')).toBe('true');
+    expect(form.find('.problem').text()).toContain('a path inside the vault');
+    expect(form.find('input[name="mirrorLinkPrefix"]').attributes('aria-invalid')).toBe('true');
   });
 
   it('lets the owner make another user trusted, but never change the owner', async () => {
@@ -339,7 +336,6 @@ describe('SettingsView images', () => {
           settings: noSettings,
           publicPage: EMPTY_PAGE,
           owner: false,
-          ntfyTopicGenerated: false,
         } satisfies OwnSettings),
       },
       images: {
@@ -358,7 +354,6 @@ describe('SettingsView images', () => {
           settings: noSettings,
           publicPage: EMPTY_PAGE,
           owner: false,
-          ntfyTopicGenerated: false,
         } satisfies OwnSettings),
       },
       images: {
@@ -373,86 +368,19 @@ describe('SettingsView images', () => {
 });
 
 describe('SettingsView release alerts', () => {
-  const topic = 'metrack-abcdefghijklmnopqrstuvwxyz234567';
-  const cloud = (ntfyTopic: string | null, ownerFlag = false): OwnSettings => ({
-    settings: { ...noSettings, ntfyTopic },
-    publicPage: EMPTY_PAGE,
-    owner: ownerFlag,
-    ntfyTopicGenerated: true,
-  });
-
-  it('offers to turn alerts on in the cloud and shows the new topic', async () => {
-    const generateNtfyTopic = vi.fn().mockResolvedValue({ ...noSettings, ntfyTopic: topic });
-    const { wrapper } = await mountWithApi(SettingsView, {
-      auth: { health: vi.fn().mockResolvedValue(cloudHealth) },
-      settings: {
-        ownSettings: vi.fn().mockResolvedValueOnce(cloud(null)).mockResolvedValueOnce(cloud(topic)),
-        generateNtfyTopic,
-      },
-    });
-    await flushPromises();
-    expect(wrapper.find('[data-test="ntfy-link"]').exists()).toBe(false);
-    await wrapper.find('[data-test="ntfy-on"]').trigger('click');
-    await flushPromises();
-    expect(generateNtfyTopic).toHaveBeenCalledTimes(1);
-    const link = wrapper.find('[data-test="ntfy-link"]');
-    expect(link.attributes('href')).toBe(`https://ntfy.sh/${topic}`);
-    expect(wrapper.find('[data-test="ntfy-topic"]').text()).toBe(topic);
-    expect(wrapper.find('[data-test="ntfy-on"]').exists()).toBe(false);
-  });
-
-  it('regenerates only after confirming', async () => {
-    const generateNtfyTopic = vi.fn().mockResolvedValue({ ...noSettings, ntfyTopic: 'new' });
-    window.confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-    const { wrapper } = await mountWithApi(SettingsView, {
-      auth: { health: vi.fn().mockResolvedValue(cloudHealth) },
-      settings: { ownSettings: vi.fn().mockResolvedValue(cloud(topic)), generateNtfyTopic },
-    });
-    await flushPromises();
-    await wrapper.find('[data-test="ntfy-regenerate"]').trigger('click');
-    await flushPromises();
-    expect(generateNtfyTopic).not.toHaveBeenCalled();
-    await wrapper.find('[data-test="ntfy-regenerate"]').trigger('click');
-    await flushPromises();
-    expect(generateNtfyTopic).toHaveBeenCalledTimes(1);
-  });
-
-  it('turns alerts off', async () => {
-    const clearNtfyTopic = vi.fn().mockResolvedValue(noSettings);
-    const { wrapper } = await mountWithApi(SettingsView, {
-      auth: { health: vi.fn().mockResolvedValue(cloudHealth) },
-      settings: {
-        ownSettings: vi.fn().mockResolvedValueOnce(cloud(topic)).mockResolvedValueOnce(cloud(null)),
-        clearNtfyTopic,
-      },
-    });
-    await flushPromises();
-    await wrapper.find('[data-test="ntfy-off"]').trigger('click');
-    await flushPromises();
-    expect(clearNtfyTopic).toHaveBeenCalledTimes(1);
-    expect(wrapper.find('[data-test="ntfy-on"]').exists()).toBe(true);
-  });
-
-  it('does not let the owner type the topic of a user in the cloud', async () => {
-    const { wrapper } = await mountWithApi(SettingsView, {
-      auth: { health: vi.fn().mockResolvedValue(cloudHealth) },
-      settings: { ownSettings: vi.fn().mockResolvedValue(cloud(topic, true)) },
-      admin: { listUsers: vi.fn().mockResolvedValue([{ user: friend, settings: noSettings }]) },
-    });
-    await flushPromises();
-    expect(wrapper.find('[data-test="ntfy-alerts"]').exists()).toBe(true);
-    expect(wrapper.find('form.user input[name="jellyfinUser"]').exists()).toBe(true);
-    expect(wrapper.find('form.user input[name="ntfyTopic"]').exists()).toBe(false);
-  });
-
-  it('keeps the free-text field and no alerts block at home', async () => {
+  it('shows the push panel to every signed-in user and no ntfy topic field to the owner', async () => {
+    const status = vi.fn().mockResolvedValue({ configured: false, publicKey: null });
     const { wrapper } = await mountWithApi(SettingsView, {
       auth: { health: vi.fn().mockResolvedValue(health) },
       ...ownerApi({ listBackups: vi.fn().mockResolvedValue([]) }),
+      push: { status, devices: vi.fn().mockResolvedValue([]) },
     });
     await flushPromises();
-    expect(wrapper.find('[data-test="ntfy-alerts"]').exists()).toBe(false);
-    expect(wrapper.find('form.user input[name="ntfyTopic"]').exists()).toBe(true);
+    expect(status).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-test="push-alerts"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="push-not-configured"]').exists()).toBe(true);
+    expect(wrapper.find('form.user input[name="jellyfinUser"]').exists()).toBe(true);
+    expect(wrapper.find('form.user input[name="ntfyTopic"]').exists()).toBe(false);
   });
 });
 
@@ -481,7 +409,6 @@ describe('SettingsView invitations and accounts', () => {
           settings: noSettings,
           publicPage: EMPTY_PAGE,
           owner: false,
-          ntfyTopicGenerated: false,
         } satisfies OwnSettings),
       },
     });

@@ -7,6 +7,8 @@ import type {
   RefreshResult,
 } from '@metrack/domain';
 import type { AlertUser } from '../alerts/AlertUser.js';
+import type { DeliverAlertRequest } from '../alerts/DeliverAlertRequest.js';
+import type { DeliverAlertResponse } from '../alerts/DeliverAlertResponse.js';
 import type { ReconcileSeasonsRequest } from '../alerts/ReconcileSeasonsRequest.js';
 import type { ReconcileSeasonsResponse } from '../alerts/ReconcileSeasonsResponse.js';
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
@@ -56,6 +58,10 @@ export class CloudClient {
     body: ReconcileSeasonsRequest,
   ): Promise<ReconcileSeasonsResponse> {
     return this.request('POST', `/users/${userId}/seasons`, body);
+  }
+
+  deliverAlert(userId: number, body: DeliverAlertRequest): Promise<DeliverAlertResponse> {
+    return this.request('POST', `/users/${userId}/push`, body);
   }
 
   recordAlerts(userId: number, body: RecordAlertsRequest): Promise<RecordAlertsResponse> {

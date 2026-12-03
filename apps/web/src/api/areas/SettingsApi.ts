@@ -17,14 +17,6 @@ export class SettingsApi {
     return this.transport.request('GET', '/settings');
   }
 
-  generateNtfyTopic(): Promise<UserSettings> {
-    return this.transport.request('POST', '/settings/ntfy-topic');
-  }
-
-  clearNtfyTopic(): Promise<UserSettings> {
-    return this.transport.request('DELETE', '/settings/ntfy-topic');
-  }
-
   updateLanguage(language: Language | null): Promise<UserSettings> {
     return this.transport.request('PATCH', '/settings', { language });
   }

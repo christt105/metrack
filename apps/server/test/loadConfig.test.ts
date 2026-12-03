@@ -133,6 +133,24 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ALERTS_NOTIFY_FROM_HOUR: '24' })).toThrow('ALERTS_NOTIFY_FROM_HOUR');
   });
 
+  it('turns Web Push on only when the three VAPID variables are set', () => {
+    expect(loadConfig({}).vapid).toBeUndefined();
+    const keys = {
+      VAPID_PUBLIC_KEY:
+        'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+      VAPID_PRIVATE_KEY: 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94',
+      VAPID_SUBJECT: 'mailto:ops@example.com',
+    };
+    expect(loadConfig(keys).vapid).toEqual({
+      publicKey: keys.VAPID_PUBLIC_KEY,
+      privateKey: keys.VAPID_PRIVATE_KEY,
+      subject: 'mailto:ops@example.com',
+    });
+    expect(() => loadConfig({ VAPID_PUBLIC_KEY: keys.VAPID_PUBLIC_KEY })).toThrow(
+      'partly configured',
+    );
+  });
+
   it('enables ntfy only when url and topic are both set', () => {
     expect(loadConfig({ NTFY_URL: 'http://x' }).ntfy).toBeUndefined();
     expect(loadConfig({ NTFY_URL: 'http://x', NTFY_TOPIC: 't', NTFY_TOKEN: 'k' }).ntfy).toEqual({

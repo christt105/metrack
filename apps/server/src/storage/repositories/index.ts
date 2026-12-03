@@ -28,4 +28,7 @@ export type { StoredApiToken } from './StoredApiToken.js';
 export type { PublicProfileRepository } from './PublicProfileRepository.js';
 export type { AccountRepository } from './AccountRepository.js';
 export type { HandAddedCatalogRepository } from './HandAddedCatalogRepository.js';
+export type { PushSubscriptionRepository } from './PushSubscriptionRepository.js';
+export type { StoredPushSubscription } from './StoredPushSubscription.js';
+export type { NewPushSubscription } from './NewPushSubscription.js';
 export type { Repositories } from './Repositories.js';

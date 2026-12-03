@@ -45,7 +45,6 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.invites.revoke(invite.id, 'now');
   const settings = {
     jellyfinUser: 'j',
-    ntfyTopic: null,
     mirrorDir: null,
     mirrorLinkPrefix: null,
     language: null,
@@ -203,6 +202,19 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.releaseAlerts.allKeys();
   await owner.releaseAlerts.list();
 
+  await owner.pushSubscriptions.save({
+    endpoint: 'https://push.example/a',
+    p256dh: 'k',
+    auth: 'a',
+    userAgent: null,
+    createdAt: 'now',
+  });
+  await owner.pushSubscriptions.list();
+  await owner.pushSubscriptions.markSuccess(1, 'now');
+  await owner.pushSubscriptions.userIds();
+  await owner.pushSubscriptions.deleteByEndpoint('https://push.example/a');
+  await owner.pushSubscriptions.delete(1);
+
   await owner.images.insert({
     hash,
     ref: imageRef(hash),
@@ -344,6 +356,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^DELETE FROM season WHERE episode_group <> '' AND \(series_id, episode_group\) IN/,
     scan: /^SCAN s USING COVERING INDEX sqlite_autoindex_season_1/,
     why: 'the unused orderings cleanup looks at every season of an ordering other than the regular one, a few times an hour',
+  },
+  {
+    sql: /^SELECT DISTINCT user_id FROM push_subscription ORDER BY user_id$/,
+    scan: /^SCAN push_subscription USING COVERING INDEX push_subscription_user/,
+    why: 'the release alerts list the users with a device by walking the covering index on the user',
   },
   {
     sql: /^SELECT id, created_at FROM user$/,

@@ -48,6 +48,8 @@ import type { PublicProfileRepository } from '../storage/repositories/PublicProf
 import { registerPublicPageRoutes } from '../site/registerPublicPageRoutes.js';
 import { publicNotFound } from '../site/publicNotFound.js';
 import type { PublicSiteSources } from '../site/PublicSiteSources.js';
+import type { PushRouteDeps } from './PushRouteDeps.js';
+import { registerPushRoutes } from './registerPushRoutes.js';
 import { registerSettingsRoutes } from './registerSettingsRoutes.js';
 import { registerAccountRoutes, type AccountRouteDeps } from './registerAccountRoutes.js';
 import { registerInviteRoutes } from './registerInviteRoutes.js';
@@ -92,11 +94,11 @@ export interface AppDeps {
     users: UserRepository;
     settings: UserSettingsRepository;
     profiles: PublicProfileRepository;
-    /** When set, users turn release alerts on, regenerate and turn them off themselves and the topic is never typed. */
-    generateNtfyTopic?: () => string;
     /** Turns a typed Steam profile into its SteamID64; vanity names need a Steam API key. */
     steamIds?: SteamIdResolver;
   };
+  /** The signed-in user's Web Push devices. */
+  push?: PushRouteDeps;
   /** The owner's invitation links, and the public page that previews one. */
   invites?: InviteService;
   /** The owner's users panel: accounts with their storage, and scheduling their deletion. */
@@ -184,9 +186,9 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
       deps.settings.settings,
       deps.settings.profiles,
       deps.imageStore,
-      deps.settings.generateNtfyTopic,
       deps.settings.steamIds,
     );
+  if (deps.push) registerPushRoutes(routes, deps.push);
   if (deps.account) registerAccountRoutes(routes, deps.account);
   if (deps.invites) registerInviteRoutes(routes, deps.invites);
   if (deps.userAdmin)

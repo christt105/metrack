@@ -54,6 +54,7 @@ function payloadFor(method: string, path: string): unknown {
     };
   }
   if (path.endsWith('/release-alerts')) return { alerts: [] };
+  if (path === '/api/connector/users/:id/push') return { title: 'Hijack', message: 'x' };
   if (path === '/api/series/:id') return { title: 'Hijacked' };
   if (method === 'PATCH') return { rating: 1 };
   return {};
@@ -123,7 +124,7 @@ describe('every registered route is covered by the isolation check', () => {
       'GET /api/connector/users',
       'GET /api/auth/me',
       'GET /api/backups',
-      'POST /api/settings/ntfy-topic',
+      'POST /api/push/test',
       'DELETE /api/movies/:id',
     ]) {
       expect(keys).toContain(key);

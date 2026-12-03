@@ -10,6 +10,8 @@ import { createSqliteRepositories } from '../../src/storage/sqlite/createSqliteR
 import type { UserRepository } from '../../src/storage/repositories/UserRepository.js';
 import { createSteamServices } from '../../src/steam/createSteamServices.js';
 import { AsyncUserScope } from '../../src/users/AsyncUserScope.js';
+import { generateVapidKeys } from '../../src/push/generateVapidKeys.js';
+import { FakePushServices } from './FakePushServices.js';
 import { createTestApi, type TestApi } from './createTestApi.js';
 import { pathFetch } from './pathFetch.js';
 import { png } from './sampleImages.js';
@@ -21,9 +23,15 @@ const IMG = 'https://image.tmdb.org/t/p/original';
  * The full API with the routes `createTestApi` leaves out (auth, backups, the connector, the ntfy topic) switched
  * on, signing each request in as the user named by its `x-test-user` header.
  */
-export async function createIsolationApi(): Promise<{ api: TestApi; scope: AsyncUserScope }> {
+export async function createIsolationApi(): Promise<{
+  api: TestApi;
+  scope: AsyncUserScope;
+  push: FakePushServices;
+}> {
   const scope = new AsyncUserScope();
+  const vapid = { ...(await generateVapidKeys()), subject: 'mailto:ops@example.com' };
   let users: UserRepository | undefined;
+  let pushServices: FakePushServices | undefined;
   const authenticator: Authenticator = {
     userFor: async (headers) => users?.get(Number(headers.get('x-test-user'))),
   };
@@ -56,6 +64,8 @@ export async function createIsolationApi(): Promise<{ api: TestApi; scope: Async
           episodeWatches: repositories.episodeWatches,
         };
         const logger = { info: () => {}, error: () => {} };
+        const push = new FakePushServices(vapid, repositories, scope, logger);
+        pushServices = push;
         const service = new BackupService(
           db,
           { dbPath: join(dir, 'metrack.db'), imagesDir: join(dir, 'images') },
@@ -81,6 +91,8 @@ export async function createIsolationApi(): Promise<{ api: TestApi; scope: Async
             applier: new SyncApplier(repositories.transactions, targets),
             versions: new MemoryContentVersions(),
             alerts: repositories.releaseAlerts,
+            subscriptions: repositories.pushSubscriptions,
+            notifierFor: push.notifierFor,
             scope,
             states: repositories.metadataStates,
           }),
@@ -88,15 +100,19 @@ export async function createIsolationApi(): Promise<{ api: TestApi; scope: Async
             service,
             job: new BackupJob(service, 5, { notify: async () => true }, logger),
           },
+          push: {
+            subscriptions: repositories.pushSubscriptions,
+            vapid,
+            notifierFor: push.notifierFor,
+          },
           settings: {
             users: repositories.users,
             settings: repositories.settings,
             profiles: repositories.profiles,
-            generateNtfyTopic: () => 'isolation-topic',
           },
         };
       },
     },
   );
-  return { api, scope };
+  return { api, scope, push: pushServices! };
 }

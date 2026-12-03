@@ -92,3 +92,52 @@ async function assetFirst(request) {
   }
   return response;
 }
+
+function readMessage(event) {
+  try {
+    const message = event.data ? event.data.json() : {};
+    return message && typeof message === 'object' ? message : {};
+  } catch {
+    return {};
+  }
+}
+
+self.addEventListener('push', (event) => {
+  const message = readMessage(event);
+  const options = {
+    body: typeof message.body === 'string' ? message.body : '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    data: { url: typeof message.url === 'string' ? message.url : '/' },
+  };
+  if (typeof message.image === 'string') options.image = message.image;
+  if (typeof message.tag === 'string') options.tag = message.tag;
+  const title = typeof message.title === 'string' && message.title ? message.title : 'metrack';
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url ?? '/', self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(openApp(target.href));
+});
+
+async function openApp(href) {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const own = windows.find((client) => new URL(client.url).origin === self.location.origin);
+  if (own) {
+    const focused = await own.focus();
+    const client = focused ?? own;
+    if (typeof client.navigate === 'function') {
+      try {
+        await client.navigate(href);
+        return;
+      } catch {
+        return self.clients.openWindow(href);
+      }
+    }
+    return;
+  }
+  return self.clients.openWindow(href);
+}

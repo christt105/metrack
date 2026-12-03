@@ -25,8 +25,22 @@ export const ISOLATION_SELF_WRITES: Readonly<Record<string, IsolationSelfWrite>>
   'DELETE /api/account/deletion': { statuses: [200] },
   'PATCH /api/settings': { payload: { language: 'en' }, statuses: [200] },
   'PATCH /api/settings/public-page': { payload: { intro: 'U2 intro' }, statuses: [200] },
-  'POST /api/settings/ntfy-topic': { statuses: [200, 201] },
-  'DELETE /api/settings/ntfy-topic': { statuses: [200, 204] },
+  'POST /api/push/subscriptions': {
+    payload: {
+      endpoint: 'https://push.test/u2-device',
+      keys: {
+        p256dh:
+          'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+        auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+      },
+    },
+    statuses: [201],
+  },
+  'POST /api/push/unsubscribe': {
+    payload: { endpoint: 'https://push.test/u1-secret-device' },
+    statuses: [204],
+  },
+  'POST /api/push/test': { payload: {}, statuses: [200] },
   'POST /api/steam/achievements': { payload: {}, statuses: [400] },
   'POST /api/steam/apply': { payload: { appIds: ['1'] }, statuses: [501] },
   'POST /api/steam/artwork': { payload: {}, statuses: [501] },

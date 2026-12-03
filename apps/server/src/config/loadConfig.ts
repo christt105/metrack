@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { ImageEncodingSite } from '@metrack/domain';
 import type { Config } from './Config.js';
+import { loadVapidConfig } from '../push/loadVapidConfig.js';
 
 const MB = 1024 * 1024;
 
@@ -70,10 +71,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     }
     config.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET };
   }
-  if (env.NTFY_URL) {
-    config.ntfyServer = { url: env.NTFY_URL, token: env.NTFY_TOKEN || undefined };
-    if (env.NTFY_TOPIC) config.ntfy = { ...config.ntfyServer, topic: env.NTFY_TOPIC };
+  if (env.NTFY_URL && env.NTFY_TOPIC) {
+    config.ntfy = { url: env.NTFY_URL, topic: env.NTFY_TOPIC, token: env.NTFY_TOKEN || undefined };
   }
+  const vapid = loadVapidConfig(env);
+  if (vapid) config.vapid = vapid;
   return config;
 }
 

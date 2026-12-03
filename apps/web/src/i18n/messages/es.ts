@@ -707,7 +707,7 @@ export const es: Messages = {
     notSet: 'Sin definir',
     users: 'Usuarios',
     usersHint:
-      'Cada ajuste apunta las credenciales de Jellyfin, ntfy o Cloudflare de este servidor a algo, así que solo el propietario puede cambiarlos. Si dejas un campo vacío, se borra el ajuste.',
+      'Cada ajuste apunta las credenciales de Jellyfin de este servidor a algo, así que solo el propietario puede cambiarlos. Si dejas un campo vacío, se borra el ajuste.',
     mirrorDirHint: (userId: number) =>
       `Se define desde la línea de comandos: metrack users set ${userId} --mirror-dir <carpeta>`,
     save: 'Guardar',
@@ -721,7 +721,6 @@ export const es: Messages = {
     } satisfies Record<UserRole, string>,
     settingLabels: {
       jellyfinUser: 'Cuenta de Jellyfin',
-      ntfyTopic: 'Tema de ntfy',
       mirrorDir: 'Carpeta del vault',
       mirrorLinkPrefix: 'Ruta de la carpeta en el vault',
     } satisfies Record<EditableSetting, string>,
@@ -829,24 +828,35 @@ export const es: Messages = {
     },
     unmatchedHint: 'No están en tu biblioteca y no se pueden importar.',
   },
-  ntfyAlerts: {
+  pushAlerts: {
     title: 'Avisos de estrenos',
-    hint: 'Recibe una notificación en el móvil cuando algo que sigues se estrene o esté disponible. ntfy es una app gratuita que entrega notificaciones push. Instálala en el móvil y activa los avisos para obtener un tema privado.',
-    android: 'Android: toca el botón de abajo para abrir el tema en la app ntfy.',
-    openInApp: 'Abrir en la app ntfy (Android)',
-    iphone:
-      'iPhone: abre la app ntfy, toca +, escribe el nombre del tema de abajo y deja el servidor ntfy.sh.',
-    topicLabel: 'Nombre del tema',
-    browser: 'Abrir en el navegador',
-    copy: 'Copiar',
-    copied: 'Copiado.',
-    copyFailed: 'No se pudo copiar. Selecciona el nombre del tema y cópialo a mano.',
-    secret: 'Cualquiera con este nombre de tema puede leer tus avisos, así que no lo compartas.',
-    turnOn: 'Activar los avisos de estrenos',
-    regenerate: 'Generar un tema nuevo',
-    regenerateConfirm:
-      '¿Generar un tema nuevo? La suscripción actual dejará de recibir avisos y tendrás que suscribirte de nuevo.',
-    turnOff: 'Desactivar los avisos de estrenos',
+    hint: 'Recibe una notificación en este dispositivo cuando algo que sigues se estrene o esté disponible. Actívalo en cada móvil u ordenador donde los quieras, con la app instalada o en el navegador.',
+    notConfigured:
+      'Este servidor aún no puede enviar notificaciones: su administrador no ha configurado Web Push.',
+    unsupported:
+      'Este navegador no puede recibir notificaciones de una web. En iPhone, añade antes metrack a la pantalla de inicio.',
+    denied:
+      'Las notificaciones están bloqueadas para este sitio. Permítelas en los ajustes del navegador para esta dirección y vuelve a intentarlo.',
+    noServiceWorker:
+      'La app aún no está lista para recibir notificaciones. Recarga la página y vuelve a intentarlo.',
+    turnOn: 'Activar en este dispositivo',
+    turnOff: 'Desactivar en este dispositivo',
+    active: 'Los avisos de estrenos están activados en este dispositivo.',
+    devices: 'Tus dispositivos',
+    noDevices: 'Ningún dispositivo recibe avisos de estrenos todavía.',
+    thisDevice: '(este dispositivo)',
+    details: (added: string, lastSuccess: string | null) =>
+      lastSuccess === null
+        ? `Añadido el ${added}`
+        : `Añadido el ${added}, último aviso entregado el ${lastSuccess}`,
+    remove: 'Quitar',
+    test: 'Enviar una notificación de prueba',
+    testTitle: 'metrack',
+    testMessage: 'Las notificaciones funcionan en este dispositivo.',
+    testResult: (devices: number, delivered: number) =>
+      delivered === 0
+        ? `No se pudo entregar la prueba a ninguno de tus ${devices} dispositivo${devices === 1 ? '' : 's'}.`
+        : `Enviada a ${delivered} de ${devices} dispositivo${devices === 1 ? '' : 's'}.`,
   },
   account: {
     title: 'Tus datos y tu cuenta',
@@ -1076,8 +1086,8 @@ export const es: Messages = {
         title: 'Siguiendo y avisos de estrenos',
         steps: [
           '«Siguiendo» reúne las películas y series que sigues para que sepas cuándo sale algo nuevo. Usa el botón «Seguir estrenos» en un título para añadirlo.',
-          'Para recibir una notificación en el móvil, instala la app gratuita ntfy, abre Ajustes, Conexiones, «Avisos de estrenos» y activa los avisos. En Android, toca «Abrir en la app ntfy». En iPhone, abre la app ntfy, toca + y escribe el nombre del tema que aparece ahí, con el servidor ntfy.sh.',
-          'Mantén ese enlace en privado: cualquiera que lo tenga puede leer tus avisos.',
+          'Para recibir una notificación en el móvil, abre Ajustes, Conexiones, «Avisos de estrenos» y toca «Activar en este dispositivo»; permite las notificaciones cuando el navegador lo pida. Hazlo en cada dispositivo donde los quieras y envía una notificación de prueba para comprobarlo.',
+          'Los avisos llegan a todos los dispositivos donde los hayas activado. Quita un dispositivo desde el mismo panel para que deje de recibirlos.',
         ],
       },
       {

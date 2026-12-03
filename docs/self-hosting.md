@@ -7,7 +7,7 @@ metrack can run as the cloud version (a Cloudflare Worker with D1 and R2, see [w
 - Web app to add and edit titles. Movies and series are searched and refreshed from TMDB, games are searched on IGDB and books on Open Library; anything can also be entered by hand. Artwork comes from TMDB, Steam, IGDB, SteamGridDB and Open Library and is stored locally by content hash.
 - Per-season tracking for series: status, dates, rating, review and rewatches.
 - Jellyfin viewing sync through Jellystat, with a report-only pass before anything is written.
-- Release alerts over ntfy for followed series and movies (premieres and Spanish streaming availability).
+- Release alerts as Web Push notifications for followed series and movies (premieres and Spanish streaming availability).
 - Scheduled, verified backups with retention and a restore command.
 
 ## Quick start

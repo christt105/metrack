@@ -14,7 +14,7 @@ import { useMessages } from '../composables/useMessages';
 import ErrorNotice from './ErrorNotice.vue';
 
 const messages = useMessages();
-const props = defineProps<{ user: User; settings: UserSettings; topicGenerated?: boolean }>();
+const props = defineProps<{ user: User; settings: UserSettings }>();
 const emit = defineEmits<{ saved: [settings: UserSettings] }>();
 
 const api = useApi();
@@ -44,9 +44,7 @@ async function changeRole(): Promise<void> {
     busy.value = false;
   }
 }
-const editable = computed(() =>
-  WEB_EDITABLE_SETTINGS.filter((key) => !(props.topicGenerated && key === 'ntfyTopic')),
-);
+const editable = computed(() => WEB_EDITABLE_SETTINGS);
 const problems = computed(() =>
   error.value instanceof ApiRequestError && error.value.code === 'invalid_settings'
     ? (error.value.details as Partial<Record<keyof UserSettings, string>>)

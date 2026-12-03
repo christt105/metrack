@@ -2,6 +2,8 @@ import type { MetadataCache } from '../metadata/MetadataCache.js';
 import type { MediaEditor } from '../media/MediaEditor.js';
 import type { ContentVersions } from '../site/ContentVersions.js';
 import type { MetadataStateRepository } from '../storage/repositories/MetadataStateRepository.js';
+import type { Notifier } from '../notify/Notifier.js';
+import type { PushSubscriptionRepository } from '../storage/repositories/PushSubscriptionRepository.js';
 import type { ReleaseAlertRepository } from '../storage/repositories/ReleaseAlertRepository.js';
 import type { UserRepository } from '../storage/repositories/UserRepository.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
@@ -16,6 +18,10 @@ export interface ConnectorServiceDeps {
   applier: SyncApplier;
   versions: ContentVersions;
   alerts: ReleaseAlertRepository;
+  /** Tells which users have devices that receive alerts. */
+  subscriptions: PushSubscriptionRepository;
+  /** Sends to one user's devices. */
+  notifierFor: (userId: number) => Notifier;
   scope: UserScope;
   /** Lists the titles never fetched, for the types `metadata` supports. */
   states: MetadataStateRepository;

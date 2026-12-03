@@ -9,11 +9,9 @@ import { ReleaseWatcher } from '../src/alerts/ReleaseWatcher.js';
 import { UserReleaseWatchers } from '../src/alerts/UserReleaseWatchers.js';
 import { buildTestApp } from './support/buildTestApp.js';
 import type { Authenticator } from '../src/auth/Authenticator.js';
-import type { FetchFn } from '../src/http/FetchFn.js';
 import { createImageStore } from '../src/images/createImageStore.js';
 import { emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
 import { createUserMirrorQueues } from '../src/mirror/createUserMirrorQueues.js';
-import { UserNotifier } from '../src/notify/UserNotifier.js';
 import { MigrationRunner } from '../src/storage/MigrationRunner.js';
 import { migrations } from '../src/storage/migrations/index.js';
 import { createSqliteRepositories } from '../src/storage/sqlite/createSqliteRepositories.js';
@@ -31,6 +29,7 @@ import { seedOwnerSettings } from '../src/users/seedOwnerSettings.js';
 import { userDataPath } from '../src/users/userDataPath.js';
 import { UserJobContext } from '../src/users/UserJobContext.js';
 import type { UserSettings } from '@metrack/domain';
+import { FakePushServices } from './support/FakePushServices.js';
 import { FakeReleaseSource } from './support/FakeReleaseSource.js';
 import { FakeScheduler } from './support/FakeScheduler.js';
 import { RecordingNotifier } from './support/RecordingNotifier.js';
@@ -82,7 +81,8 @@ beforeEach(async () => {
     timer,
     scope,
     settings: repos.settings,
-    ntfy: undefined,
+    subscriptions: repos.pushSubscriptions,
+    push: undefined,
     logger: { info: (m) => void logs.push(m), error: (m) => void logs.push(m) },
   });
 });
@@ -310,12 +310,20 @@ describe('per-user release alerts', () => {
     const lupin = await follow(OWNER_ID, 10, 'Lupin', true);
     await follow(FRIEND_ID, 10, 'Lupin', false);
     await follow(FRIEND_ID, 20, 'Arcane', true);
-    await configure(OWNER_ID, { ntfyTopic: 'owner' });
-    await configure(FRIEND_ID, { ntfyTopic: 'friend' });
-    await configure(STRANGER_ID, {});
+    for (const userId of [OWNER_ID, FRIEND_ID]) {
+      await as(userId, () =>
+        repos.pushSubscriptions.save({
+          endpoint: `https://push.test/${userId}`,
+          p256dh: 'k',
+          auth: 'a',
+          userAgent: null,
+          createdAt: '2026-10-01T00:00:00.000Z',
+        }),
+      );
+    }
     const notifiers = new Map<number, RecordingNotifier>();
     const watchers = new UserReleaseWatchers(
-      () => jobs.usersWith((settings) => settings.ntfyTopic),
+      () => jobs.usersWithDevices(),
       (userId) => {
         const notifier = new RecordingNotifier();
         notifiers.set(userId, notifier);
@@ -371,27 +379,42 @@ describe('per-user release alerts', () => {
   });
 });
 
-describe('UserNotifier', () => {
-  it('sends to the topic the user has set, and only logs without one', async () => {
-    const bodies: unknown[] = [];
-    const fetchFn = (async (_url: string, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body)));
-      return new Response('{}');
-    }) as FetchFn;
-    const logged: string[] = [];
-    const logger = { info: () => {}, error: (m: string) => void logged.push(m) };
-    const server = { url: 'http://ntfy', token: 'k' };
-    await configure(FRIEND_ID, { ntfyTopic: 'friend' });
+describe('the notifier of a user', () => {
+  it('sends to every device the user has, and only logs without one', async () => {
+    const push = await FakePushServices.create(repos, scope);
+    const notifying = new UserJobContext({
+      timer,
+      scope,
+      settings: repos.settings,
+      subscriptions: repos.pushSubscriptions,
+      push: push.sender(),
+      logger: { info: (m) => void logs.push(m), error: (m) => void logs.push(m) },
+    });
+    await push.addDevice(FRIEND_ID, 'phone');
+    await push.addDevice(FRIEND_ID, 'laptop');
 
-    expect(
-      await new UserNotifier(repos.settings, FRIEND_ID, server, logger, fetchFn).notify('T', 'M'),
-    ).toBe(true);
-    expect(bodies).toMatchObject([{ topic: 'friend', title: 'T' }]);
-    expect(
-      await new UserNotifier(repos.settings, STRANGER_ID, server, logger, fetchFn).notify('T', 'M'),
-    ).toBe(true);
-    expect(bodies).toHaveLength(1);
-    expect(logged).toEqual(['[alert] T: M']);
+    expect(await notifying.notifier(FRIEND_ID).notify('T', 'M', { url: '/movies/1' })).toBe(true);
+    expect(push.delivered.map((d) => d.message)).toEqual([
+      { title: 'T', body: 'M', url: '/movies/1' },
+      { title: 'T', body: 'M', url: '/movies/1' },
+    ]);
+    expect(await notifying.notifier(STRANGER_ID).notify('T', 'M')).toBe(true);
+    expect(push.delivered).toHaveLength(2);
+    expect(logs).toEqual(['[user 3] [alert] T: M']);
+  });
+
+  it('only logs while push is not configured, and says alerts cannot reach anyone', async () => {
+    await configure(FRIEND_ID, {});
+    expect(jobs.canNotify).toBe(false);
+    expect(await jobs.notifier(FRIEND_ID).notify('T', 'M')).toBe(true);
+    expect(logs).toEqual(['[user 2] [alert] T: M']);
+  });
+
+  it('lists the users with a device, ordered by id', async () => {
+    const push = await FakePushServices.create(repos, scope);
+    await push.addDevice(STRANGER_ID);
+    await push.addDevice(OWNER_ID);
+    expect(await jobs.usersWithDevices()).toEqual([OWNER_ID, STRANGER_ID]);
   });
 });
 
@@ -401,8 +424,7 @@ describe('owner settings from the environment', () => {
     JELLYFIN_TOKEN: 't',
     JELLYSTAT_DB_HOST: 'db',
     JELLYSTAT_DB_PASSWORD: 'p',
-    NTFY_URL: 'http://ntfy',
-    NTFY_TOPIC: 'metrack',
+    VAULT_MIRROR_LINK_PREFIX: 'Media',
   };
 
   it('are stored the first time, with the default Jellyfin account when sync is configured', async () => {
@@ -410,9 +432,8 @@ describe('owner settings from the environment', () => {
     await seedOwnerSettings(repos.settings, env, logger);
     expect(await repos.settings.get(OWNER_ID)).toEqual({
       jellyfinUser: 'admin',
-      ntfyTopic: 'metrack',
       mirrorDir: null,
-      mirrorLinkPrefix: null,
+      mirrorLinkPrefix: 'Media',
       language: null,
       steamId: null,
     });
@@ -422,16 +443,19 @@ describe('owner settings from the environment', () => {
   it('then lose to the stored ones, and a disagreeing variable is only reported', async () => {
     const logger = { info: (m: string) => void logs.push(m), error: () => {} };
     await seedOwnerSettings(repos.settings, env, logger);
-    await configure(OWNER_ID, { ...(await repos.settings.get(OWNER_ID)), ntfyTopic: 'mine' });
+    await configure(OWNER_ID, {
+      ...(await repos.settings.get(OWNER_ID)),
+      mirrorLinkPrefix: 'Mine',
+    });
     logs.length = 0;
     await seedOwnerSettings(repos.settings, { ...env, VAULT_MIRROR_DIR: '/vault' }, logger);
     expect(await repos.settings.get(OWNER_ID)).toMatchObject({
-      ntfyTopic: 'mine',
+      mirrorLinkPrefix: 'Mine',
       mirrorDir: null,
     });
     expect(logs).toHaveLength(2);
-    expect(logs[0]).toContain('NTFY_TOPIC is ignored');
-    expect(logs[1]).toContain('VAULT_MIRROR_DIR is ignored');
+    expect(logs[0]).toContain('VAULT_MIRROR_DIR is ignored');
+    expect(logs[1]).toContain('VAULT_MIRROR_LINK_PREFIX is ignored');
   });
 
   it('leave the Jellyfin account empty when sync is not configured', async () => {

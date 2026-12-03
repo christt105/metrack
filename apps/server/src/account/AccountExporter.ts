@@ -1,4 +1,4 @@
-import type { Invite, UserSettings } from '@metrack/domain';
+import type { Invite } from '@metrack/domain';
 import { inviteStatus } from '../invites/inviteStatus.js';
 import { OWNER_ID } from '../users/OWNER_ID.js';
 import type { StoredImage } from '../images/StoredImage.js';
@@ -87,7 +87,7 @@ export class AccountExporter {
       format: 1,
       exportedAt: exportedAt.toISOString(),
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
-      settings: settings ? withoutTopic(settings) : null,
+      settings: settings ?? null,
       publicPage: await deps.profiles.get(userId),
       tokens: await deps.apiTokens.listForUser(userId),
       invites: userId === OWNER_ID ? await this.invites() : [],
@@ -106,16 +106,6 @@ export class AccountExporter {
 
 function archivePath(image: StoredImage): string {
   return `images/${image.hash}.${image.extension}`;
-}
-
-function withoutTopic(settings: UserSettings): Omit<UserSettings, 'ntfyTopic'> {
-  return {
-    jellyfinUser: settings.jellyfinUser,
-    mirrorDir: settings.mirrorDir,
-    mirrorLinkPrefix: settings.mirrorLinkPrefix,
-    language: settings.language,
-    steamId: settings.steamId,
-  };
 }
 
 function fileNameFor(userId: number, at: Date): string {

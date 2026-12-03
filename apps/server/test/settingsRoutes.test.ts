@@ -24,9 +24,8 @@ const byHeader: Authenticator = {
 
 let settings: SqliteUserSettingsRepository;
 let app: TestApp;
-let topics: string[];
 
-async function buildApp(generateNtfyTopic?: () => string): Promise<void> {
+async function buildApp(): Promise<void> {
   const db = new DatabaseSync(':memory:');
   const runner = new MigrationRunner(db, migrations);
   runner.run();
@@ -47,13 +46,11 @@ async function buildApp(generateNtfyTopic?: () => string): Promise<void> {
       users,
       settings,
       profiles: new SqlitePublicProfileRepository(db),
-      generateNtfyTopic,
     },
   });
 }
 
 beforeEach(async () => {
-  topics = ['metrack-first', 'metrack-second', 'metrack-third'];
   await buildApp();
 });
 
@@ -71,14 +68,12 @@ describe('settings routes', () => {
     const own = await request(OWNER, 'GET', '/api/settings');
     expect(own.json()).toEqual({
       owner: true,
-      ntfyTopicGenerated: false,
       publicPage: EMPTY_PAGE,
       settings: { ...NO_SETTINGS, jellyfinUser: 'admin', mirrorDir: '/vault/Media Tracker' },
     });
     const friend = await request(FRIEND, 'GET', '/api/settings');
     expect(friend.json()).toEqual({
       owner: false,
-      ntfyTopicGenerated: false,
       publicPage: EMPTY_PAGE,
       settings: NO_SETTINGS,
     });
@@ -97,7 +92,9 @@ describe('settings routes', () => {
   });
 
   it('let only the owner change them', async () => {
-    const own = await request(FRIEND, 'PATCH', '/api/users/2/settings', { ntfyTopic: 'friend' });
+    const own = await request(FRIEND, 'PATCH', '/api/users/2/settings', {
+      mirrorLinkPrefix: 'friend',
+    });
     expect(own.statusCode).toBe(403);
     expect(
       (await request(FRIEND, 'PATCH', '/api/users/1/settings', { jellyfinUser: 'x' })).statusCode,
@@ -106,25 +103,31 @@ describe('settings routes', () => {
 
     const changed = await request(OWNER, 'PATCH', '/api/users/2/settings', {
       jellyfinUser: ' haku ',
-      ntfyTopic: 'friend',
+      mirrorLinkPrefix: 'friend',
     });
     expect(changed.statusCode).toBe(200);
-    expect(changed.json()).toEqual({ ...NO_SETTINGS, jellyfinUser: 'haku', ntfyTopic: 'friend' });
+    expect(changed.json()).toEqual({
+      ...NO_SETTINGS,
+      jellyfinUser: 'haku',
+      mirrorLinkPrefix: 'friend',
+    });
     expect(await settings.get(2)).toEqual(changed.json());
 
-    const cleared = await request(OWNER, 'PATCH', '/api/users/2/settings', { ntfyTopic: null });
+    const cleared = await request(OWNER, 'PATCH', '/api/users/2/settings', {
+      mirrorLinkPrefix: null,
+    });
     expect(cleared.json()).toEqual({ ...NO_SETTINGS, jellyfinUser: 'haku' });
   });
 
   it('refuse invalid values, the vault folder and unknown users', async () => {
     const invalid = await request(OWNER, 'PATCH', '/api/users/1/settings', {
       jellyfinUser: 'other',
-      ntfyTopic: 'bad topic',
+      mirrorLinkPrefix: '/bad',
     });
     expect(invalid.statusCode).toBe(400);
     expect(invalid.json()).toMatchObject({
       code: 'invalid_settings',
-      details: { ntfyTopic: expect.any(String) },
+      details: { mirrorLinkPrefix: expect.any(String) },
     });
     expect((await settings.get(1))?.jellyfinUser).toBe('admin');
 
@@ -132,68 +135,19 @@ describe('settings routes', () => {
     expect(folder.statusCode).toBe(400);
     expect((await settings.get(1))?.mirrorDir).toBe('/vault/Media Tracker');
 
-    const missing = await request(OWNER, 'PATCH', '/api/users/9/settings', { ntfyTopic: 'x' });
+    const missing = await request(OWNER, 'PATCH', '/api/users/9/settings', {
+      mirrorLinkPrefix: 'x',
+    });
     expect(missing.statusCode).toBe(404);
   });
 });
 
-describe('settings routes at home', () => {
-  it('have no routes to generate the topic', async () => {
+describe('settings routes without the ntfy topic', () => {
+  it('have no routes for it and refuse it as a setting', async () => {
     expect((await request(FRIEND, 'POST', '/api/settings/ntfy-topic')).statusCode).toBe(404);
     expect((await request(FRIEND, 'DELETE', '/api/settings/ntfy-topic')).statusCode).toBe(404);
-  });
-
-  it('keep the topic as free text for the owner', async () => {
-    const changed = await request(OWNER, 'PATCH', '/api/users/2/settings', { ntfyTopic: 'mine' });
-    expect(changed.statusCode).toBe(200);
-    expect(changed.json().ntfyTopic).toBe('mine');
-  });
-});
-
-describe('settings routes in the cloud', () => {
-  beforeEach(async () => {
-    await buildApp(() => topics.shift() as string);
-  });
-
-  it('tell the web the topic is generated', async () => {
-    const own = await request(FRIEND, 'GET', '/api/settings');
-    expect(own.json().ntfyTopicGenerated).toBe(true);
-  });
-
-  it('let any signed-in user generate, regenerate and clear their own topic', async () => {
-    const first = await request(FRIEND, 'POST', '/api/settings/ntfy-topic');
-    expect(first.statusCode).toBe(200);
-    expect(first.json()).toEqual({ ...NO_SETTINGS, ntfyTopic: 'metrack-first' });
-    expect((await settings.get(2))?.ntfyTopic).toBe('metrack-first');
-
-    const second = await request(FRIEND, 'POST', '/api/settings/ntfy-topic');
-    expect(second.json().ntfyTopic).toBe('metrack-second');
-    expect((await request(FRIEND, 'GET', '/api/settings')).json().settings.ntfyTopic).toBe(
-      'metrack-second',
-    );
-
-    const cleared = await request(FRIEND, 'DELETE', '/api/settings/ntfy-topic');
-    expect(cleared.statusCode).toBe(200);
-    expect(cleared.json()).toEqual(NO_SETTINGS);
-    expect((await settings.get(2))?.ntfyTopic).toBeNull();
-  });
-
-  it('keep the other settings of the user and leave other users alone', async () => {
-    const owned = await request(OWNER, 'POST', '/api/settings/ntfy-topic');
-    expect(owned.json()).toEqual({
-      ...NO_SETTINGS,
-      jellyfinUser: 'admin',
-      mirrorDir: '/vault/Media Tracker',
-      ntfyTopic: 'metrack-first',
-    });
-    expect(await settings.get(2)).toBeUndefined();
-  });
-
-  it('refuse a hand-written topic from the owner but still change the rest', async () => {
     const typed = await request(OWNER, 'PATCH', '/api/users/2/settings', { ntfyTopic: 'mine' });
     expect(typed.statusCode).toBe(400);
     expect(await settings.get(2)).toBeUndefined();
-    const other = await request(OWNER, 'PATCH', '/api/users/2/settings', { jellyfinUser: 'haku' });
-    expect(other.statusCode).toBe(200);
   });
 });

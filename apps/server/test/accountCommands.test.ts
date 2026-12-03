@@ -3,39 +3,51 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FetchFn } from '../src/http/FetchFn.js';
+import { generateVapidKeys } from '../src/push/generateVapidKeys.js';
+import type { VapidConfig } from '../src/push/VapidConfig.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { runUsersCommand } from '../src/users/runUsersCommand.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
 import { fakeFetch } from './support/fakeFetch.js';
+import { PushSubscriber } from './support/PushSubscriber.js';
 import { readZip } from './support/readZip.js';
 
 const DAY_MS = 24 * 3_600_000;
 
 let api: TestApi;
-let posted: { url: string; body: { topic: string; title: string; message: string } }[];
+let nia: PushSubscriber;
+let vapid: VapidConfig;
+let posted: { url: string; message: { title: string; body: string } }[];
 
 const recordingFetch: FetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
-  posted.push({ url: String(url), body: JSON.parse(String(init?.body)) });
-  return new Response('{}');
+  posted.push({
+    url: String(url),
+    message: JSON.parse(nia.decrypt(init?.body as Uint8Array)),
+  });
+  return new Response(null, { status: 201 });
 }) as FetchFn;
 
 beforeEach(async () => {
   posted = [];
+  nia = new PushSubscriber();
+  vapid = { ...(await generateVapidKeys()), subject: 'mailto:ops@example.com' };
   api = await createTestApi(fakeFetch({}).fetch);
   const users = new SqliteUserRepository(api.db);
   await users.create({ name: 'Tess', email: null });
   await users.create({ name: 'Nia', email: null });
-  api.db.exec("INSERT INTO user_setting (user_id, ntfy_topic) VALUES (3, 'nia-topic')");
+  api.db
+    .prepare(
+      'INSERT INTO push_subscription (user_id, endpoint, p256dh, auth, created_at) VALUES (3, ?, ?, ?, ?)',
+    )
+    .run('https://push.test/nia', nia.p256dh, nia.auth, '2026-01-01T00:00:00.000Z');
 });
 
-const ntfy = { url: 'https://ntfy.test' };
-
 describe('metrack users delete', () => {
-  it('schedules a deletion with the grace period and tells the user through their ntfy topic', async () => {
+  it('schedules a deletion with the grace period and tells the user on their devices', async () => {
     const output = await runUsersCommand({
       dataDir: api.dir,
       delete: { userId: 3, cancel: false },
-      ntfy,
+      vapid,
       fetchFn: recordingFetch,
     });
     expect(output).toContain('User 3 will be deleted on');
@@ -45,8 +57,8 @@ describe('metrack users delete', () => {
     const deleteAt = new Date(Date.parse(requested.at) + 7 * DAY_MS).toISOString();
     expect(output).toContain(deleteAt);
     expect(posted).toHaveLength(1);
-    expect(posted[0]!.body.topic).toBe('nia-topic');
-    expect(posted[0]!.body.message).toContain(deleteAt.slice(0, 10));
+    expect(posted[0]!.url).toBe('https://push.test/nia');
+    expect(posted[0]!.message.body).toContain(deleteAt.slice(0, 10));
     expect(await runUsersCommand({ dataDir: api.dir })).toContain(`deletion on ${deleteAt}`);
   });
 
@@ -54,7 +66,7 @@ describe('metrack users delete', () => {
     const command = {
       dataDir: api.dir,
       delete: { userId: 3, cancel: false },
-      ntfy,
+      vapid,
       fetchFn: recordingFetch,
     };
     await runUsersCommand(command);
@@ -70,28 +82,28 @@ describe('metrack users delete', () => {
     await runUsersCommand({
       dataDir: api.dir,
       delete: { userId: 3, cancel: false },
-      ntfy,
+      vapid,
       fetchFn: recordingFetch,
     });
     const output = await runUsersCommand({
       dataDir: api.dir,
       delete: { userId: 3, cancel: true },
-      ntfy,
+      vapid,
       fetchFn: recordingFetch,
     });
     expect(output).toBe('Cancelled the deletion of user 3');
     expect(posted).toHaveLength(2);
-    expect(posted[1]!.body.title).toContain('cancelled');
+    expect(posted[1]!.message.title).toContain('cancelled');
     expect(await runUsersCommand({ dataDir: api.dir, delete: { userId: 3, cancel: true } })).toBe(
       'User 3 has no deletion waiting',
     );
   });
 
-  it('schedules without a message when the user has no topic or no server is configured', async () => {
+  it('schedules without a message when the user has no device or push is not configured', async () => {
     await runUsersCommand({
       dataDir: api.dir,
       delete: { userId: 2, cancel: false },
-      ntfy,
+      vapid,
       fetchFn: recordingFetch,
     });
     await runUsersCommand({

@@ -6,6 +6,7 @@ import { SeasonsApi } from './areas/SeasonsApi';
 import { ImagesApi } from './areas/ImagesApi';
 import { FollowingApi } from './areas/FollowingApi';
 import { SettingsApi } from './areas/SettingsApi';
+import { PushApi } from './areas/PushApi';
 import { SteamApi } from './areas/SteamApi';
 import { AccountApi } from './areas/AccountApi';
 import { AdminApi } from './areas/AdminApi';
@@ -21,6 +22,7 @@ export class ApiClient {
   readonly images: ImagesApi;
   readonly following: FollowingApi;
   readonly settings: SettingsApi;
+  readonly push: PushApi;
   readonly steam: SteamApi;
   readonly account: AccountApi;
   readonly admin: AdminApi;
@@ -38,6 +40,7 @@ export class ApiClient {
     this.images = new ImagesApi(transport, recode);
     this.following = new FollowingApi(transport);
     this.settings = new SettingsApi(transport);
+    this.push = new PushApi(transport);
     this.steam = new SteamApi(transport);
     this.account = new AccountApi(transport);
     this.admin = new AdminApi(transport);

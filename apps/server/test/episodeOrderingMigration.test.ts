@@ -108,7 +108,12 @@ describe('episode ordering migration', () => {
       const query: Query = (sql) => db.prepare(sql).all();
       const before = await snapshot(query);
 
-      expect(new MigrationRunner(db, migrations).run()).toBe(41);
+      expect(
+        new MigrationRunner(
+          db,
+          migrations.filter(({ version }) => version <= 41),
+        ).run(),
+      ).toBe(41);
 
       await expectPreserved(query, before);
       expect(await query('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);

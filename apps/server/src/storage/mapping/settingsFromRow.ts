@@ -9,7 +9,6 @@ function language(value: unknown): Language | null {
 export function settingsFromRow(row: Row): UserSettings {
   return {
     jellyfinUser: text(row.jellyfin_user),
-    ntfyTopic: text(row.ntfy_topic),
     mirrorDir: text(row.mirror_dir),
     mirrorLinkPrefix: text(row.mirror_link_prefix),
     language: language(row.language),

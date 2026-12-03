@@ -276,7 +276,7 @@ describe('users', () => {
       set: { userId: 2, changes: { jellyfinUser: 'haku', mirrorDir: '/vault/Friend' } },
     });
     expect(shown).toContain('jellyfinUser: haku');
-    expect(shown).toContain('ntfyTopic: -');
+    expect(shown).toContain('mirrorLinkPrefix: -');
     expect(await runUsersCommand({ dataDir })).toBe(
       '1  Owner  owner  [no jobs]\n2  Friend  normal  [sync, mirror]',
     );
@@ -285,11 +285,11 @@ describe('users', () => {
       'mirrorDir: -',
     );
     await expect(
-      runUsersCommand({ dataDir, set: { userId: 9, changes: { ntfyTopic: 't' } } }),
+      runUsersCommand({ dataDir, set: { userId: 9, changes: { jellyfinUser: 't' } } }),
     ).rejects.toThrow('There is no user 9');
     await expect(
-      runUsersCommand({ dataDir, set: { userId: 2, changes: { ntfyTopic: 'two words' } } }),
-    ).rejects.toThrow('Invalid settings: ntfyTopic');
+      runUsersCommand({ dataDir, set: { userId: 2, changes: { mirrorDir: 'relative' } } }),
+    ).rejects.toThrow('Invalid settings: mirrorDir');
   });
 
   it('get a public page handle from the CLI, and keep it when job settings change', async () => {
@@ -300,7 +300,7 @@ describe('users', () => {
       set: { userId: 2, changes: {}, handle: 'Friend', publicPage: true },
     });
     expect(shown).toContain('publicPage: on, handle: friend');
-    await runUsersCommand({ dataDir, set: { userId: 2, changes: { ntfyTopic: 't' } } });
+    await runUsersCommand({ dataDir, set: { userId: 2, changes: { jellyfinUser: 't' } } });
     expect(await runUsersCommand({ dataDir, set: { userId: 2, changes: {} } })).toContain(
       'publicPage: on, handle: friend',
     );

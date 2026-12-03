@@ -17,6 +17,7 @@ export async function snapshotIsolationWorld(api: TestApi, world: IsolationWorld
     '/api/tokens',
     '/api/invites',
     '/api/settings',
+    '/api/push/devices',
     '/api/account/export/data',
     `/api/images/${world.imageHash}`,
   ];

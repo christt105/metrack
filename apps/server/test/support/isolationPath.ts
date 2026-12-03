@@ -10,6 +10,7 @@ const IDS_BY_SEGMENT: Readonly<Record<string, (world: IsolationWorld) => number 
   unlinked: (world) => world.unlinkedId,
   tokens: (world) => world.tokenId,
   invites: (world) => world.inviteId,
+  devices: (world) => world.pushDeviceId,
   users: () => 1,
 };
 

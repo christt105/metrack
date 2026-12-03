@@ -22,6 +22,7 @@ import { SyncApplier } from '../../src/sync/SyncApplier.js';
 import { createSqliteRepositories } from '../../src/storage/sqlite/createSqliteRepositories.js';
 import { NO_SETTINGS } from '../../src/users/NO_SETTINGS.js';
 import { AsyncUserScope } from '../../src/users/AsyncUserScope.js';
+import { FakePushServices } from './FakePushServices.js';
 import { buildTestApp } from './buildTestApp.js';
 import { fakeFetch } from './fakeFetch.js';
 import { openTestDatabase } from './openTestDatabase.js';
@@ -48,6 +49,7 @@ export async function connectorHarness(options: { metadata?: boolean } = {}) {
   await repositories.users.create({ name: 'Nojelly', email: null });
   await repositories.settings.save(1, { ...NO_SETTINGS, jellyfinUser: 'owner-jf' });
   await repositories.settings.save(2, { ...NO_SETTINGS, jellyfinUser: 'friend-jf' });
+  const push = await FakePushServices.create(repositories, scope);
   const sessions = new SessionService(repositories.sessions, repositories.users);
   const tokens = new ApiTokenService(repositories.apiTokens, repositories.users);
   const versions = new MemoryContentVersions();
@@ -97,6 +99,8 @@ export async function connectorHarness(options: { metadata?: boolean } = {}) {
       applier: new SyncApplier(repositories.transactions, targets),
       versions,
       alerts: repositories.releaseAlerts,
+      subscriptions: repositories.pushSubscriptions,
+      notifierFor: push.notifierFor,
       scope,
       states: repositories.metadataStates,
       metadata,
@@ -131,6 +135,7 @@ export async function connectorHarness(options: { metadata?: boolean } = {}) {
     app,
     scope,
     repositories,
+    push,
     versions,
     sources,
     cookieFor,

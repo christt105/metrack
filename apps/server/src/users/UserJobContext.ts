@@ -1,9 +1,10 @@
-import type { FetchFn } from '../http/FetchFn.js';
+import { LogNotifier } from '../notify/LogNotifier.js';
 import type { Logger } from '../notify/Logger.js';
 import type { Notifier } from '../notify/Notifier.js';
-import type { NtfyServer } from '../notify/NtfyServer.js';
-import { UserNotifier } from '../notify/UserNotifier.js';
+import { PushNotifier } from '../push/PushNotifier.js';
+import type { WebPushSender } from '../push/WebPushSender.js';
 import type { Scheduler } from '../jobs/Scheduler.js';
+import type { PushSubscriptionRepository } from '../storage/repositories/PushSubscriptionRepository.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
 import { ScopedScheduler } from './ScopedScheduler.js';
 import type { UserScope } from './UserScope.js';
@@ -13,9 +14,10 @@ export interface UserJobContextDeps {
   timer: Scheduler;
   scope: UserScope;
   settings: UserSettingsRepository;
-  ntfy: NtfyServer | undefined;
+  subscriptions: PushSubscriptionRepository;
+  /** Sends the notifications; without it they are only logged. */
+  push: WebPushSender | undefined;
   logger: Logger;
-  fetchFn?: FetchFn;
 }
 
 /** What every per-user job gets: its user's settings, a scheduler that runs as that user, their alerts and a labelled log. */
@@ -30,22 +32,25 @@ export class UserJobContext {
     return this.deps.scope;
   }
 
-  /** Whether alerts can reach anyone: without an ntfy server they are only logged. */
+  /** Whether alerts can reach anyone: without Web Push configured they are only logged. */
   get canNotify(): boolean {
-    return this.deps.ntfy !== undefined;
+    return this.deps.push !== undefined;
   }
 
   scheduler(userId: number): Scheduler {
     return new ScopedScheduler(this.deps.timer, this.deps.scope, userId);
   }
 
+  /** Sends to the user's subscribed devices, and only logs the alert when they have none. */
   notifier(userId: number): Notifier {
-    return new UserNotifier(
-      this.deps.settings,
+    const logger = this.logger(userId);
+    return new PushNotifier(
       userId,
-      this.deps.ntfy,
-      this.logger(userId),
-      this.deps.fetchFn,
+      this.deps.subscriptions,
+      this.deps.scope,
+      this.deps.push,
+      logger,
+      new LogNotifier(logger),
     );
   }
 
@@ -55,6 +60,11 @@ export class UserJobContext {
       info: (message) => this.deps.logger.info(`${prefix}${message}`),
       error: (message) => this.deps.logger.error(`${prefix}${message}`),
     };
+  }
+
+  /** The users with at least one subscribed device, ordered by id. */
+  usersWithDevices(): Promise<number[]> {
+    return this.deps.subscriptions.userIds();
   }
 
   /** The users whose settings enable a job, ordered by id. */

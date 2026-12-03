@@ -111,6 +111,8 @@ describe('ReleaseWatcher', () => {
         options: {
           priority: 'default',
           tags: ['calendar'],
+          url: `/seasons/${created?.id}`,
+          tag: `season-${created?.id}-releases_tomorrow`,
           imageUrl: 'https://image.tmdb.org/t/p/w500/lupin.jpg',
         },
       },
@@ -361,7 +363,12 @@ describe('ReleaseWatcher', () => {
       {
         title: 'Heat 2',
         message: 'Releases tomorrow (2026-10-23)',
-        options: { priority: 'default', tags: ['calendar'] },
+        options: {
+          priority: 'default',
+          tags: ['calendar'],
+          url: `/movies/${movie.id}`,
+          tag: `movie-${movie.id}-releases_tomorrow`,
+        },
       },
     ]);
     expect((await alerts.list())[0]).toMatchObject({ subjectType: 'movie', subjectId: movie.id });
