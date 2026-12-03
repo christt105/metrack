@@ -107,7 +107,8 @@ export interface SiteMessages {
     itemsFound: string;
     download: string;
     generating: string;
-    tooLarge: string;
+    quality: string;
+    original: string;
     failed: string;
   };
   notFound: { title: string; body: string };
