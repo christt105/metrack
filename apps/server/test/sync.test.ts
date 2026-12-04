@@ -176,6 +176,47 @@ describe('JellyfinLibrarySource', () => {
     expect(movies[0]).toMatchObject({ played: true, playedAt: '2026-05-10T20:00:00.0000000Z' });
   });
 
+  it('fills the alternate versions of items with several media sources', async () => {
+    const requested: string[] = [];
+    const source = new JellyfinLibrarySource(
+      new JellyfinClient(
+        jellyfinFetch((url) => {
+          const ids = url.searchParams.get('Ids');
+          if (ids) {
+            requested.push(ids);
+            return ids.split(',').map((Id) => ({
+              Id,
+              MediaSources: [{ Id }, { Id: `${Id}-alt` }, { Id: `${Id}-alt2` }],
+            }));
+          }
+          const type = url.searchParams.get('IncludeItemTypes');
+          if (type === 'Movie')
+            return [
+              { Id: 'm1', MediaSourceCount: 2 },
+              { Id: 'm2', MediaSourceCount: 1 },
+              { Id: 'm3' },
+            ];
+          if (type === 'Series') return [{ Id: 's1' }];
+          if (type === 'Season') return [{ Id: 'sn1', IndexNumber: 1 }];
+          return [
+            { Id: 'e1', SeasonId: 'sn1', IndexNumber: 1, MediaSourceCount: 2 },
+            { Id: 'e2', SeasonId: 'sn1', IndexNumber: 2, MediaSourceCount: 1 },
+          ];
+        }),
+        { url: 'http://jf', token: 't' },
+      ),
+    );
+    const { movies, series } = await source.load();
+    expect(movies.map((m) => m.alternateIds)).toEqual([
+      ['m1-alt', 'm1-alt2'],
+      undefined,
+      undefined,
+    ]);
+    const episodes = series[0]?.seasons[0]?.episodes ?? [];
+    expect(episodes.map((e) => e.alternateIds)).toEqual([['e1-alt', 'e1-alt2'], undefined]);
+    expect(requested).toEqual(['m1', 'e1']);
+  });
+
   it('maps ids, seasons and episodes', async () => {
     const source = new JellyfinLibrarySource(
       new JellyfinClient(jellyfinFetch(handler), { url: 'http://jf', token: 't' }),

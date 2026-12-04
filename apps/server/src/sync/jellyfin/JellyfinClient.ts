@@ -7,7 +7,8 @@ import type { JellyfinItemPage } from './JellyfinItemPage.js';
 import type { JellyfinUser } from './JellyfinUser.js';
 
 const PAGE_SIZE = 500;
-const FIELDS = 'ProviderIds,ProductionYear,PremiereDate,RunTimeTicks';
+const SOURCE_BATCH = 50;
+const FIELDS = 'ProviderIds,ProductionYear,PremiereDate,RunTimeTicks,MediaSourceCount';
 
 /**
  * Read-only Jellyfin client. Jellyfin 12 only accepts the `Authorization: MediaBrowser Token="..."`
@@ -42,6 +43,30 @@ export class JellyfinClient {
 
   listEpisodes(seriesId: string): Promise<JellyfinItem[]> {
     return this.items({ ParentId: seriesId, IncludeItemTypes: 'Episode', Recursive: true });
+  }
+
+  /** The ids of every version (media source) of each given item, by item id. */
+  async listMediaSourceIds(itemIds: readonly string[]): Promise<Map<string, string[]>> {
+    const userId = await this.resolveUserId();
+    const sources = new Map<string, string[]>();
+    for (let start = 0; start < itemIds.length; start += SOURCE_BATCH) {
+      const page = await getJson<JellyfinItemPage>(
+        this.fetchFn,
+        `${this.base}/Items`,
+        {
+          Ids: itemIds.slice(start, start + SOURCE_BATCH).join(','),
+          UserId: userId,
+          Fields: 'MediaSources',
+        },
+        this.headers,
+      );
+      for (const item of page.Items)
+        sources.set(
+          item.Id,
+          (item.MediaSources ?? []).map((s) => s.Id),
+        );
+    }
+    return sources;
   }
 
   private resolveUserId(): Promise<string | undefined> {
