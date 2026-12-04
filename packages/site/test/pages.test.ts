@@ -64,6 +64,13 @@ const library = buildLibrary(
 );
 
 describe('renderHome filters and empty states', () => {
+  it('counts a series without seasons as not started', () => {
+    const html = renderHome(buildLibrary(input({ series: [series({ id: 1, title: 'Alone' })] })));
+    expect(html).toContain('data-value="tv" aria-pressed="false"');
+    expect(html).not.toContain('data-status="in_progress"');
+    expect(html).toContain('data-value="not_started" aria-pressed="false">Pendiente<');
+  });
+
   it('lists only the statuses, ratings and groups that have items', () => {
     const html = renderHome(
       buildLibrary(
@@ -302,6 +309,14 @@ describe('renderDetail', () => {
 });
 
 describe('renderFeed', () => {
+  it('never lists a series, which has no status of its own', () => {
+    const lonely = renderFeed(
+      buildLibrary(input({ series: [series({ id: 1, title: 'Alone' })] })),
+      'https://example.org',
+    );
+    expect(lonely).not.toContain('<item>');
+  });
+
   const feed = renderFeed(library, 'https://example.org');
 
   it('lists finished items newest first with absolute links', () => {

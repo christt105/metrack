@@ -14,7 +14,7 @@ export function finishedViewings(
     a.title.localeCompare(b.title, collation);
   const viewings: FinishedViewing[] = [];
   for (const entry of entries) {
-    if (statusKey(entry.status) !== 'finished') continue;
+    if (entry.status === null || statusKey(entry.status) !== 'finished') continue;
     viewings.push({ entry, date: entry.finishedAt });
     for (const date of entry.rewatches) viewings.push({ entry, date });
   }

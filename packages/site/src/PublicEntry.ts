@@ -8,7 +8,8 @@ export interface PublicEntry {
   title: string;
   /** File name the item had in the vault, used to resolve wikilinks in reviews. */
   slug: string | null;
-  status: MediaStatus;
+  /** The tracking status; null for a series, whose status lives on its seasons. */
+  status: MediaStatus | null;
   startedAt: string | null;
   finishedAt: string | null;
   rating: number | null;
