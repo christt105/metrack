@@ -96,7 +96,6 @@ describe('buildPushMessage', () => {
         url: '/seasons/4',
         tag: 'season-4-releases_today',
         priority: 'high',
-        tags: ['tv'],
       }),
     );
     expect(message.title).toHaveLength(120);

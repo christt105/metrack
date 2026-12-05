@@ -69,7 +69,6 @@ export class CloudflareUsageMonitor {
       this.body(definition, reading, limit, percent),
       {
         priority: critical ? 'urgent' : 'default',
-        tags: [critical ? 'rotating_light' : 'warning'],
       },
     );
     if (delivered) {
@@ -116,7 +115,7 @@ export class CloudflareUsageMonitor {
     const delivered = await this.notifier.notify(
       'Cloudflare usage check is failing',
       `The last ${this.failures} checks failed: ${reason}`,
-      { priority: 'default', tags: ['warning'] },
+      { priority: 'default' },
     );
     if (delivered) {
       this.state.failureNoticeDay = today;

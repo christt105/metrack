@@ -15,7 +15,11 @@ import { RecordingNotifier } from './support/RecordingNotifier.js';
 
 const logger = { info: () => {}, error: () => {} };
 
-function pass(users: () => Promise<Response>, clock: { now: number } = { now: 0 }) {
+function pass(
+  users: () => Promise<Response>,
+  clock: { now: number } = { now: 0 },
+  onReachable?: () => Promise<void>,
+) {
   const dir = mkdtempSync(join(tmpdir(), 'connector-'));
   const store = new ConnectorStateStore(dir);
   const queueScheduler = new FakeScheduler();
@@ -36,6 +40,7 @@ function pass(users: () => Promise<Response>, clock: { now: number } = { now: 0 
     6 * 3_600_000,
     120_000,
     () => clock.now,
+    onReachable,
   );
   return { fullPass, queueScheduler, scheduler, notifier, store };
 }
@@ -63,6 +68,25 @@ describe('FullPass', () => {
     for (let i = 0; i < 4; i += 1) await scheduler.fire();
     expect(scheduler.delays).toEqual([60_000, 300_000, 900_000, 3_600_000, 3_600_000]);
     expect(notifier.sent).toHaveLength(1);
+  });
+});
+
+describe('FullPass onReachable', () => {
+  it('runs after a pass that reached the cloud and not after one that did not', async () => {
+    let reached = 0;
+    const onReachable = async () => void (reached += 1);
+    const ok = pass(async () => Response.json([]), { now: 0 }, onReachable);
+    await ok.fullPass.run();
+    expect(reached).toBe(1);
+    const down = pass(
+      async () => {
+        throw new TypeError('fetch failed');
+      },
+      { now: 0 },
+      onReachable,
+    );
+    await down.fullPass.run();
+    expect(reached).toBe(1);
   });
 });
 

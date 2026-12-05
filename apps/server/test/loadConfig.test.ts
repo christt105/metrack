@@ -150,13 +150,4 @@ describe('loadConfig', () => {
       'partly configured',
     );
   });
-
-  it('enables ntfy only when url and topic are both set', () => {
-    expect(loadConfig({ NTFY_URL: 'http://x' }).ntfy).toBeUndefined();
-    expect(loadConfig({ NTFY_URL: 'http://x', NTFY_TOPIC: 't', NTFY_TOKEN: 'k' }).ntfy).toEqual({
-      url: 'http://x',
-      topic: 't',
-      token: 'k',
-    });
-  });
 });

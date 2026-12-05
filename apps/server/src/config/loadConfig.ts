@@ -71,9 +71,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     }
     config.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET };
   }
-  if (env.NTFY_URL && env.NTFY_TOPIC) {
-    config.ntfy = { url: env.NTFY_URL, topic: env.NTFY_TOPIC, token: env.NTFY_TOKEN || undefined };
-  }
   const vapid = loadVapidConfig(env);
   if (vapid) config.vapid = vapid;
   return config;

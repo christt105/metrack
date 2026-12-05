@@ -54,7 +54,7 @@ describe('BackupJob', () => {
     expect(notifier.notify).toHaveBeenLastCalledWith(
       'metrack backup recovered',
       'backup n created',
-      { priority: 'default', tags: ['white_check_mark'] },
+      { priority: 'default' },
     );
 
     fail = true;
@@ -101,7 +101,7 @@ describe('BackupJob', () => {
     expect(notifier.notify).toHaveBeenLastCalledWith(
       'metrack backup copy recovered',
       'the backup copy is up to date',
-      { priority: 'default', tags: ['white_check_mark'] },
+      { priority: 'default' },
     );
   });
 

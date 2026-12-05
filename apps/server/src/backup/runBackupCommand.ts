@@ -1,7 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Config } from '../config/Config.js';
-import { createNotifier } from '../notify/createNotifier.js';
+import { createOwnerPushNotifier } from '../push/createOwnerPushNotifier.js';
+import { WebPushSender } from '../push/WebPushSender.js';
+import { createSqliteRepositories } from '../storage/sqlite/createSqliteRepositories.js';
+import { AsyncUserScope } from '../users/AsyncUserScope.js';
 import { openDatabase } from '../storage/sqlite/openDatabase.js';
 import { BackupCopier } from './BackupCopier.js';
 import type { BackupCommand } from './BackupCommand.js';
@@ -32,7 +35,14 @@ export async function runBackupCommand(
         .join('\n');
     }
     if (command === 'backup') {
-      const job = createBackupJob(config, service, createNotifier(config.ntfy, console), console);
+      const scope = new AsyncUserScope();
+      const notifier = createOwnerPushNotifier(
+        createSqliteRepositories(db, scope).pushSubscriptions,
+        scope,
+        config.vapid && new WebPushSender(config.vapid, console),
+        console,
+      );
+      const job = createBackupJob(config, service, notifier, console);
       return (await job.run()).name;
     }
     if (command === 'copies' || command === 'retrieve') {

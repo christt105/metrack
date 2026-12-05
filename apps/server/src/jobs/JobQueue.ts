@@ -68,7 +68,6 @@ export class JobQueue {
         this.alerted = false;
         await this.notifier.notify(`metrack ${this.label} recovered`, `${this.title} ${outcome}`, {
           priority: 'default',
-          tags: ['white_check_mark'],
         });
       }
     } catch (error) {
