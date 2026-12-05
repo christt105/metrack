@@ -7,7 +7,7 @@ export const ERASE_ACCOUNTS_PER_TICK = 1;
 export const TICK_ARTWORK_BUDGET = 30;
 
 /**
- * What one cron trigger does: erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
@@ -16,6 +16,7 @@ export class ScheduledTick {
   async run(scheduledTime: number): Promise<void> {
     const now = new Date(scheduledTime);
     const { logger } = this.deps;
+    await this.deps.connectorWatch?.run(now);
     let erased: number[] = [];
     let idle = true;
     try {

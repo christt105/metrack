@@ -6,6 +6,7 @@ import type { UserRepository } from '../src/storage/repositories/UserRepository.
 import type { UnusedOrderingsCleanup } from '../src/seasons/UnusedOrderingsCleanup.js';
 import type { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
+import type { ConnectorSilenceWatch } from '../src/alerts/ConnectorSilenceWatch.js';
 import { ScheduledTick } from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 
@@ -44,6 +45,17 @@ function setup(options: { dueUsers?: number[]; failing?: boolean } = {}) {
 const at = (hour: number): number => Date.parse(`${DAY}00:00:00Z`) + hour * HOUR_MS;
 
 describe('ScheduledTick', () => {
+  it('runs the connector silence check first and still erases accounts', async () => {
+    const { erased, service } = setup({ dueUsers: [5] });
+    const order: string[] = [];
+    const watch = { run: async () => void order.push('watch') } as unknown as ConnectorSilenceWatch;
+    const logger = { info: () => order.push('log'), error: () => undefined };
+    const tick = new ScheduledTick({ accounts: service, connectorWatch: watch, logger });
+    await tick.run(at(3));
+    expect(order).toEqual(['watch', 'log']);
+    expect(erased).toEqual([5]);
+  });
+
   it('erases only one due account per tick and logs one line', async () => {
     const { tick, erased, lines } = setup({ dueUsers: [5, 6, 7] });
     await tick.run(at(3));
