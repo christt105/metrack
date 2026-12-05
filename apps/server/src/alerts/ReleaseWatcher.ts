@@ -146,7 +146,6 @@ export class ReleaseWatcher {
       const message = releaseAlertText(key.kind, subject.candidate.releaseDate ?? today);
       const delivered = await this.deps.notifier.notify(subject.title, message, {
         priority: 'default',
-        tags: [key.kind === 'available_es' ? 'tv' : 'calendar'],
         url: `/${key.subjectType === 'movie' ? 'movies' : 'seasons'}/${key.subjectId}`,
         tag: `${key.subjectType}-${key.subjectId}-${key.kind}`,
         ...(posterUrl === null ? {} : { imageUrl: posterUrl }),

@@ -49,7 +49,8 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * /api/connector/users/{id}/seasons` links and creates the seasons a series announces, and `POST
  * /api/connector/users/{id}/push` sends one notification to every device of the user and answers whether any push
  * service accepted it, and `POST /api/connector/users/{id}/release-alerts` records delivered alerts, ignoring keys
- * already recorded.
+ * already recorded. `GET /api/connector/operator-devices` gives a `connector` token the owner's push subscriptions, so the
+ * connector can send the operator's alerts to them directly.
  */
 export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorService): void {
   const mayAct = (request: RouteRequest, userId: number): void => {
@@ -115,6 +116,13 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
     return request.tokenScope === 'connector'
       ? users
       : users.filter((user) => user.id === request.user?.id);
+  });
+
+  routes.get('/api/connector/operator-devices', { config }, async (request) => {
+    if (request.tokenScope !== 'connector') {
+      throw ApiError.forbidden('connector_scope_required', 'Only a connector token reads these');
+    }
+    return service.operatorDevices();
   });
 
   routes.get<{ Params: { id: number } }>(

@@ -10,7 +10,7 @@ import { retryDelay } from './retryDelay.js';
 /**
  * Asks the cloud who has a Jellyfin account and queues a sync for each of them, now and then every `intervalMs`, in
  * case a webhook was lost. When the cloud cannot be reached it tries again after 1, 5, 15 and then every 60 minutes,
- * and reports a run of failures once.
+ * and reports a run of failures once. Each pass that reaches the cloud also calls `onReachable`, which must not throw.
  */
 export class FullPass {
   private failures = 0;
@@ -27,6 +27,7 @@ export class FullPass {
     private readonly intervalMs: number,
     private readonly burstGapMs: number = 0,
     private readonly now: () => number = Date.now,
+    private readonly onReachable?: () => Promise<void>,
   ) {
     this.alert = new FailureAlert(notifier, 'the pass over every user');
   }
@@ -85,6 +86,7 @@ export class FullPass {
     let delay = this.intervalMs;
     try {
       await this.queueUsers();
+      await this.onReachable?.();
       this.failures = 0;
       await this.alert.recovered();
     } catch (error) {

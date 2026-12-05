@@ -16,16 +16,16 @@ const BASE_ENV = {
   SYNC_WEBHOOK_SECRET: 'a-long-enough-secret',
 };
 const USAGE_ENV = { CLOUDFLARE_USAGE_TOKEN: 'tok_secret', CLOUDFLARE_ACCOUNT_ID: 'abc123' };
-const NTFY = { url: 'http://ntfy.test', topic: 'servidor' };
+const VAPID = { publicKey: 'p', privateKey: 'k', subject: 'mailto:ops@example.test' };
 
-function start(env: Record<string, string | undefined>, withNtfy = true) {
+function start(env: Record<string, string | undefined>, withVapid = true) {
   const dataDir = mkdtempSync(join(tmpdir(), 'connector-usage-'));
   const { config } = loadConnectorConfig({ ...BASE_ENV, CONNECTOR_DATA_DIR: dataDir }, dataDir);
   const logs: string[] = [];
   const logger = { info: (m: string) => logs.push(m), error: (m: string) => logs.push(m) };
   const stop = runConnector(
     config!,
-    { port: 0, host: '127.0.0.1', ntfy: withNtfy ? NTFY : undefined },
+    { port: 0, host: '127.0.0.1', vapid: withVapid ? VAPID : undefined },
     () => ({}) as SyncSources,
     logger,
     undefined,
@@ -48,7 +48,7 @@ describe('connector Cloudflare usage alerts', () => {
     return fetchMock;
   }
 
-  it('starts the usage scheduler when the token, the account id and ntfy are set', async () => {
+  it('starts the usage scheduler when the token, the account id and Web Push are set', async () => {
     const fetchMock = stubFetch();
     const { stop, logs } = start({
       ...USAGE_ENV,
@@ -78,7 +78,7 @@ describe('connector Cloudflare usage alerts', () => {
     }
   });
 
-  it('does not start it without ntfy and says so', async () => {
+  it('does not start it without VAPID settings and says so', async () => {
     const fetchMock = stubFetch();
     const { stop, logs } = start(USAGE_ENV, false);
     try {

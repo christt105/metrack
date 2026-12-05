@@ -42,7 +42,7 @@ Without all three, push is off: `GET /api/push` answers `configured: false`, the
 
 Every user turns notifications on per device under Settings, Connections, "Release alerts": the button asks the browser for permission only when it is clicked, subscribes the device and registers it (`POST /api/push/subscriptions`). A notification goes to all of a user's devices, at most 10 per user, and each one costs one request to its push service. The panel lists the devices (browser and system, added, last delivered), removes one, and sends a test notification to all of them. Brave on Android needs its "Use Google Services for Push Messaging" setting on; iPhone only receives Web Push for sites added to the home screen. The subscriptions are device secrets: they are not part of the account export.
 
-The instance topic of `NTFY_URL` and `NTFY_TOPIC` is separate and unchanged: the operator's own alerts (failed backups, the connector's runs of failures, Cloudflare usage) still go to ntfy. Users no longer have an ntfy topic: the failures of a user's own sync or vault mirror at home reach them as push notifications too, or are only logged when they have no device.
+The operator's own alerts (failed backups, the connector's runs of failures, Cloudflare usage) also go as Web Push, to the owner only and straight from the process that raises them, not through the Worker ([connector.md](connector.md#operator-alerts)). Users no longer have an ntfy topic: the failures of a user's own sync or vault mirror at home reach them as push notifications too, or are only logged when they have no device.
 
 ## Cloudflare usage alerts
 

@@ -20,7 +20,7 @@ const TMDB = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p/original';
 
 /**
- * The full API with the routes `createTestApi` leaves out (auth, backups, the connector, the ntfy topic) switched
+ * The full API with the routes `createTestApi` leaves out (auth, backups, the connector) switched
  * on, signing each request in as the user named by its `x-test-user` header.
  */
 export async function createIsolationApi(): Promise<{

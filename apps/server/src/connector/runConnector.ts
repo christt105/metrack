@@ -2,7 +2,8 @@ import { serve } from '@hono/node-server';
 import { WebhookSecret } from '../api/WebhookSecret.js';
 import type { Config } from '../config/Config.js';
 import type { Logger } from '../notify/Logger.js';
-import { createNotifier } from '../notify/createNotifier.js';
+import { LogNotifier } from '../notify/LogNotifier.js';
+import { WebPushSender } from '../push/WebPushSender.js';
 import { TimerScheduler } from '../jobs/TimerScheduler.js';
 import type { SyncSources } from '../sync/SyncSources.js';
 import { ReleaseWatchScheduler } from '../alerts/ReleaseWatchScheduler.js';
@@ -22,6 +23,9 @@ import { CloudClient } from './CloudClient.js';
 import type { ConnectorConfig } from './ConnectorConfig.js';
 import { ConnectorQueue } from './ConnectorQueue.js';
 import { ConnectorReleaseAlerts } from './ConnectorReleaseAlerts.js';
+import { OperatorDeviceStore } from './OperatorDeviceStore.js';
+import { OperatorPushNotifier } from './OperatorPushNotifier.js';
+import { refreshOperatorDevices } from './refreshOperatorDevices.js';
 import { ConnectorStateStore } from './ConnectorStateStore.js';
 import { createConnectorApp } from './createConnectorApp.js';
 import { describeUserSync } from './describeUserSync.js';
@@ -31,18 +35,25 @@ import { UserSync } from './UserSync.js';
 /**
  * Starts the connector: the webhook endpoint, the queue of pending syncs and the periodic pass over every user.
  * Returns a function that stops the HTTP server and the alert timers; the timers do not keep the process alive.
- * `env` supplies the Cloudflare usage alert settings.
+ * `env` supplies the Cloudflare usage alert settings. Operator alerts go as Web Push straight from here to the owner's
+ * devices, which the cloud lists and the connector caches; without `app.vapid` they are only logged.
  */
 export function runConnector(
   config: ConnectorConfig,
-  app: Pick<Config, 'port' | 'host' | 'ntfy'>,
+  app: Pick<Config, 'port' | 'host' | 'vapid'>,
   sources: (jellyfinUser: string) => SyncSources,
   logger: Logger,
   tmdb?: TmdbClient,
   env: Record<string, string | undefined> = process.env,
 ): () => void {
   const cloud = new CloudClient(config.cloudUrl, config.token);
-  const notifier = createNotifier(app.ntfy, logger);
+  const devices = new OperatorDeviceStore(config.dataDir);
+  const notifier = new OperatorPushNotifier(
+    devices,
+    app.vapid && new WebPushSender(app.vapid, logger),
+    new LogNotifier(logger),
+    logger,
+  );
   const scheduler = new TimerScheduler();
   const store = new ConnectorStateStore(config.dataDir);
   const sync = new UserSync(cloud, sources, config.sync.timeZone, logger);
@@ -68,6 +79,8 @@ export function runConnector(
     scheduler,
     config.passIntervalMs,
     config.sync.webhookDelayMs,
+    undefined,
+    () => refreshOperatorDevices(cloud, devices, logger),
   );
   if (config.cloudBackup) {
     const backup = createCloudBackup(config.cloudBackup);
@@ -106,12 +119,17 @@ export function runConnector(
     if (config.cloudImageVariants) logger.info('cloud image variants on: after each cloud backup');
   }
   const alertScheduler = startReleaseAlerts(config, cloud, tmdb, logger);
-  const usageScheduler = createCloudflareUsageScheduler(env, app.ntfy, config.dataDir, logger);
+  const usageScheduler = createCloudflareUsageScheduler(
+    env,
+    app.vapid && notifier,
+    config.dataDir,
+    logger,
+  );
   if (usageScheduler) {
     usageScheduler.start();
     const usage = loadCloudflareUsageConfig(env);
     logger.info(
-      `cloudflare usage alerts on: every 15 minutes, warning at ${usage?.warnPercent}% and critical at ${usage?.criticalPercent}% of the free plan, to ${app.ntfy?.url}`,
+      `cloudflare usage alerts on: every 15 minutes, warning at ${usage?.warnPercent}% and critical at ${usage?.criticalPercent}% of the free plan, as Web Push to the owner`,
     );
   }
   const server = serve({

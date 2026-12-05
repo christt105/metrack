@@ -25,6 +25,8 @@ import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
 import type { ReleaseState } from '../alerts/ReleaseState.js';
 import { ApiError } from '../api/ApiError.js';
+import type { OperatorDevice } from '../push/OperatorDevice.js';
+import { OWNER_ID } from '../users/OWNER_ID.js';
 import { assertPlanOwned } from './assertPlanOwned.js';
 import type { ConnectorServiceDeps } from './ConnectorServiceDeps.js';
 import { loadPlanTitles } from './loadPlanTitles.js';
@@ -85,6 +87,18 @@ export class ConnectorService {
       id,
       name: names.get(id) ?? '',
     }));
+  }
+
+  /** The owner's push subscriptions with their keys, for the connector to send operator alerts to directly. */
+  operatorDevices(): Promise<OperatorDevice[]> {
+    return this.deps.scope.run(OWNER_ID, async () =>
+      (await this.deps.subscriptions.list()).map(({ id, endpoint, p256dh, auth }) => ({
+        id,
+        endpoint,
+        p256dh,
+        auth,
+      })),
+    );
   }
 
   /** The user's followed titles with a TMDB id, and their recorded alert keys, one read each. */

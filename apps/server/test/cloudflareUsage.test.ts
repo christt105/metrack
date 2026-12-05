@@ -12,6 +12,7 @@ import { loadCloudflareUsageConfig } from '../src/cloudflare-usage/loadCloudflar
 import type { UsageMetricKey } from '../src/cloudflare-usage/UsageMetricKey.js';
 import type { UsageSample } from '../src/cloudflare-usage/UsageSample.js';
 import { UsageStateStore } from '../src/cloudflare-usage/UsageStateStore.js';
+import { RecordingNotifier } from './support/RecordingNotifier.js';
 
 const logger = { info: vi.fn(), error: vi.fn() };
 const env = { CLOUDFLARE_USAGE_TOKEN: 'tok_secret', CLOUDFLARE_ACCOUNT_ID: 'abc123' };
@@ -248,7 +249,7 @@ describe('CloudflareUsageMonitor', () => {
     });
   });
 
-  it('retries when ntfy did not accept the alert', async () => {
+  it('retries when the notifier did not accept the alert', async () => {
     const h = harness();
     h.notify.mockResolvedValueOnce(false);
     h.read.mockResolvedValue(sample({ workerRequests: 80_000 }));
@@ -376,20 +377,20 @@ describe('CloudflareUsageScheduler', () => {
 });
 
 describe('createCloudflareUsageScheduler', () => {
-  const ntfy = { url: 'http://ntfy.local', topic: 't' };
+  const notifier = new RecordingNotifier();
 
   it('is off without the env vars', () => {
-    expect(createCloudflareUsageScheduler({}, ntfy, tmpdir(), logger)).toBeUndefined();
+    expect(createCloudflareUsageScheduler({}, notifier, tmpdir(), logger)).toBeUndefined();
   });
 
-  it('warns once and stays off without an owner ntfy target', () => {
+  it('warns once and stays off without an operator notifier', () => {
     logger.info.mockClear();
     expect(createCloudflareUsageScheduler(env, undefined, tmpdir(), logger)).toBeUndefined();
     expect(logger.info).toHaveBeenCalledTimes(1);
   });
 
-  it('is on with the token, the account and ntfy', () => {
-    expect(createCloudflareUsageScheduler(env, ntfy, tmpdir(), logger)).toBeInstanceOf(
+  it('is on with the token, the account and a notifier', () => {
+    expect(createCloudflareUsageScheduler(env, notifier, tmpdir(), logger)).toBeInstanceOf(
       CloudflareUsageScheduler,
     );
   });
