@@ -7,4 +7,5 @@ export const ISOLATION_ADMIN_ONLY: Readonly<Record<string, unknown>> = {
   'GET /api/backups': undefined,
   'POST /api/backups': undefined,
   'POST /api/images/cleanup': undefined,
+  'GET /api/connector/operator-devices': undefined,
 };

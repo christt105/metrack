@@ -2,7 +2,6 @@ import type { BackupConfig } from '../backup/BackupConfig.js';
 import type { ImageLimits } from '../images/ImageLimits.js';
 import type { AlertsConfig } from './AlertsConfig.js';
 import type { GoogleLoginConfig } from './GoogleLoginConfig.js';
-import type { NtfyConfig } from '../notify/NtfyConfig.js';
 import type { VapidConfig } from '../push/VapidConfig.js';
 import type { IgdbClientOptions } from '../providers/igdb/IgdbClientOptions.js';
 import type { HardcoverClientOptions } from '../providers/hardcover/HardcoverClientOptions.js';
@@ -32,9 +31,7 @@ export interface Config {
   backup: BackupConfig;
   images: ImageLimits;
   alerts: AlertsConfig;
-  /** Instance alerts, such as failed backups. */
-  ntfy?: NtfyConfig;
-  /** Signs Web Push notifications (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT); without it push is off. */
+  /** Signs Web Push notifications, the operator's alerts included (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT); without it push is off. */
   vapid?: VapidConfig;
   /** Address the public pages and their feed are reached at; the visitor's own address when unset. */
   publicUrl: string | null;

@@ -45,7 +45,7 @@ import { createBackupJob } from './backup/createBackupJob.js';
 import { BackupScheduler } from './backup/BackupScheduler.js';
 import { createBackupService } from './backup/createBackupService.js';
 import { createCloudflareUsageScheduler } from './cloudflare-usage/createCloudflareUsageScheduler.js';
-import { createNotifier } from './notify/createNotifier.js';
+import { createOwnerPushNotifier } from './push/createOwnerPushNotifier.js';
 import { MigrationRunner } from './storage/MigrationRunner.js';
 import { migrations } from './storage/migrations/index.js';
 import { createSteamServices } from './steam/createSteamServices.js';
@@ -68,7 +68,6 @@ const fetchForServer: typeof fetch = fakeProviders
       Promise.reject(new Error(`Network access is disabled in fake provider mode: ${request}`))
   : fetch;
 const logger = { info: console.log, error: console.error };
-const notifier = createNotifier(config.ntfy, logger);
 const db = openDatabase(join(config.dataDir, 'metrack.db'));
 const migrationRunner = new MigrationRunner(db, migrations);
 const schemaVersion = migrationRunner.run();
@@ -79,6 +78,7 @@ await seedOwnerSettings(repositories.settings, process.env, logger);
 const pushSender = config.vapid && new WebPushSender(config.vapid, logger, fetchForServer);
 const pushNotifierFor = (userId: number): PushNotifier =>
   new PushNotifier(userId, repositories.pushSubscriptions, scope, pushSender, logger);
+const notifier = createOwnerPushNotifier(repositories.pushSubscriptions, scope, pushSender, logger);
 const jobs = new UserJobContext({
   timer: new TimerScheduler(),
   scope,
@@ -260,7 +260,7 @@ const gameArtworkScheduler = gameArtwork
   : undefined;
 const cloudflareUsageScheduler = createCloudflareUsageScheduler(
   process.env,
-  config.ntfy,
+  config.vapid && notifier,
   config.dataDir,
   logger,
 );

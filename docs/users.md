@@ -10,7 +10,7 @@ Dev login is only safe on a trusted local network, so until there is a real sign
 
 ### Per-user settings
 
-The background jobs run once for each user whose settings enable them, each as that user, so a job only reads and writes its user's library: the Jellyfin sync reads that user's Jellyfin account, release alerts watch what that user follows and go to their devices as Web Push notifications, and the vault mirror writes their notes into their folder. The instance keeps the connections and credentials (Jellyfin and Jellystat, the ntfy server of the operator's own alerts, the VAPID keys of Web Push, the Cloudflare account, the site template); a user's settings only say what to act on:
+The background jobs run once for each user whose settings enable them, each as that user, so a job only reads and writes its user's library: the Jellyfin sync reads that user's Jellyfin account, release alerts watch what that user follows and go to their devices as Web Push notifications, and the vault mirror writes their notes into their folder. The instance keeps the connections and credentials (Jellyfin and Jellystat, the VAPID keys of Web Push, the Cloudflare account, the site template); a user's settings only say what to act on:
 
 | Setting            | Enables                             | Starts from (user 1)       |
 | ------------------ | ----------------------------------- | -------------------------- |

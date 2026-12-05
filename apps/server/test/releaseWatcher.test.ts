@@ -110,7 +110,6 @@ describe('ReleaseWatcher', () => {
         message: 'Releases tomorrow (2026-10-23)',
         options: {
           priority: 'default',
-          tags: ['calendar'],
           url: `/seasons/${created?.id}`,
           tag: `season-${created?.id}-releases_tomorrow`,
           imageUrl: 'https://image.tmdb.org/t/p/w500/lupin.jpg',
@@ -365,7 +364,6 @@ describe('ReleaseWatcher', () => {
         message: 'Releases tomorrow (2026-10-23)',
         options: {
           priority: 'default',
-          tags: ['calendar'],
           url: `/movies/${movie.id}`,
           tag: `movie-${movie.id}-releases_tomorrow`,
         },

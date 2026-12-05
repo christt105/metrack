@@ -42,7 +42,6 @@ export class BackupJob {
       this.failing = false;
       await this.notifier.notify('metrack backup recovered', `backup ${info.name} created`, {
         priority: 'default',
-        tags: ['white_check_mark'],
       });
     }
     await this.copy();
@@ -68,7 +67,6 @@ export class BackupJob {
       this.copyFailing = false;
       await this.notifier.notify('metrack backup copy recovered', 'the backup copy is up to date', {
         priority: 'default',
-        tags: ['white_check_mark'],
       });
     }
   }

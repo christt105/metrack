@@ -27,7 +27,6 @@ export class FailureAlert {
     this.alerted = false;
     await this.notifier.notify(`metrack connector: ${this.label} recovered`, 'It works again.', {
       priority: 'default',
-      tags: ['white_check_mark'],
     });
   }
 }

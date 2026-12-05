@@ -15,6 +15,7 @@ import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
 import type { ReleaseState } from '../alerts/ReleaseState.js';
 import type { FetchFn } from '../http/FetchFn.js';
+import type { OperatorDevice } from '../push/OperatorDevice.js';
 import { CloudError } from './CloudError.js';
 
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -47,6 +48,10 @@ export class CloudClient {
 
   alertUsers(): Promise<AlertUser[]> {
     return this.request('GET', '/alert-users');
+  }
+
+  operatorDevices(): Promise<OperatorDevice[]> {
+    return this.request('GET', '/operator-devices');
   }
 
   releaseState(userId: number): Promise<ReleaseState> {
