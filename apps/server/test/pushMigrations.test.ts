@@ -3,6 +3,7 @@ import { Miniflare } from 'miniflare';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MigrationRunner } from '../src/storage/MigrationRunner.js';
 import { migrations } from '../src/storage/migrations/index.js';
+import { LATEST_SCHEMA_VERSION } from './support/latestSchemaVersion.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
 
 const SEED = `
@@ -49,7 +50,7 @@ describe('push subscription migration', () => {
       migrations.filter(({ version }) => version <= 41),
     ).run();
     db.exec(SEED);
-    expect(new MigrationRunner(db, migrations).run()).toBe(42);
+    expect(new MigrationRunner(db, migrations).run()).toBe(LATEST_SCHEMA_VERSION);
     await check(async (sql) => db.prepare(sql).all());
     db.exec(
       "INSERT INTO push_subscription (user_id, endpoint, p256dh, auth, created_at) VALUES (7, 'https://p/a', 'k', 'a', 't')",

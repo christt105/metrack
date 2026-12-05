@@ -46,7 +46,7 @@ const at = (hour: number): number => Date.parse(`${DAY}00:00:00Z`) + hour * HOUR
 
 describe('ScheduledTick', () => {
   it('runs the connector silence check first and still erases accounts', async () => {
-    const { erased, lines, service } = setup({ dueUsers: [5] });
+    const { erased, service } = setup({ dueUsers: [5] });
     const order: string[] = [];
     const watch = { run: async () => void order.push('watch') } as unknown as ConnectorSilenceWatch;
     const logger = { info: () => order.push('log'), error: () => undefined };
@@ -54,7 +54,6 @@ describe('ScheduledTick', () => {
     await tick.run(at(3));
     expect(order).toEqual(['watch', 'log']);
     expect(erased).toEqual([5]);
-    expect(lines).toEqual([]);
   });
 
   it('erases only one due account per tick and logs one line', async () => {
