@@ -35,8 +35,8 @@ export interface Config {
   vapid?: VapidConfig;
   /** Address the public pages and their feed are reached at; the visitor's own address when unset. */
   publicUrl: string | null;
-  /** Where the privacy page says to write about one's data. */
-  contactEmail: string;
+  /** Where the privacy page says to write about one's data; none when unset. */
+  contactEmail: string | null;
   /** Address of the web app, for the link back from each mirrored note. */
   mirrorWebUrl: string | null;
 }

@@ -26,11 +26,11 @@ describe('privacy page', () => {
     );
     expect(body).toContain('privacy@example.test');
     expect(body).toContain('7 days');
-    expect(body).toContain('14 on the second disk');
+    expect(body).toContain('runs on Cloudflare');
     for (const credit of ['IGDB', 'Twitch', 'Open Library', 'SteamGridDB', 'Steam', 'TheTVDB']) {
       expect(body).toContain(credit);
     }
-    expect(body).toContain('/api/account/export');
+    expect(body).toContain('/api/account/export/data');
   });
 
   it('follows the visitor: Spanish by default and for Spanish browsers, English when asked first', async () => {

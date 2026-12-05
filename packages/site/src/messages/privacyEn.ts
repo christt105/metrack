@@ -1,6 +1,10 @@
 /** The English privacy page body. */
-export const privacyEn = (email: string, tmdbLogo: string): string =>
-  `<main>
+export const privacyEn = (email: string | null, tmdbLogo: string): string => {
+  const contact =
+    email === null
+      ? '<p>For questions or requests about your data, contact the person who runs this instance of metrack.</p>'
+      : `<p>For questions or requests about your data, write to <a href="mailto:${email}">${email}</a>.</p>`;
+  return `<main>
 <h1>Privacy</h1>
 <p>metrack is a personal media tracker for movies, series, games and books. This page says what it keeps about you and what you can do with it.</p>
 
@@ -8,7 +12,8 @@ export const privacyEn = (email: string, tmdbLogo: string): string =>
 <ul>
 <li>Your account: a name and, if one was given when the account was created, an email address. If you sign in with Google, the identifier of your Google account is stored too. If you joined through an invitation link, the email address Google verified for your Google account is stored as well, together with the invitation you used, so the owner can tell who each account belongs to; your email address is also used to find your account when you sign in. Google sign-in creates an account only for an invitation link that is still valid.</li>
 <li>What you track: titles with their status, dates, ratings, reviews, notes, tags and the edits you made to them, plus the titles you follow for release alerts and the alerts already sent.</li>
-<li>Your settings: your public page handle and whether the page is on, and the Jellyfin account name, notification topic and similar fields the owner may have set for you.</li>
+<li>Your settings: your public page handle and whether the page is on, the language, and the Jellyfin account name and similar fields the owner may have set for you.</li>
+<li>Your notification devices, if you turn on push notifications: for each browser or device, the address and keys its push service gave metrack to reach it, a short description of the browser, and the dates it was added and last used.</li>
 <li>Your API tokens: name, access level and dates. Only a one-way hash of each token is stored.</li>
 <li>Your sign-in sessions, kept in a cookie that only keeps you signed in. There is no advertising, analytics or tracking.</li>
 <li>Images you uploaded.</li>
@@ -16,23 +21,24 @@ export const privacyEn = (email: string, tmdbLogo: string): string =>
 <p>The information about each title (name, synopsis, cast, release dates, standard covers) comes from public providers and sits in a catalog shared by everyone; it is not personal data. If you switch your public page on, your library, ratings and public reviews are visible at <code>/u/&lt;handle&gt;/</code> to anyone with the address, and that page is off until you turn it on.</p>
 
 <h2>Where</h2>
-<p>Today metrack runs on a server at the home of the person who operates it, with backups on that server and on a second disk in the same place. The operator plans to move it to Cloudflare; this page will be updated when that happens.</p>
+<p>metrack runs on Cloudflare. A Cloudflare Worker serves the website and the API, your data sits in a Cloudflare D1 database, and the images you upload sit in a Cloudflare R2 bucket.</p>
+<p>The person who operates metrack also runs a small program at home, next to their own Jellyfin and Jellystat servers, to keep your tracking in step with what you played there. It only works for accounts that have a Jellyfin account name set. It reads which titles and episodes you played and when, compares them with your tracking, and sends only the resulting changes (watched status and dates) to metrack. The operator may also keep daily copies of the database and the images at home, see below.</p>
 
 <h2>Why</h2>
 <p>Only to run the tracker for you. Nothing is sold or shared for advertising. When you search for or add a title, its name and identifiers are sent to the data providers listed below. Covers from TMDB, Steam and IGDB are loaded by your browser straight from their servers, which therefore see your IP address.</p>
 
 <h2>Your data</h2>
 <ul>
-<li>Export: Settings has a button that downloads a ZIP with all your data as JSON and the images you own. The same ZIP is available from the API at <code>GET /api/account/export</code>.</li>
+<li>Export: Settings has a button that downloads a ZIP with all your data as JSON and the images you own. Your data as JSON is also available from the API at <code>GET /api/account/export/data</code>, with a session or an API token.</li>
 <li>Delete: Settings has a button to delete your account, confirmed by typing your handle or the word <em>delete</em>. Deleting needs the browser session; an API token cannot do it.</li>
 </ul>
 <p>Deleting is not immediate. Your request waits 7 days; if you sign in during that time you see a notice and can cancel. After that, your account and everything personal in it is erased, including the images only you owned. Items you added by hand to the catalog (fan games and similar) are not deleted: they stay and pass to the owner of the instance. The shared catalog entries from providers stay too.</p>
 
 <h2>How long it is kept</h2>
-<p>Your data stays while your account exists, plus the 7 days between asking for deletion and its erasure. Backups are taken daily; 14 are kept on the server and 14 on the second disk, so what you deleted disappears from the backups once they rotate, about 14 days after the erasure and about 21 days after your request.</p>
+<p>Your data stays while your account exists, plus the 7 days between asking for deletion and its erasure. After the erasure it can still be in two kinds of copy. Cloudflare D1 keeps a recovery history of the database for 7 days. The operator may also keep daily copies of the database at home; by default the newest 14 are kept and older ones are deleted, so what you deleted leaves them about 14 days after the erasure at most (about 21 days after your request). The number of copies kept is set by the operator.</p>
 
 <h2>Contact</h2>
-<p>For questions or requests about your data, write to <a href="mailto:${email}">${email}</a>.</p>
+${contact}
 
 <h2>Credits</h2>
 <p><a href="https://www.themoviedb.org" rel="noopener"><img src="${tmdbLogo}" alt="TMDB" height="16"></a> This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
@@ -43,3 +49,4 @@ export const privacyEn = (email: string, tmdbLogo: string): string =>
 <li>Some series artwork comes from <a href="https://thetvdb.com/" rel="noopener">TheTVDB</a>. Metadata provided by TheTVDB; please consider adding missing information or subscribing.</li>
 </ul>
 </main>`;
+};

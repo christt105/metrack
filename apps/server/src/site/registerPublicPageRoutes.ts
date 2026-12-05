@@ -44,8 +44,8 @@ export interface PublicPageDeps {
   renderCache?: PublicRenderCache;
   /** Address the feed links to; the visitor's own address when unset. */
   publicUrl: string | null;
-  /** Where the privacy page says to write about one's data. */
-  contactEmail: string;
+  /** Where the privacy page says to write about one's data; none when unset. */
+  contactEmail: string | null;
 }
 
 const ID = /^[1-9]\d{0,9}$/;

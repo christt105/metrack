@@ -169,9 +169,9 @@ describe('renderNotFound and renderPrivacy', () => {
     expect(es).toContain('<title>Privacidad</title>');
     expect(es).toContain('a&amp;b@example.com');
     expect(es).toContain('la dirección de correo que Google verificó para tu cuenta de Google');
-    expect(es).toContain('/api/account/export');
+    expect(es).toContain('/api/account/export/data');
     expect(es).toContain('7 días');
-    expect(es).toContain('14 en el segundo disco');
+    expect(es).toContain('funciona en Cloudflare');
     expect(es).toContain('<em>delete</em>');
     expect(es).toContain(
       'This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
@@ -184,6 +184,16 @@ describe('renderNotFound and renderPrivacy', () => {
     expect(tags(es)).toEqual(
       tags(renderPrivacy({ contactEmail: 'a&b@example.com' }, englishMessages)),
     );
+  });
+});
+
+describe('the privacy page without a contact address', () => {
+  it('says the same in both languages and has no mailto link', () => {
+    const es = renderPrivacy({ contactEmail: null });
+    const en = renderPrivacy({ contactEmail: null }, englishMessages);
+    expect(es).toContain('contacta con la persona que gestiona esta instancia de metrack');
+    expect(es).not.toContain('mailto:');
+    expect(en).not.toContain('mailto:');
   });
 });
 
