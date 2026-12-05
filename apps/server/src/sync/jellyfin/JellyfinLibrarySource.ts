@@ -15,7 +15,15 @@ function playedAtOf(item: JellyfinItem): { playedAt?: string } {
   return playedAt ? { playedAt } : {};
 }
 
-function toEpisode(item: JellyfinItem): LibraryEpisode {
+function alternatesOf(
+  item: JellyfinItem,
+  sources: ReadonlyMap<string, string[]>,
+): { alternateIds?: string[] } {
+  const alternateIds = (sources.get(item.Id) ?? []).filter((id) => id !== item.Id);
+  return alternateIds.length > 0 ? { alternateIds } : {};
+}
+
+function toEpisode(item: JellyfinItem, sources: ReadonlyMap<string, string[]>): LibraryEpisode {
   return {
     jellyfinId: item.Id,
     number: item.IndexNumber ?? null,
@@ -23,6 +31,7 @@ function toEpisode(item: JellyfinItem): LibraryEpisode {
     airDate: dateOf(item.PremiereDate),
     runtimeSeconds: ticksToSeconds(item.RunTimeTicks),
     available: item.LocationType !== 'Virtual',
+    ...alternatesOf(item, sources),
     played: item.UserData?.Played === true,
     ...playedAtOf(item),
     tvdbId: providerId(item, 'Tvdb'),
@@ -35,12 +44,15 @@ export class JellyfinLibrarySource implements LibrarySource {
   constructor(private readonly client: JellyfinClient) {}
 
   async load(): Promise<Library> {
-    const movies = (await this.client.listMovies()).map((item) => ({
+    const movieItems = await this.client.listMovies();
+    const movieSources = await this.sourcesOf(movieItems);
+    const movies = movieItems.map((item) => ({
       jellyfinId: item.Id,
       title: item.Name ?? '',
       year: item.ProductionYear ?? null,
       tmdbId: providerId(item, 'Tmdb'),
       runtimeSeconds: ticksToSeconds(item.RunTimeTicks),
+      ...alternatesOf(item, movieSources),
       played: item.UserData?.Played === true,
       ...playedAtOf(item),
     }));
@@ -63,6 +75,7 @@ export class JellyfinLibrarySource implements LibrarySource {
       this.client.listSeasons(seriesId),
       this.client.listEpisodes(seriesId),
     ]);
+    const sources = await this.sourcesOf(episodes);
     return seasons.flatMap((season) =>
       season.IndexNumber === null || season.IndexNumber === undefined
         ? []
@@ -71,9 +84,17 @@ export class JellyfinLibrarySource implements LibrarySource {
               jellyfinId: season.Id,
               number: season.IndexNumber,
               title: null,
-              episodes: episodes.filter((e) => e.SeasonId === season.Id).map(toEpisode),
+              episodes: episodes
+                .filter((e) => e.SeasonId === season.Id)
+                .map((e) => toEpisode(e, sources)),
             },
           ],
+    );
+  }
+
+  private sourcesOf(items: readonly JellyfinItem[]): Promise<Map<string, string[]>> {
+    return this.client.listMediaSourceIds(
+      items.filter((item) => (item.MediaSourceCount ?? 1) > 1).map((item) => item.Id),
     );
   }
 }

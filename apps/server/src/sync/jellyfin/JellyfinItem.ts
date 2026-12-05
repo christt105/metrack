@@ -10,6 +10,8 @@ export interface JellyfinItem {
   ParentIndexNumber?: number | null;
   SeasonId?: string;
   LocationType?: string;
+  MediaSourceCount?: number;
+  MediaSources?: { Id: string }[];
   ProviderIds?: Record<string, string>;
   UserData?: { Played?: boolean; LastPlayedDate?: string | null };
 }

@@ -7,6 +7,8 @@ export interface LibraryEpisode {
   airDate: string | null;
   runtimeSeconds: number | null;
   available: boolean;
+  /** Ids of the other versions of the item (files in the same folder grouped under it); playback of one of them counts for the item. */
+  alternateIds?: readonly string[];
   /** Whether the tracked account has the episode marked as played. */
   played?: boolean;
   /** When the tracked account last played or marked the episode (ISO timestamp). */

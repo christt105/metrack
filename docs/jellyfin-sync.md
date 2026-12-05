@@ -2,6 +2,8 @@
 
 The service can compare what was played in Jellyfin with the tracking. The structure (seasons, episodes, provider ids) comes from the Jellyfin API and the dates from Jellystat's `jf_playback_activity` table, read directly from its Postgres database in a read-only session. Jellyfin 12 only accepts the `Authorization: MediaBrowser Token="..."` header, which is what the client sends. Jellystat only records real playback, so items marked as watched by hand never show up. Syncing is off unless the four required variables are set, and then runs for each user with a Jellyfin account in their settings (`jellyfinUser`, see [Per-user settings](users.md#per-user-settings)); a user without one is never synced, so nobody's viewings are read for them.
 
+When a movie or episode has several versions (files such as `X - [1080p].mkv` and `X - [4K].mkv` in one folder), Jellyfin groups them under one item and every other version is a media source with its own id, and Jellystat records the id of the version that was played. The library lists the ids of the other versions (`alternateIds`: the media source ids different from the item id, read for the items that report more than one media source, in batches, so the whole listing stays light) and the planner attributes playback of any version, the account's own and the companions', to the item itself.
+
 | Variable                                     | Default                   | Meaning                                             |
 | -------------------------------------------- | ------------------------- | --------------------------------------------------- |
 | `JELLYFIN_URL`, `JELLYFIN_TOKEN`             | required                  | Jellyfin address and an API key                     |
