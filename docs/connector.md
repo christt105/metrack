@@ -106,6 +106,8 @@ In Jellyfin, install the Webhook plugin and add a Generic destination: URL `http
 - Items marked as played by hand: Jellystat only records real playback, so an episode or movie the user marked as played in Jellyfin without playing it has no playback of their own. With `SYNC_COMPANION_ACCOUNTS` set, such an item gets the latest day on which one of those accounts played it completely (90 % of its runtime within that day) in the 7 days up to and including the day of the mark (`LastPlayedDate` of the user's Jellyfin data); if there is none, an episode counts as watched with no date, like any viewing the user marked in metrack without a date, and a movie is left alone because a movie needs a date to be completed. An item with any playback of the user's own is never affected. The window and the 90 % are constants (`COMPANION_WINDOW_DAYS`, `WATCHED_FRACTION`). Passes are idempotent: an existing viewing, dated or not, is never duplicated or overwritten by this, and an undated one is not turned into a rewatch. `connector report --verbose` prints how many items were dated from a companion and how many stayed undated.
 - Ratings, reviews, notes and images are never sent or touched; the cloud only accepts tracking fields and external ids.
 
+The Worker's hourly tick warns the owner by Web Push when no connector token has been used for 13 hours (the server at home is probably down), once per outage, and sends a notice when the connector is back (see [worker.md](worker.md#scheduled-tick)).
+
 ## 6. Command line
 
 ```sh
