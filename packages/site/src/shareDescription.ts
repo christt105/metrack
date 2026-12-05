@@ -35,10 +35,10 @@ function achievements(entry: PublicEntry, messages: SiteMessages): string | null
 /** The same facts the page header shows (type, status, rating, finish date, achievements) as one line of plain text. */
 export function shareFacts(entry: PublicEntry, messages: SiteMessages): string {
   const type = themeType(entry.kind);
-  const status = entryStatus(entry);
+  const status = entry.status === null ? null : entryStatus(entry);
   const parts = [
     messages.typeLabels[type],
-    entry.kind === 'series' ? null : (messages.statusLabels[status] ?? status),
+    status === null ? null : (messages.statusLabels[status] ?? status),
     rating(entry, messages),
     entry.finishedAt === null ? null : formatDate(entry.finishedAt, messages),
     achievements(entry, messages),

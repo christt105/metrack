@@ -85,7 +85,7 @@ function seriesEntry(series: Series): PublicEntry {
     id: series.id,
     title: series.title,
     slug: series.slug,
-    status: 'planned',
+    status: null,
     review: series.review,
     cover: series.cover,
     banner: series.banner,

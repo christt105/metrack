@@ -33,7 +33,7 @@ export function renderIndex(library: Library): string {
       type: themeType(entry.kind),
       image: coverSrc(entry.cover, library.handle, 'cover'),
       banner: imageSrc(entry.banner, library.handle, 'banner'),
-      status: entry.status,
+      status: entry.status ?? 'planned',
     }));
   return JSON.stringify(items);
 }
