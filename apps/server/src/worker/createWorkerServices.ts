@@ -1,3 +1,4 @@
+import { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
 import { AccountDeletionService } from '../account/AccountDeletionService.js';
 import { createEditServices } from '../api/createEditServices.js';
 import { SteamGridDbImageProvider } from '../artwork/SteamGridDbImageProvider.js';
@@ -12,9 +13,11 @@ import { FakeMovieProvider } from '../providers/FakeMovieProvider.js';
 import { createProviderRegistry } from '../providers/createProviderRegistry.js';
 import { IgdbClient } from '../providers/igdb/IgdbClient.js';
 import { SteamGridDbClient } from '../providers/steamgriddb/SteamGridDbClient.js';
+import { D1ConnectorSilenceRepository } from '../storage/d1/D1ConnectorSilenceRepository.js';
 import { createD1Repositories } from '../storage/d1/createD1Repositories.js';
 import { createSteamServices } from '../steam/createSteamServices.js';
 import { IgdbGameProvider } from '../titles/IgdbGameProvider.js';
+import { OWNER_ID } from '../users/OWNER_ID.js';
 import { AsyncUserScope } from '../users/AsyncUserScope.js';
 import { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
 import { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
@@ -130,6 +133,16 @@ export function createWorkerServices(
     now,
   );
   const pushSender = config.vapid && new WebPushSender(config.vapid, logger, fetchForWorker, now);
+  const pushNotifierFor = (userId: number): PushNotifier =>
+    new PushNotifier(
+      userId,
+      repositories.pushSubscriptions,
+      scope,
+      pushSender,
+      logger,
+      undefined,
+      now,
+    );
   return {
     config,
     logger,
@@ -141,18 +154,15 @@ export function createWorkerServices(
     edit,
     steam,
     accountDeletion,
-    pushNotifierFor: (userId) =>
-      new PushNotifier(
-        userId,
-        repositories.pushSubscriptions,
-        scope,
-        pushSender,
-        logger,
-        undefined,
-        now,
-      ),
+    pushNotifierFor,
     scheduled: new ScheduledTick({
       accounts: accountDeletion,
+      connectorWatch: new ConnectorSilenceWatch(
+        OWNER_ID,
+        new D1ConnectorSilenceRepository(env.DB),
+        pushNotifierFor(OWNER_ID),
+        logger,
+      ),
       ...(tmdb
         ? { runtimes: new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger) }
         : {}),
