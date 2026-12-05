@@ -115,6 +115,6 @@ export interface SiteMessages {
   privacy: {
     title: string;
     servedBy: string;
-    body: (email: string, tmdbLogo: string) => string;
+    body: (email: string | null, tmdbLogo: string) => string;
   };
 }

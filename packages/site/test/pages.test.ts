@@ -423,6 +423,13 @@ describe('renderPrivacy', () => {
     expect(page).not.toContain('<script');
   });
 
+  it('names no address and no mailto link when there is no contact', () => {
+    const page = renderPrivacy({ contactEmail: null }, englishMessages);
+    expect(page).toContain('contact the person who runs this instance of metrack');
+    expect(page).not.toContain('mailto:');
+    expect(page).not.toContain('christt105');
+  });
+
   it('says the email Google verified is stored for users who joined by invitation', () => {
     const page = renderPrivacy({ contactEmail: 'a@example.com' }, englishMessages);
     expect(page).toContain('the email address Google verified for your Google account is stored');

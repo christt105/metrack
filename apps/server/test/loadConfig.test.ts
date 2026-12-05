@@ -31,7 +31,7 @@ describe('loadConfig', () => {
 
   it('reads PUBLIC_URL without trailing slashes, apart from VAULT_MIRROR_WEB_URL', () => {
     expect(loadConfig({}).publicUrl).toBeNull();
-    expect(loadConfig({}).contactEmail).toBe('christt105@gmail.com');
+    expect(loadConfig({}).contactEmail).toBeNull();
     expect(loadConfig({ CONTACT_EMAIL: 'me@example.com' }).contactEmail).toBe('me@example.com');
     expect(loadConfig({ PUBLIC_URL: 'https://metrack.example//' }).publicUrl).toBe(
       'https://metrack.example',
