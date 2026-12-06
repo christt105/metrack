@@ -15,5 +15,5 @@ export async function runCatchUpCommand(
     logger,
     pauseMs,
   ).run();
-  return `Caught up ${totals.seasonCatalogs} season catalogs and ${totals.steamAchievements} Steam games in ${totals.calls} requests`;
+  return `Caught up ${totals.seasonCatalogs} season catalogs, ${totals.steamLibraries} Steam libraries and ${totals.steamAchievements} Steam games in ${totals.calls} requests`;
 }

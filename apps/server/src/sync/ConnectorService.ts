@@ -178,6 +178,18 @@ export class ConnectorService {
     return job.runCatchUp(CATCH_UP_LIMITS.seasonCatalogs);
   }
 
+  /** Runs one capped step of the daily Steam library refresh. */
+  catchUpSteamLibrary(): Promise<CatchUpBatch> {
+    const job = this.deps.maintenance?.steamLibrary;
+    if (!job) {
+      throw ApiError.notImplemented(
+        'no_steam',
+        'The server has no Steam key, so it refreshes no libraries',
+      );
+    }
+    return job.runCatchUp();
+  }
+
   /** Runs one capped batch of the Steam achievements backlog. */
   catchUpSteamAchievements(): Promise<CatchUpBatch> {
     const job = this.deps.maintenance?.steamAchievements;

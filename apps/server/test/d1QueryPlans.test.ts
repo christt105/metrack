@@ -182,10 +182,11 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.videogames.list();
   await owner.steamLibrary.apply(
     1,
-    [{ videogameId: game.id, minutes: 5, lastPlayedAt: null, entry: true }],
+    [{ videogameId: game.id, minutes: 5, lastPlayedAt: null, entry: true, snapshot: true }],
     '2026-12-01T00:00:00.000Z',
   );
   await owner.steamLibrary.snapshots(1);
+  await owner.steamLibrary.monthSnapshots(1, '2026-12');
   await owner.steamLibrary.achievementsBacklog('2026-12-01T00:00:00.000Z', 5);
   await owner.steamLibrary.dueUsers('2026-12-01T00:00:00.000Z', 1);
   await owner.steamLibrary.markRefreshed(1, '2026-12-01T00:00:00.000Z');

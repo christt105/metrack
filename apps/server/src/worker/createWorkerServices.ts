@@ -162,6 +162,7 @@ export function createWorkerServices(
     logger,
     maintenance: {
       ...(seasonCatalogs ? { seasonCatalogs } : {}),
+      ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
       ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
     },
     fetchFn: fetchForWorker,

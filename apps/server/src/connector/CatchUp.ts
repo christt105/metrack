@@ -7,7 +7,7 @@ import type { CatchUpTotals } from './CatchUpTotals.js';
 
 /**
  * Drains the cloud's background backlogs by asking for one small batch at a time: first the season catalogs, then the
- * Steam achievements, each until it reports nothing left, a batch handles nothing, a request fails or
+ * Steam libraries (one user's writes per request), then the Steam achievements, each until it reports nothing left, a batch handles nothing, a request fails or
  * `maxCalls` requests were made. A job the cloud cannot run (501) is skipped, any other failure stops that job and
  * is logged; the next run starts over. Waits `pauseMs` between requests to stay polite with TMDB and Steam. It never
  * rejects and logs one summary line per run.
@@ -24,16 +24,18 @@ export class CatchUp {
 
   async run(): Promise<CatchUpTotals> {
     const seasons = await this.drain('season catalogs', () => this.cloud.catchUpSeasonCatalogs());
+    const libraries = await this.drain('Steam libraries', () => this.cloud.catchUpSteamLibrary());
     const games = await this.drain('Steam achievements', () =>
       this.cloud.catchUpSteamAchievements(),
     );
     const totals = {
       seasonCatalogs: seasons.processed,
+      steamLibraries: libraries.processed,
       steamAchievements: games.processed,
-      calls: seasons.calls + games.calls,
+      calls: seasons.calls + libraries.calls + games.calls,
     };
     this.logger.info(
-      `Catch-up: ${totals.seasonCatalogs} season catalogs, ${totals.steamAchievements} Steam games, ${totals.calls} requests`,
+      `Catch-up: ${totals.seasonCatalogs} season catalogs, ${totals.steamLibraries} Steam libraries, ${totals.steamAchievements} Steam games, ${totals.calls} requests`,
     );
     return totals;
   }

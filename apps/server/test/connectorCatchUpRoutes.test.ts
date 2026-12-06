@@ -6,8 +6,8 @@ function job(answer: CatchUpBatch) {
   const limits: number[] = [];
   return {
     limits,
-    runCatchUp: async (limit: number) => {
-      limits.push(limit);
+    runCatchUp: async (...args: number[]) => {
+      limits.push(...args);
       return answer;
     },
   };
@@ -15,6 +15,7 @@ function job(answer: CatchUpBatch) {
 
 const ROUTES = [
   ['season-catalogs', 'seasonCatalogs', 2],
+  ['steam-library', 'steamLibrary', undefined],
   ['steam-achievements', 'steamAchievements', 5],
 ] as const;
 
@@ -22,13 +23,13 @@ describe.each(ROUTES)('POST /api/connector/maintenance/%s', (path, key, cap) => 
   const url = `/api/connector/maintenance/${path}`;
 
   it('runs one capped batch and answers what it did', async () => {
-    const batch = job({ processed: cap, more: true });
+    const batch = job({ processed: cap ?? 1, more: true });
     const { createToken, call } = await connectorHarness({ maintenance: { [key]: batch } });
     const { secret } = await createToken(1, 'connector');
     const response = await call('POST', url, secret);
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ processed: cap, more: true });
-    expect(batch.limits).toEqual([cap]);
+    expect(response.json()).toEqual({ processed: cap ?? 1, more: true });
+    expect(batch.limits).toEqual(cap === undefined ? [] : [cap]);
   });
 
   it('refuses a browser session and the tokens that are not a connector token', async () => {

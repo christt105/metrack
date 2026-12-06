@@ -1,3 +1,4 @@
+import { TICK_LIBRARY_STATEMENTS } from '../steam/SteamLibraryRefreshBudget.js';
 import type { ScheduledTickDeps } from './ScheduledTickDeps.js';
 
 /** The most accounts one tick erases, to stay far from the subrequest limit of an invocation. */
@@ -7,10 +8,14 @@ export const ERASE_ACCOUNTS_PER_TICK = 1;
 export const TICK_ARTWORK_BUDGET = 30;
 
 /** The most Steam libraries one tick refreshes, and the games, across users, whose achievements it checks. */
-export const TICK_STEAM_REFRESH = { maxUsers: 1, achievements: 5 } as const;
+export const TICK_STEAM_REFRESH = {
+  maxUsers: 1,
+  maxStatements: TICK_LIBRARY_STATEMENTS,
+  achievements: 5,
+} as const;
 
 /**
- * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, refresh one user's Steam library when a day has passed and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
