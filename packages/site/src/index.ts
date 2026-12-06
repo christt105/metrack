@@ -10,6 +10,7 @@ export { renderNotFound } from './renderNotFound.js';
 export { renderPrivacy } from './renderPrivacy.js';
 export type { PrivacyOptions } from './PrivacyOptions.js';
 export { renderStats } from './renderStats.js';
+export { renderWrapped } from './wrapped/renderWrapped.js';
 export { publishedImageHashes } from './publishedImageHashes.js';
 export { siteAsset, siteAssetVersion } from './siteAssets.js';
 export {
@@ -23,6 +24,7 @@ export {
   imagePath,
   indexPath,
   statsPath,
+  wrappedPath,
 } from './sitePaths.js';
 export type { Library } from './Library.js';
 export type { SiteMessages } from './messages/SiteMessages.js';

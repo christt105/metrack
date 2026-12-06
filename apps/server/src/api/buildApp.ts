@@ -200,7 +200,12 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   if (deps.handAddedCatalog) registerCatalogRoutes(routes, deps.handAddedCatalog);
   if (deps.wrapped) registerWrappedRoutes(routes, deps.wrapped);
   if (deps.site) {
-    registerPublicPageRoutes(app, { ...deps.site, scope: deps.scope, images: deps.imageStore });
+    registerPublicPageRoutes(app, {
+      ...deps.site,
+      scope: deps.scope,
+      images: deps.imageStore,
+      wrapped: deps.wrapped,
+    });
   }
   if (deps.backup) registerBackupRoutes(routes, deps.backup);
 

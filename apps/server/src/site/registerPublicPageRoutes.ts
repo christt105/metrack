@@ -13,6 +13,7 @@ import {
   renderPrivacy,
   renderIndex,
   renderStats,
+  renderWrapped,
   siteAsset,
   siteAssetVersion,
   type Library,
@@ -32,6 +33,7 @@ import type { PublicRenderCache } from './PublicRenderCache.js';
 import type { PublicRenderLookup } from './PublicRenderLookup.js';
 import { publicResponse } from './publicResponse.js';
 import { renderEtag } from './renderEtag.js';
+import type { WrappedService } from '../wrapped/WrappedService.js';
 import { UncachedPublicRenders } from './UncachedPublicRenders.js';
 import { siteOrigin } from './siteOrigin.js';
 
@@ -44,11 +46,14 @@ export interface PublicPageDeps {
   renderCache?: PublicRenderCache;
   /** Address the feed links to; the visitor's own address when unset. */
   publicUrl: string | null;
+  /** Computes the yearly summaries; the wrapped pages and the links to them are left out when unset. */
+  wrapped?: WrappedService;
   /** Where the privacy page says to write about one's data; none when unset. */
   contactEmail: string | null;
 }
 
 const ID = /^[1-9]\d{0,9}$/;
+const YEAR = /^\d{4}$/;
 const HTML = 'text/html; charset=utf-8';
 const JSON_TYPE = 'application/json; charset=utf-8';
 const PUBLISHED_IMAGES = 'published-images';
@@ -57,7 +62,7 @@ const STAND_IN = 'public, max-age=3600';
 const MAX_STORED_CHARS = 1_000_000;
 
 /**
- * The privacy page at `/privacy` and the public pages under `/u/<handle>/`: the library home, one page per item, the statistics, the collage, the about
+ * The privacy page at `/privacy` and the public pages under `/u/<handle>/`: the library home, one page per item, the statistics, the yearly summaries, the collage, the about
  * page, the index the scripts read, an RSS feed of what was finished and the images those pages show, plus the shared
  * theme files under `/u/assets/`. They need no sign-in, so they stay outside `/api`, and a page
  * exists only while its owner has a handle and has switched it on. Every other case answers with the same
@@ -106,7 +111,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     context: Context,
     cacheKey: string,
     contentType: string,
-    render: (library: Library) => string | null,
+    render: (library: Library, userId: number) => string | Promise<string | null> | null,
   ): Promise<Response> => {
     const handle = context.req.param('handle') ?? '';
     const found = await renders.lookup(handle, cacheKey);
@@ -127,7 +132,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
       }
       return publicResponse(found.cached.body, found.cached.contentType, 'no-cache', 200, etag);
     }
-    const body = render(await libraryOf(found.userId, handle, found.language));
+    const body = await render(await libraryOf(found.userId, handle, found.language), found.userId);
     if (body === null) return notFound(context);
     const renderedAt = await keep(found, cacheKey, contentType, body);
     return publicResponse(body, contentType, 'no-cache', 200, tagOf(renderedAt));
@@ -155,12 +160,16 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
   };
 
   const page =
-    (cacheKey: string, render: (library: Library) => string | null, type = HTML) =>
+    (
+      cacheKey: string,
+      render: (library: Library, userId: number) => string | null | Promise<string | null>,
+      type = HTML,
+    ) =>
     (context: Context): Promise<Response> =>
       cached(context, cacheKey, type, render);
   const pageAt = (
     path: string,
-    render: (library: Library) => string | null,
+    render: (library: Library, userId: number) => string | null | Promise<string | null>,
     type?: string,
   ): void => {
     const key = path === '' ? 'home' : path.slice(1);
@@ -169,9 +178,25 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
   };
   pageAt('', renderHome);
   app.get('/u/:handle/', page('home', renderHome));
-  pageAt('/stats', renderStats);
+  pageAt('/stats', async (library, userId) =>
+    renderStats(library, (await deps.wrapped?.publicYears(userId)) ?? []),
+  );
   pageAt('/collage', renderCollage);
   pageAt('/about', renderAbout);
+  const wrapped = deps.wrapped;
+  if (wrapped) {
+    const wrappedPage = async (context: Context): Promise<Response> => {
+      const year = context.req.param('year') ?? '';
+      if (!YEAR.test(year)) return notFound(context);
+      const origin = siteOrigin(context.req.raw, deps.publicUrl);
+      return cached(context, `wrapped/${year}@${origin}`, HTML, async (library, userId) => {
+        const summary = await wrapped.publicSummary(userId, Number(year));
+        return summary === null ? null : renderWrapped(library, summary, origin);
+      });
+    };
+    app.get('/u/:handle/wrapped/:year', wrappedPage);
+    app.get('/u/:handle/wrapped/:year/', wrappedPage);
+  }
   app.get('/u/:handle/index.json', page('index.json', renderIndex, JSON_TYPE));
 
   app.get('/u/:handle/feed.xml', (context) => {

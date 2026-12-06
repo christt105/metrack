@@ -18,6 +18,8 @@ export const ISOLATION_ALLOWLIST: Readonly<Record<string, string>> = {
   'GET /u/:handle/collage/': 'public page of a user who turned it on',
   'GET /u/:handle/about': 'public page of a user who turned it on',
   'GET /u/:handle/about/': 'public page of a user who turned it on',
+  'GET /u/:handle/wrapped/:year': 'public page of a user who turned it on',
+  'GET /u/:handle/wrapped/:year/': 'public page of a user who turned it on',
   'GET /u/:handle/index.json': 'public page of a user who turned it on',
   'GET /u/:handle/feed.xml': 'public page of a user who turned it on',
   'GET /u/:handle/images/:hash': 'public image of a user who turned the page on',

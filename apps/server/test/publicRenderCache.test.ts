@@ -271,3 +271,54 @@ describe('the ETag helpers', () => {
     expect(matchesEtag('"ab"', '"a"')).toBe(false);
   });
 });
+
+describe('the public yearly summary page', () => {
+  const DECEMBER = Date.parse('2026-12-06T12:00:00Z');
+
+  it('is 404 and never stored before its year is ready or when nothing is dated in it', async () => {
+    expect((await get('/u/test/wrapped/2026/')).status).toBe(404);
+    clock = DECEMBER;
+    expect((await get('/u/test/wrapped/2024/')).status).toBe(404);
+    expect((await get('/u/test/wrapped/2027/')).status).toBe(404);
+    expect(await stored()).toBe(0);
+  });
+
+  it('is rendered on a miss, stored under its own key and served with one read afterwards', async () => {
+    clock = DECEMBER;
+    const first = await get('/u/test/wrapped/2026/');
+    expect(first.status).toBe(200);
+    expect(await first.text()).toContain('El 2026 de');
+    const keys = (
+      await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
+    ).results.map((row: Record<string, unknown>) => row.cache_key);
+    expect(keys).toEqual(['wrapped/2026@http://localhost#es@dev']);
+    reads = [];
+    const hit = await get('/u/test/wrapped/2026');
+    expect(hit.status).toBe(200);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).toContain('public_render');
+    const etag = hit.headers.get('etag') ?? '';
+    expect((await get('/u/test/wrapped/2026/', { 'if-none-match': etag })).status).toBe(304);
+  });
+
+  it('is rebuilt after a write and replaced when another build serves it', async () => {
+    clock = DECEMBER;
+    await get('/u/test/wrapped/2026/');
+    await write('PATCH', '/api/movies/1', { title: 'Renamed after the first visit' });
+    const rebuilt = await get('/u/test/wrapped/2026/');
+    expect(await rebuilt.text()).toContain('Renamed after the first visit');
+    const next = nextBuild();
+    expect((await next.request(`${BASE}/u/test/wrapped/2026/`)).status).toBe(200);
+    const keys = (
+      await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
+    ).results.map((row: Record<string, unknown>) => row.cache_key);
+    expect(keys).toEqual(['wrapped/2026@http://localhost#es@v2']);
+  });
+
+  it('is linked from the statistics page once it is available', async () => {
+    expect(await (await get('/u/test/stats/')).text()).not.toContain('/u/test/wrapped/2026/');
+    clock = DECEMBER;
+    await write('PATCH', '/api/movies/1', { rating: 5 });
+    expect(await (await get('/u/test/stats/')).text()).toContain('href="/u/test/wrapped/2026/"');
+  });
+});

@@ -128,7 +128,7 @@ describe('wrappedCards', () => {
           { category: 'mixed', rating: 6, total: 2, items: [dated(2)] },
         ],
         movies: { first: dated(1), last: dated(4), longest: null, director: null, rewatched: [] },
-        writing: { reviews: 1, longest: { item: item(1), length: 300 } },
+        writing: { reviews: 1, longest: { item: item(1), length: 300, excerpt: 'Start' } },
         previous: { year: 2025, totals: ZERO_TOTALS, minutes: 10 },
         undatedCount: 3,
       }),

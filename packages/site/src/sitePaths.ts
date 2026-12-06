@@ -41,3 +41,7 @@ export function entryPath(handle: string, kind: PublicKind, id: number): string 
 export function imagePath(handle: string, hash: string): string {
   return `/u/${handle}/images/${hash}`;
 }
+
+export function wrappedPath(handle: string, year: number): string {
+  return `/u/${handle}/wrapped/${year}/`;
+}

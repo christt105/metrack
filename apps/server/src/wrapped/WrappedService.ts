@@ -13,6 +13,7 @@ import type { WrappedSources } from './WrappedSources.js';
 
 const YEARS_KEY = 'wrapped-years.json';
 const FAR_FUTURE = '9999-12-31';
+const PUBLIC = { publicOnly: true };
 
 /**
  * The yearly summaries of a user, computed from their whole library. With a cache, each answer is computed once per change of the library (and at most once a day otherwise); without one, on every call. The summary of a year is ready from December 1 of that year, and only when it has something dated.
@@ -39,6 +40,22 @@ export class WrappedService {
     const summary = await this.cached<WrappedSummary>(userId, `wrapped-${year}.json`, (input) =>
       computeWrapped(input, wrappedPeriodOf(year)),
     );
+    return summary.datedCount === 0 ? null : summary;
+  }
+
+  /** The years the user's public summary can show, newest first: those with something dated that is not pending review. */
+  async publicYears(userId: number): Promise<number[]> {
+    const input = await loadWrappedInput(this.sources, this.scope, userId);
+    return wrappedYears(input, FAR_FUTURE, PUBLIC).filter((year) =>
+      isWrappedAvailable(year, this.today()),
+    );
+  }
+
+  /** The summary of `year` computed from what the public pages show, or null when it is not ready or has nothing dated. Never cached here: the rendered public page is. */
+  async publicSummary(userId: number, year: number): Promise<WrappedSummary | null> {
+    if (!isWrappedAvailable(year, this.today())) return null;
+    const input = await loadWrappedInput(this.sources, this.scope, userId);
+    const summary = computeWrapped(input, wrappedPeriodOf(year), PUBLIC);
     return summary.datedCount === 0 ? null : summary;
   }
 

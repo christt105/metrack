@@ -1,4 +1,5 @@
 import type { ThemeType } from '../themeType.js';
+import type { WrappedMessages } from './WrappedMessages.js';
 
 /** The shape every language dictionary of the public pages fills. */
 export interface SiteMessages {
@@ -111,6 +112,7 @@ export interface SiteMessages {
     original: string;
     failed: string;
   };
+  wrapped: WrappedMessages;
   notFound: { title: string; body: string };
   privacy: {
     title: string;

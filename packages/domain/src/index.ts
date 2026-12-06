@@ -344,6 +344,8 @@ export type { WrappedOptions } from './wrapped/WrappedOptions.js';
 export type { WrappedPeriod } from './wrapped/WrappedPeriod.js';
 export type { WrappedPlayedGame } from './wrapped/WrappedPlayedGame.js';
 export type { WrappedPlaytime } from './wrapped/WrappedPlaytime.js';
+export { markdownText } from './markdownText.js';
+export { shortText } from './shortText.js';
 export type { WrappedReview } from './wrapped/WrappedReview.js';
 export type { WrappedRuntimeItem } from './wrapped/WrappedRuntimeItem.js';
 export type { WrappedSeriesCards } from './wrapped/WrappedSeriesCards.js';

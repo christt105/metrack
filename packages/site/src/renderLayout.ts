@@ -1,8 +1,8 @@
+import { shortText } from '@metrack/domain';
 import { escapeHtml } from '@metrack/export';
 import type { Library } from './Library.js';
 import type { MenuPage } from './MenuPage.js';
 import type { ShareCard } from './ShareCard.js';
-import { shortText } from './shortText.js';
 import { ownerName } from './ownerName.js';
 import { renderFooter } from './renderFooter.js';
 import { renderHead } from './renderHead.js';

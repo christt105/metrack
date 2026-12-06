@@ -12,6 +12,7 @@ import { ratingClass, ratingScale } from './ratingTheme.js';
 import { percentOf, renderStatBars, type StatBar } from './renderStatBars.js';
 import { renderLayout } from './renderLayout.js';
 import { renderTimeSpent } from './renderTimeSpent.js';
+import { renderWrappedLinks } from './wrapped/renderWrappedLinks.js';
 import { renderVariableStats } from './renderVariableStats.js';
 import { completions, countNames } from './StatsCount.js';
 import { TYPE_ICONS, themeType, type ThemeType } from './themeType.js';
@@ -186,8 +187,8 @@ function oneYear(
   return `<div data-stats-year="${year}" hidden>${cards}${ratingBars(messages, counts, true)}${renderTimeSpent(messages, media, year)}${renderVariableStats(messages, inYear)}</div>`;
 }
 
-/** The statistics page: totals, ratings, finished per year, genres, platforms and more, all computed here, with a year selector. */
-export function renderStats(library: Library): string {
+/** The statistics page: links to the yearly summaries given, totals, ratings, finished per year, genres, platforms and more, all computed here, with a year selector. */
+export function renderStats(library: Library, wrappedYears: readonly number[] = []): string {
   const { messages } = library;
   const media = allEntries(library);
   const finished = media.filter((entry) => entryStatus(entry) === 'finished');
@@ -206,6 +207,6 @@ export function renderStats(library: Library): string {
     library,
     title: `${messages.stats.title} | ${ownerName(library)}`,
     active: 'stats',
-    page: `<main class="wrap stats" aria-label="${messages.contentLabel}"><header class="page-head"><h1>${messages.stats.title}</h1>${selector}</header>${blocks}</main>`,
+    page: `<main class="wrap stats" aria-label="${messages.contentLabel}"><header class="page-head"><h1>${messages.stats.title}</h1>${selector}</header>${renderWrappedLinks(library, wrappedYears)}${blocks}</main>`,
   });
 }

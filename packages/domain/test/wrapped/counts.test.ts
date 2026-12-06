@@ -171,6 +171,27 @@ describe('computeWrapped counts', () => {
     expect(summary.totals.reviews).toBe(2);
     expect(summary.writing.longest).toMatchObject({ item: { id: 2 }, length: 26 });
   });
+
+  it('gives the longest review a plain text excerpt cut at a word', () => {
+    const words = Array.from({ length: 80 }, (_, index) => `word${index}`).join(' ');
+    const summary = computeWrapped(
+      library({
+        movies: [
+          movie(1, {
+            finishedAt: '2026-01-01',
+            review: `# Title\n\n**Bold** ![pic](/api/images/x) [link](https://x.test) ${words}`,
+          }),
+        ],
+      }),
+      period,
+    );
+    const excerpt = summary.writing.longest?.excerpt ?? '';
+    expect(excerpt.startsWith('Title Bold link word0 word1')).toBe(true);
+    expect(excerpt.endsWith('…')).toBe(true);
+    expect(excerpt.length).toBeLessThanOrEqual(220);
+    expect(excerpt).not.toMatch(/[*#[\]]/);
+    expect(excerpt.slice(0, -1).split(' ').at(-1)).toMatch(/^word\d+$/);
+  });
 });
 
 describe('computeWrapped calendar', () => {
