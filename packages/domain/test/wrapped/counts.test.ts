@@ -68,9 +68,9 @@ describe('computeWrapped counts', () => {
       }),
       period,
     );
-    expect(summary.totals.episodes).toBe(3);
+    expect(summary.totals.episodes).toBe(4);
     expect(summary.totals.seasonsFinished).toBe(1);
-    expect(summary.time.episodes).toEqual({ minutes: 90, missingRuntime: 0 });
+    expect(summary.time.episodes).toEqual({ minutes: 120, missingRuntime: 0 });
     expect(summary.calendar.activeDays).toBe(3);
     expect(summary.datedCount).toBe(3);
   });
@@ -100,7 +100,7 @@ describe('computeWrapped counts', () => {
     expect(summary.time.episodes).toEqual({ minutes: 0, missingRuntime: 8 });
   });
 
-  it('puts a catalog season with undated watches on the calendar once, without episodes', () => {
+  it('counts the undated watches of a catalog season on its finish day, but once on the calendar', () => {
     const summary = computeWrapped(
       library({
         series: [series(10)],
@@ -110,7 +110,7 @@ describe('computeWrapped counts', () => {
       }),
       period,
     );
-    expect(summary.totals.episodes).toBe(0);
+    expect(summary.totals.episodes).toBe(2);
     expect(summary.totals.seasonsFinished).toBe(1);
     expect(summary.calendar.activeDays).toBe(1);
   });
