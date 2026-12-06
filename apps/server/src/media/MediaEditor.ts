@@ -10,8 +10,6 @@ import {
   type Viewing,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
-import { imageRef } from '../images/imageRef.js';
-import type { ImageStore } from '../images/ImageStore.js';
 import type { UpdateOptions } from '../storage/repositories/UpdateOptions.js';
 import type { MetadataStateRepository } from '../storage/repositories/MetadataStateRepository.js';
 import { fieldsOf } from './fieldsOf.js';
@@ -42,7 +40,6 @@ export class MediaEditor {
   constructor(
     private readonly kinds: Record<Collection, MediaKind>,
     private readonly states: MetadataStateRepository,
-    private readonly images: ImageStore,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -237,23 +234,15 @@ export class MediaEditor {
     return this.describe(collection, updated);
   }
 
-  /** Clears a cover or banner and removes the stored file (a copy or a linked image's archive) when nothing else uses it. */
+  /** Clears a cover or banner. The stored file stays: only the connector's cleanup deletes images, with its grace limits. */
   async clearImage(
     collection: Collection,
     id: number,
     image: ImageKind,
   ): Promise<MediaDetail<MediaEntity>> {
     const kind = this.imageKind(collection, image);
-    const ref = fieldsOf(await this.require(collection, id))[image];
+    await this.require(collection, id);
     const updated = await kind.repository.override(id, { [image]: null });
-    if (typeof ref === 'string') {
-      const hash = ref.startsWith(imageRef(''))
-        ? ref.slice(imageRef('').length)
-        : (await this.images.findBySourceUrl(ref))?.hash;
-      if (hash !== undefined && (await this.images.orphans()).includes(hash)) {
-        await this.images.delete(hash);
-      }
-    }
     return this.describe(collection, updated);
   }
 

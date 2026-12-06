@@ -304,15 +304,15 @@ describe('choosing and removing images', () => {
     expect((await api.movies.get(id))?.cover).toBeNull();
   });
 
-  it('removes an image from the entity and its file from the store', async () => {
+  it('removes an image from the entity and leaves its file in the store', async () => {
     const id = await movie();
     await call('PUT', `/api/movies/${id}/images/cover`, { url: `${IMG}/a.jpg` });
     const response = await call('DELETE', `/api/movies/${id}/images/cover`);
     expect(response.json()).toMatchObject({ cover: null });
-    expect(await api.store.list()).toEqual([]);
+    expect(await api.store.list()).toHaveLength(1);
   });
 
-  it('keeps the file when another entity still uses it', async () => {
+  it('keeps the file for the other entity that uses it', async () => {
     const first = await movie();
     const second = (
       await api.app.inject({ method: 'POST', url: '/api/movies', payload: { title: 'Copy' } })
