@@ -101,6 +101,8 @@ export function game(overrides: Partial<Videogame> & { id: number }): Videogame 
     achievementsTotal: null,
     achievementsLastUnlockedAt: null,
     achievementsCheckedAt: null,
+    lastPlayedAt: null,
+    achievementUnlocks: null,
     platforms: [],
     note: null,
     slug: null,

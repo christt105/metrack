@@ -20,6 +20,8 @@ const ENTRY_COLUMNS = [
   'achievements_total',
   'achievements_last_unlocked_at',
   'achievements_checked_at',
+  'last_played_at',
+  'achievement_unlocks',
 ];
 
 function videogameToRow(g: Omit<Videogame, 'id'>): RowValues {
@@ -39,6 +41,9 @@ function videogameToRow(g: Omit<Videogame, 'id'>): RowValues {
     achievements_total: g.achievementsTotal,
     achievements_last_unlocked_at: g.achievementsLastUnlockedAt,
     achievements_checked_at: g.achievementsCheckedAt,
+    last_played_at: g.lastPlayedAt,
+    achievement_unlocks:
+      g.achievementUnlocks === null ? null : JSON.stringify(g.achievementUnlocks),
     cover: g.cover,
     banner: g.banner,
     slug: g.slug,
@@ -65,6 +70,8 @@ function videogameFromRow(row: Row): Videogame {
     achievementsTotal: num(row.achievements_total),
     achievementsLastUnlockedAt: text(row.achievements_last_unlocked_at),
     achievementsCheckedAt: text(row.achievements_checked_at),
+    lastPlayedAt: text(row.last_played_at),
+    achievementUnlocks: row.achievement_unlocks == null ? null : parseList(row.achievement_unlocks),
     cover: text(row.cover),
     banner: text(row.banner),
     slug: text(row.slug),
@@ -77,7 +84,9 @@ export const videogameTable: MediaTableSpec<Videogame> = {
   table: 'videogame',
   entryColumns: ENTRY_COLUMNS,
   catalogKeys: [['igdb_id']],
-  relatedDeletes: [],
+  relatedDeletes: [
+    'DELETE FROM videogame_playtime_snapshot WHERE user_id = ? AND videogame_id = ?',
+  ],
   ownable: true,
   toRow: videogameToRow,
   fromRow: videogameFromRow,

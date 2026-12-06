@@ -6,8 +6,11 @@ export const ERASE_ACCOUNTS_PER_TICK = 1;
 /** The subrequests the tick may spend on game artwork, kept below the invocation limit for what runs before it. */
 export const TICK_ARTWORK_BUDGET = 30;
 
+/** The most Steam libraries one tick refreshes, and the games, across users, whose achievements it checks. */
+export const TICK_STEAM_REFRESH = { maxUsers: 1, achievements: 5 } as const;
+
 /**
- * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`), check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, refresh one user's Steam library when a day has passed and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
@@ -56,9 +59,21 @@ export class ScheduledTick {
         `season catalog backfill failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+    let steamGames: number | undefined;
+    try {
+      if (idle && erased.length === 0 && !runtimes && !artwork && !catalogs) {
+        const refreshed = await this.deps.steamRefresh?.run(TICK_STEAM_REFRESH);
+        const checked = await this.deps.steamBacklog?.run(TICK_STEAM_REFRESH.achievements);
+        if (refreshed?.users || checked) steamGames = refreshed?.games ?? 0;
+      }
+    } catch (error) {
+      logger.error(
+        `steam library refresh failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     let differing: number | undefined;
     try {
-      if (idle && erased.length === 0 && !runtimes && !artwork) {
+      if (idle && erased.length === 0 && !runtimes && !artwork && steamGames === undefined) {
         differing = await this.deps.seasonCache?.run(now);
       }
     } catch (error) {
@@ -68,7 +83,7 @@ export class ScheduledTick {
     }
     let orderings: number | undefined;
     try {
-      if (idle && erased.length === 0 && !runtimes && !artwork) {
+      if (idle && erased.length === 0 && !runtimes && !artwork && steamGames === undefined) {
         orderings = await this.deps.orderingCleanup?.run();
       }
     } catch (error) {
@@ -77,7 +92,7 @@ export class ScheduledTick {
       );
     }
     logger.info(
-      `scheduled tick ${now.toISOString()}: erased=${erased.length}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${catalogs === undefined ? '' : ` seasonCatalogs=${catalogs}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
+      `scheduled tick ${now.toISOString()}: erased=${erased.length}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${catalogs === undefined ? '' : ` seasonCatalogs=${catalogs}`}${steamGames === undefined ? '' : ` steamGames=${steamGames}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
     );
   }
 }

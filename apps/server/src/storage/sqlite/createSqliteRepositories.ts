@@ -13,6 +13,7 @@ import { SqlitePushSubscriptionRepository } from './SqlitePushSubscriptionReposi
 import { SqlitePublicProfileRepository } from './SqlitePublicProfileRepository.js';
 import { SqliteReleaseAlertRepository } from './SqliteReleaseAlertRepository.js';
 import { SqliteEpisodeWatchRepository } from './SqliteEpisodeWatchRepository.js';
+import { SqliteSteamLibraryRepository } from './SqliteSteamLibraryRepository.js';
 import { SqliteGameArtworkRepository } from './SqliteGameArtworkRepository.js';
 import { SqliteMovieRuntimeRepository } from './SqliteMovieRuntimeRepository.js';
 import { SqliteSeasonCatalogBackfillRepository } from './SqliteSeasonCatalogBackfillRepository.js';
@@ -36,6 +37,7 @@ export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Re
     videogames: new SqliteVideogameRepository(db, scope),
     books: new SqliteBookRepository(db, scope),
     gameArtwork: new SqliteGameArtworkRepository(db),
+    steamLibrary: new SqliteSteamLibraryRepository(db),
     movieRuntimes: new SqliteMovieRuntimeRepository(db),
     seasonEpisodes: new SqliteSeasonEpisodesRepository(db),
     seasonCatalogBackfill: new SqliteSeasonCatalogBackfillRepository(db),

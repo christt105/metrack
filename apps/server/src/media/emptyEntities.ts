@@ -97,6 +97,8 @@ export function emptyVideogame(): Omit<Videogame, 'id'> {
     achievementsTotal: null,
     achievementsLastUnlockedAt: null,
     achievementsCheckedAt: null,
+    lastPlayedAt: null,
+    achievementUnlocks: null,
     slug: null,
     tags: [],
     cover: null,

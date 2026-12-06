@@ -1,0 +1,305 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { FetchFn } from '../src/http/FetchFn.js';
+import { SteamClient } from '../src/providers/steam/SteamClient.js';
+import { SteamAchievementsBacklog } from '../src/steam/SteamAchievementsBacklog.js';
+import { SteamAchievementsService } from '../src/steam/SteamAchievementsService.js';
+import { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
+import { createSteamServices } from '../src/steam/createSteamServices.js';
+import { MigrationRunner } from '../src/storage/MigrationRunner.js';
+import { migrations } from '../src/storage/migrations/index.js';
+import { createSqliteRepositories } from '../src/storage/sqlite/createSqliteRepositories.js';
+import { openDatabase } from '../src/storage/sqlite/openDatabase.js';
+import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
+
+const OWNED = 'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/';
+const ACHIEVEMENTS = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/';
+const logger = { info: () => {}, error: () => {} };
+const DEC_1 = '2026-12-01T10:00:00.000Z';
+const DAY = 24 * 3_600_000;
+const unix = (iso: string): number => Date.parse(iso) / 1000;
+
+interface Owned {
+  appid: number;
+  playtime_forever: number;
+  rtime_last_played?: number;
+}
+
+let db: DatabaseSync;
+let owned: Record<string, Owned[]>;
+let ownedCalls: string[];
+let achievementCalls: string[];
+let ownedStatus: number;
+let clock: Date;
+let refresh: SteamLibraryRefresh;
+let backlog: SteamAchievementsBacklog;
+let scope: AsyncUserScope;
+let repositories: ReturnType<typeof createSqliteRepositories>;
+
+const network = (async (input: string | URL | Request) => {
+  const target = new URL(input instanceof Request ? input.url : input.toString());
+  const url = `${target.origin}${target.pathname}`;
+  if (url === OWNED) {
+    ownedCalls.push(target.searchParams.get('steamid') ?? '');
+    if (ownedStatus !== 200) return new Response('no', { status: ownedStatus });
+    const games = owned[target.searchParams.get('steamid') ?? ''] ?? [];
+    return Response.json({ response: { game_count: games.length, games } });
+  }
+  if (url === ACHIEVEMENTS) {
+    achievementCalls.push(target.searchParams.get('appid') ?? '');
+    return Response.json({
+      playerstats: {
+        success: true,
+        achievements: [{ apiname: 'A', achieved: 1, unlocktime: unix('2026-11-20T23:30:00.000Z') }],
+      },
+    });
+  }
+  return new Response('x', { status: 404 });
+}) as FetchFn;
+
+function addGame(
+  user: number,
+  id: number,
+  appId: string,
+  minutes: number | null,
+  checkedAt: string | null = null,
+): void {
+  db.exec(
+    `INSERT OR IGNORE INTO videogame (id, igdb_id, steam_appid, title) VALUES (${id}, ${2000 + id}, '${appId}', 'Game ${id}')`,
+  );
+  db.exec(
+    `INSERT INTO videogame_entry (user_id, videogame_id, status, time_spent_minutes, achievements_checked_at)
+     VALUES (${user}, ${id}, 'paused', ${minutes ?? 'NULL'}, ${checkedAt === null ? 'NULL' : `'${checkedAt}'`})`,
+  );
+}
+
+const entry = (id: number) =>
+  db
+    .prepare(
+      'SELECT time_spent_minutes AS minutes, last_played_at AS played, achievement_unlocks AS unlocks, achievements_checked_at AS checked FROM videogame_entry WHERE user_id = 1 AND videogame_id = ?',
+    )
+    .get(id);
+const snapshots = () =>
+  db
+    .prepare(
+      'SELECT user_id AS user, videogame_id AS game, month, minutes, recorded_at AS at FROM videogame_playtime_snapshot ORDER BY user_id, videogame_id, month',
+    )
+    .all();
+
+beforeEach(() => {
+  db = openDatabase(':memory:');
+  new MigrationRunner(db, migrations).run();
+  scope = new AsyncUserScope();
+  repositories = createSqliteRepositories(db, scope);
+  clock = new Date(DEC_1);
+  owned = {};
+  ownedCalls = [];
+  achievementCalls = [];
+  ownedStatus = 200;
+  const steam = new SteamClient(network, 'key');
+  const achievements = new SteamAchievementsService(
+    steam,
+    repositories.videogames,
+    repositories.settings,
+    () => clock,
+  );
+  refresh = new SteamLibraryRefresh(
+    steam,
+    repositories.videogames,
+    repositories.settings,
+    repositories.steamLibrary,
+    scope,
+    logger,
+    () => clock,
+  );
+  backlog = new SteamAchievementsBacklog(
+    repositories.steamLibrary,
+    achievements,
+    scope,
+    logger,
+    () => clock,
+  );
+  db.exec(
+    "INSERT INTO user (id, name, role, created_at) VALUES (2, 'Other', 'normal', '2026-01-01T00:00:00.000Z')",
+  );
+  db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (1, '111')");
+});
+
+const run = (maxUsers = 5) => refresh.run({ maxUsers });
+
+describe('SteamLibraryRefresh', () => {
+  it('raises the time, stores the last played time and never adds games', async () => {
+    addGame(1, 1, '10', 100);
+    addGame(1, 2, '20', 900);
+    owned['111'] = [
+      { appid: 10, playtime_forever: 500, rtime_last_played: unix('2026-11-25T08:00:00.000Z') },
+      { appid: 20, playtime_forever: 600, rtime_last_played: unix('2026-10-01T08:00:00.000Z') },
+      { appid: 30, playtime_forever: 40, rtime_last_played: unix('2026-11-01T08:00:00.000Z') },
+    ];
+    const result = await run();
+    expect(result).toMatchObject({ users: 1, games: 2 });
+    expect(entry(1)).toMatchObject({ minutes: 500, played: '2026-11-25T08:00:00.000Z' });
+    expect(entry(2)).toMatchObject({ minutes: 900, played: '2026-10-01T08:00:00.000Z' });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM videogame').get()?.n).toBe(2);
+    expect(ownedCalls).toEqual(['111']);
+  });
+
+  it('keeps one snapshot per game and month and adds a row when the month changes', async () => {
+    addGame(1, 1, '10', 100);
+    addGame(1, 2, '20', 0);
+    owned['111'] = [
+      { appid: 10, playtime_forever: 500 },
+      { appid: 20, playtime_forever: 0 },
+    ];
+    await run();
+    expect(snapshots()).toEqual([{ user: 1, game: 1, month: '2026-12', minutes: 500, at: DEC_1 }]);
+    owned['111'] = [{ appid: 10, playtime_forever: 560 }];
+    clock = new Date(Date.parse(DEC_1) + 2 * DAY);
+    await run();
+    expect(snapshots()).toEqual([
+      { user: 1, game: 1, month: '2026-12', minutes: 560, at: clock.toISOString() },
+    ]);
+    owned['111'] = [{ appid: 10, playtime_forever: 600 }];
+    clock = new Date('2027-01-03T10:00:00.000Z');
+    await run();
+    expect(snapshots().map((row) => [row.month, row.minutes])).toEqual([
+      ['2026-12', 560],
+      ['2027-01', 600],
+    ]);
+  });
+
+  it('runs once a day per user and skips users without a Steam id', async () => {
+    addGame(1, 1, '10', 100);
+    owned['111'] = [{ appid: 10, playtime_forever: 500 }];
+    expect((await run()).users).toBe(1);
+    expect((await run()).users).toBe(0);
+    clock = new Date(Date.parse(DEC_1) + DAY + 1);
+    expect((await run()).users).toBe(1);
+    expect(ownedCalls).toEqual(['111', '111']);
+  });
+
+  it('refreshes at most maxUsers users per run, the longest waiting first', async () => {
+    db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (2, '222')");
+    await run(1);
+    await run(1);
+    expect((await run(1)).users).toBe(0);
+    expect(ownedCalls).toEqual(['111', '222']);
+  });
+
+  it('does nothing to a library Steam answers nothing for, and tries again the next day', async () => {
+    addGame(1, 1, '10', 100);
+    ownedStatus = 500;
+    expect(await run()).toMatchObject({ users: 0, games: 0 });
+    expect(entry(1)).toMatchObject({ minutes: 100, played: null });
+    expect(snapshots()).toEqual([]);
+    expect((await run()).users).toBe(0);
+    ownedStatus = 200;
+    owned['111'] = [{ appid: 10, playtime_forever: 200 }];
+    clock = new Date(Date.parse(DEC_1) + DAY + 1);
+    expect((await run()).users).toBe(1);
+    expect(entry(1)).toMatchObject({ minutes: 200 });
+  });
+
+  it('is absent without a Steam API key', () => {
+    const none = createSteamServices(
+      undefined,
+      network,
+      repositories.videogames,
+      repositories.settings,
+      repositories.steamLibrary,
+      scope,
+      logger,
+      undefined,
+    );
+    expect(none.refresh).toBeUndefined();
+  });
+});
+
+describe('SteamAchievementsBacklog', () => {
+  const checkedNov = '2026-11-20T00:00:00.000Z';
+  const setLast = (id: number, iso: string | null) =>
+    db.exec(
+      `UPDATE videogame_entry SET last_played_at = ${iso === null ? 'NULL' : `'${iso}'`} WHERE videogame_id = ${id}`,
+    );
+
+  it('picks never checked, played since the check, and checked without unlock days, most recent first, up to the limit', async () => {
+    addGame(1, 1, '10', 10);
+    addGame(1, 2, '20', 10, checkedNov);
+    addGame(1, 3, '30', 10, checkedNov);
+    addGame(1, 4, '40', 10, checkedNov);
+    addGame(1, 5, '50', 10, checkedNov);
+    setLast(1, '2026-11-22T00:00:00.000Z');
+    setLast(2, '2026-11-10T00:00:00.000Z');
+    setLast(3, '2026-11-30T00:00:00.000Z');
+    setLast(4, '2026-11-28T00:00:00.000Z');
+    db.exec('UPDATE videogame_entry SET achievements_total = 0 WHERE videogame_id = 2');
+    expect(await backlog.run(3)).toBe(3);
+    expect(achievementCalls).toEqual(['30', '40', '10']);
+    expect(entry(3)).toMatchObject({ unlocks: '["2026-11-20"]', checked: DEC_1 });
+    achievementCalls = [];
+    expect(await backlog.run(5)).toBe(1);
+    expect(achievementCalls).toEqual(['50']);
+    achievementCalls = [];
+    expect(await backlog.run(5)).toBe(0);
+    expect(achievementCalls).toEqual([]);
+  });
+
+  it('does not ask again for a game Steam failed on before the retry delay, and then does', async () => {
+    addGame(1, 1, '10', 10, checkedNov);
+    db.exec('UPDATE videogame_entry SET achievements_total = 3, achievements_unlocked = 1');
+    clock = new Date('2026-12-05T10:00:00.000Z');
+    const failing = new SteamAchievementsService(
+      new SteamClient((async () => new Response('x', { status: 500 })) as FetchFn, 'key'),
+      repositories.videogames,
+      repositories.settings,
+      () => clock,
+    );
+    const failingBacklog = new SteamAchievementsBacklog(
+      repositories.steamLibrary,
+      failing,
+      scope,
+      logger,
+      () => clock,
+    );
+    expect(await failingBacklog.run(5)).toBe(1);
+    expect(entry(1)).toMatchObject({ unlocks: null, checked: clock.toISOString() });
+    expect(await failingBacklog.run(5)).toBe(0);
+    clock = new Date(clock.getTime() + DAY + 1);
+    expect(await failingBacklog.run(5)).toBe(1);
+  });
+
+  it('skips users without a Steam id and users scheduled for deletion', async () => {
+    addGame(2, 1, '10', 10);
+    expect(await backlog.run(5)).toBe(0);
+    db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (2, '222')");
+    db.exec("UPDATE user SET deletion_requested_at = '2026-12-01T00:00:00.000Z' WHERE id = 2");
+    expect(await backlog.run(5)).toBe(0);
+    db.exec('UPDATE user SET deletion_requested_at = NULL WHERE id = 2');
+    expect(await backlog.run(5)).toBe(1);
+    expect(achievementCalls).toEqual(['10']);
+  });
+});
+
+describe('Steam playtime snapshots and erasing', () => {
+  it('are removed with the game entry and with the account', async () => {
+    addGame(1, 1, '10', 10);
+    addGame(2, 1, '10', 10);
+    const at = DEC_1;
+    await repositories.steamLibrary.apply(
+      1,
+      [{ videogameId: 1, minutes: 10, lastPlayedAt: null, entry: false }],
+      at,
+    );
+    await repositories.steamLibrary.apply(
+      2,
+      [{ videogameId: 1, minutes: 20, lastPlayedAt: null, entry: false }],
+      at,
+    );
+    expect(snapshots()).toHaveLength(2);
+    await scope.run(1, () => repositories.videogames.delete(1));
+    expect(snapshots().map((row) => row.user)).toEqual([2]);
+    await scope.run(1, () => repositories.accounts.erase(2));
+    expect(snapshots()).toEqual([]);
+    expect(await repositories.steamLibrary.snapshots(2)).toEqual([]);
+  });
+});

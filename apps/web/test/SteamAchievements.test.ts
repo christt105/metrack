@@ -10,6 +10,8 @@ const game = (over: object) => ({
   achievementsTotal: null,
   achievementsLastUnlockedAt: null,
   achievementsCheckedAt: null,
+  lastPlayedAt: null,
+  achievementUnlocks: null,
   ...over,
 });
 

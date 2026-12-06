@@ -133,7 +133,25 @@ export class SteamAchievementsService {
     }
   }
 
-  private async check(steamId: string, game: Videogame): Promise<boolean> {
+  /**
+   * Checks the given games of a user with a Steam id, one Steam request each, and answers how many Steam could not
+   * answer for (those keep their previous data and are stamped as checked).
+   */
+  async refreshGames(
+    steamId: string,
+    games: readonly Pick<Videogame, 'id' | 'steamAppId'>[],
+  ): Promise<number> {
+    let failed = 0;
+    for (const game of games) {
+      if (!(await this.check(steamId, game))) failed += 1;
+    }
+    return failed;
+  }
+
+  private async check(
+    steamId: string,
+    game: Pick<Videogame, 'id' | 'steamAppId'>,
+  ): Promise<boolean> {
     const checkedAt = this.now().toISOString();
     let found: SteamPlayerAchievements | undefined;
     try {
@@ -150,7 +168,7 @@ export class SteamAchievementsService {
   }
 
   private async store(
-    game: Videogame,
+    game: Pick<Videogame, 'id'>,
     found: SteamPlayerAchievements,
     checkedAt: string,
   ): Promise<void> {
@@ -161,6 +179,7 @@ export class SteamAchievementsService {
         found.lastUnlockTime === null
           ? null
           : new Date(found.lastUnlockTime * 1000).toISOString().slice(0, 10),
+      achievementUnlocks: found.unlockDays,
       achievementsCheckedAt: checkedAt,
     });
   }

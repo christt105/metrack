@@ -134,6 +134,8 @@ export async function seedMirrorLibrary(sources: ExportSources): Promise<void> {
     achievementsTotal: null,
     achievementsLastUnlockedAt: null,
     achievementsCheckedAt: null,
+    lastPlayedAt: null,
+    achievementUnlocks: null,
     platforms: ['PC'],
     note: null,
     cover: null,

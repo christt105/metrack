@@ -5,4 +5,6 @@ import type { SteamImportTarget } from './SteamImportTarget.js';
 export interface SteamClassification {
   report: Omit<SteamImportReport, 'steamId'>;
   targets: Map<string, SteamImportTarget>;
+  /** The library entry of every owned app id that is already in the library, whether or not its time changes. */
+  linked: Map<string, number>;
 }

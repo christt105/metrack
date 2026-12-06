@@ -169,6 +169,8 @@ describe('backup and restore of the whole data directory', () => {
       achievementsTotal: null,
       achievementsLastUnlockedAt: null,
       achievementsCheckedAt: null,
+      lastPlayedAt: null,
+      achievementUnlocks: null,
       platforms: ['PC'],
       note: null,
       cover: null,

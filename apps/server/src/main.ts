@@ -32,6 +32,7 @@ import { UserReleaseWatchers } from './alerts/UserReleaseWatchers.js';
 import { WatchlistService } from './alerts/WatchlistService.js';
 import { TmdbReleaseSource } from './providers/tmdb/TmdbReleaseSource.js';
 import { GameArtworkBackfill } from './backfill/GameArtworkBackfill.js';
+import { SteamLibraryRefreshScheduler } from './steam/SteamLibraryRefreshScheduler.js';
 import { GameArtworkScheduler } from './backfill/GameArtworkScheduler.js';
 import { SeasonCatalogBackfill } from './seasons/SeasonCatalogBackfill.js';
 import { SeasonCatalogBackfillScheduler } from './seasons/SeasonCatalogBackfillScheduler.js';
@@ -154,6 +155,9 @@ const steam = createSteamServices(
   fetchForServer,
   videogames,
   repositories.settings,
+  repositories.steamLibrary,
+  scope,
+  logger,
   igdb &&
     igdbGames &&
     gameArtwork && { client: igdb.client, adder: igdbGames, artwork: gameArtwork },
@@ -270,6 +274,10 @@ const seasonCatalogScheduler = tmdb
       logger,
     )
   : undefined;
+const steamRefreshScheduler =
+  steam.refresh &&
+  steam.backlog &&
+  new SteamLibraryRefreshScheduler(steam.refresh, steam.backlog, logger);
 const gameArtworkScheduler = gameArtwork
   ? new GameArtworkScheduler(gameArtwork, logger)
   : undefined;
@@ -386,6 +394,7 @@ const shutdown = async (): Promise<void> => {
   runtimeScheduler?.stop();
   seasonCatalogScheduler?.stop();
   gameArtworkScheduler?.stop();
+  steamRefreshScheduler?.stop();
   cloudflareUsageScheduler?.stop();
   releaseScheduler?.stop();
   server.close();
@@ -407,6 +416,7 @@ seasonCacheScheduler.start();
 runtimeScheduler?.start();
 seasonCatalogScheduler?.start();
 gameArtworkScheduler?.start();
+steamRefreshScheduler?.start();
 cloudflareUsageScheduler?.start();
 if (!releaseScheduler)
   console.log(

@@ -99,6 +99,9 @@ export function createWorkerServices(
     fetchForWorker,
     videogames,
     repositories.settings,
+    repositories.steamLibrary,
+    scope,
+    logger,
     igdbClient &&
       igdbGames &&
       gameArtwork && { client: igdbClient, adder: igdbGames, artwork: gameArtwork },
@@ -180,6 +183,8 @@ export function createWorkerServices(
             ),
           }
         : {}),
+      ...(steam.refresh ? { steamRefresh: steam.refresh } : {}),
+      ...(steam.backlog ? { steamBacklog: steam.backlog } : {}),
       seasonCache: new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),
       orderingCleanup: new UnusedOrderingsCleanup(repositories.seasons, logger),
       logger,

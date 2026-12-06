@@ -23,6 +23,10 @@ export interface Videogame extends Tracking, Artwork {
   achievementsLastUnlockedAt: string | null;
   /** When Steam was last asked about the achievements, whether or not it answered; null when never. */
   achievementsCheckedAt: string | null;
+  /** When Steam says the game was last played (ISO timestamp); null when unknown. */
+  lastPlayedAt: string | null;
+  /** The UTC day (`YYYY-MM-DD`) of each unlocked Steam achievement, sorted; null while unknown, empty when none is unlocked. */
+  achievementUnlocks: string[] | null;
   /** File name the item had in the vault. It keeps exported page addresses stable. */
   slug: string | null;
   tags: string[];

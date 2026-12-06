@@ -11,6 +11,7 @@ import type { SeriesRepository } from '../storage/repositories/SeriesRepository.
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
 import type { UserRepository } from '../storage/repositories/UserRepository.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
+import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
 import type { VideogameRepository } from '../storage/repositories/VideogameRepository.js';
 
 /** What the exporter reads. The personal repositories answer for the user in scope. */
@@ -24,6 +25,7 @@ export interface AccountExporterDeps {
   series: SeriesRepository;
   seasons: SeasonRepository;
   videogames: VideogameRepository;
+  steamLibrary: SteamLibraryRepository;
   books: BookRepository;
   episodeWatches: EpisodeWatchRepository;
   unlinked: UnlinkedTitleRepository;
