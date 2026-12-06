@@ -1,5 +1,5 @@
 import { snapshotFromRow } from '../mapping/snapshotFromRow.js';
-import { candidateFromRow } from '../mapping/candidateFromRow.js';
+import { achievementsCandidateFromRow } from '../mapping/achievementsCandidateFromRow.js';
 import {
   ACHIEVEMENTS_BACKLOG_SQL,
   DUE_USERS_SQL,
@@ -43,7 +43,7 @@ export class D1SteamLibraryRepository implements SteamLibraryRepository {
     limit: number,
   ): Promise<SteamAchievementsCandidate[]> {
     return (await queryAll(this.db, ACHIEVEMENTS_BACKLOG_SQL, retryBefore, limit)).map(
-      candidateFromRow,
+      achievementsCandidateFromRow,
     );
   }
 

@@ -4,6 +4,7 @@ import type { ImageStore } from '../src/images/ImageStore.js';
 import type { AccountRepository } from '../src/storage/repositories/AccountRepository.js';
 import type { UserRepository } from '../src/storage/repositories/UserRepository.js';
 import type { UnusedOrderingsCleanup } from '../src/seasons/UnusedOrderingsCleanup.js';
+import type { SeasonCatalogBackfill } from '../src/seasons/SeasonCatalogBackfill.js';
 import type { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
 import type { ConnectorSilenceWatch } from '../src/alerts/ConnectorSilenceWatch.js';
@@ -158,6 +159,32 @@ describe('ScheduledTick', () => {
     expect(lines.at(-1)).toBe(
       'scheduled tick 2026-11-20T03:00:00.000Z: erased=0 seasonCacheDiffers=2',
     );
+  });
+
+  it('fills season catalogs when nothing else ran and a failure does not stop the later jobs', async () => {
+    const { service, lines } = setup();
+    const failing = {
+      runBatch: async () => {
+        throw new Error('TMDB down');
+      },
+    } as unknown as SeasonCatalogBackfill;
+    const orderingCleanup = { run: async () => 1 } as unknown as UnusedOrderingsCleanup;
+    const logger = {
+      info: (m: string) => lines.push(m),
+      error: (m: string) => lines.push(`E ${m}`),
+    };
+    await new ScheduledTick({
+      accounts: service,
+      seasonCatalogs: failing,
+      orderingCleanup,
+      logger,
+    }).run(at(3));
+    expect(lines[0]).toBe('E season catalog backfill failed: TMDB down');
+    expect(lines.at(-1)).toContain('orderingsDeleted=1');
+    lines.length = 0;
+    const filling = { runBatch: async () => 2 } as unknown as SeasonCatalogBackfill;
+    await new ScheduledTick({ accounts: service, seasonCatalogs: filling, logger }).run(at(4));
+    expect(lines.at(-1)).toBe('scheduled tick 2026-11-20T04:00:00.000Z: erased=0 seasonCatalogs=2');
   });
 
   it('deletes unused orderings when nothing else ran and logs how many', async () => {

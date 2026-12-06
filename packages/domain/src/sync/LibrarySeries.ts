@@ -8,4 +8,6 @@ export interface LibrarySeries {
   tmdbId: number | null;
   tvdbId: number | null;
   seasons: LibrarySeason[];
+  /** Whether the series left the library and is only known from the playback history (see `ArchivedLibrary`). */
+  archived?: boolean;
 }

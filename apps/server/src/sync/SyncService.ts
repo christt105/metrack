@@ -1,4 +1,10 @@
-import { planSync, type EntityRef, type SyncApplyResult, type SyncPlan } from '@metrack/domain';
+import {
+  planSync,
+  withArchivedItems,
+  type EntityRef,
+  type SyncApplyResult,
+  type SyncPlan,
+} from '@metrack/domain';
 import type { LibrarySource } from './LibrarySource.js';
 import type { PlaybackSource } from './PlaybackSource.js';
 import type { SeriesIndexBuilder } from './SeriesIndexBuilder.js';
@@ -29,20 +35,24 @@ export class SyncService {
   }
 
   async report(): Promise<SyncPlan> {
-    const [library, plays, companionPlays] = await Promise.all([
+    const [library, plays, companionPlays, archived] = await Promise.all([
       this.library.load(),
       this.playback.listPlays(),
       this.playback.listCompanionPlays?.(),
+      this.playback.listArchivedItems?.(),
     ]);
-    const input = {
-      movies: library.movies,
-      series: library.series,
-      plays,
-      ...(companionPlays ? { companionPlays } : {}),
-      state: await loadSyncState(this.targets),
-      today: this.now().toISOString().slice(0, 10),
-      timeZone: this.options.timeZone,
-    };
+    const input = withArchivedItems(
+      {
+        movies: library.movies,
+        series: library.series,
+        plays,
+        ...(companionPlays ? { companionPlays } : {}),
+        state: await loadSyncState(this.targets),
+        today: this.now().toISOString().slice(0, 10),
+        timeZone: this.options.timeZone,
+      },
+      archived,
+    );
     return planSync({ ...input, ...(await this.indexes?.build(input)) });
   }
 

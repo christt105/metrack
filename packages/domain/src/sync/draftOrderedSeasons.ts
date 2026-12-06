@@ -26,7 +26,8 @@ function unmatchedOf(
  * The series' TMDB ordering: each watched episode is recorded under its TMDB episode id in the season of the
  * ordering that holds it, whatever numbering the library uses. A stored season is paired by the number TMDB gives
  * it in the ordering; the seasons of the ordering the series lacks are created. Watched episodes of specials
- * (season 0) are ignored. `librarySeasons` are all the library's seasons, which the position guess counts.
+ * (season 0) are ignored. `librarySeasons` are all the library's seasons, which the position guess counts. An
+ * archived episode that matches nothing is only warned about: its file is gone, so it is not listed as unmatched.
  */
 export function draftOrderedSeasons(
   title: string,
@@ -65,7 +66,9 @@ export function draftOrderedSeasons(
   }
   const lost = unmatched.length;
   for (const { library, episode } of unmatched) {
-    unrecorded.push(unmatchedOf('episode_unmatched', library.number, episode));
+    if (!episode.archived) {
+      unrecorded.push(unmatchedOf('episode_unmatched', library.number, episode));
+    }
   }
   if (lost > 0) {
     result.warnings.push({

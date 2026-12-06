@@ -26,14 +26,10 @@ import {
   type Series,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
-import { ResponseTooLargeError } from '../http/ResponseTooLargeError.js';
-import { mapGroupSeasonEpisodes, mapSeasonEpisodes } from '../providers/tmdb/mapSeasonEpisodes.js';
 import type { SeasonEpisodesDeps } from './SeasonEpisodesDeps.js';
 import type { SeasonEpisodesResult } from './SeasonEpisodesResult.js';
 import type { ResolvedSeason } from './ResolvedSeason.js';
-import { EpisodeChunkLoader } from './EpisodeChunkLoader.js';
-import { EpisodeProviderError } from './EpisodeProviderError.js';
-import { fromProvider } from './fromProvider.js';
+import { SeasonCatalogFetcher } from './SeasonCatalogFetcher.js';
 import { PremiereReopener } from './PremiereReopener.js';
 import { SeriesWatchTracker } from './SeriesWatchTracker.js';
 
@@ -58,9 +54,11 @@ export class SeasonEpisodesService {
   private readonly now: () => Date;
   private readonly tracker: SeriesWatchTracker;
   private readonly premieres: PremiereReopener;
+  private readonly fetcher: SeasonCatalogFetcher;
 
   constructor(private readonly deps: SeasonEpisodesDeps) {
     this.now = deps.now ?? (() => new Date());
+    this.fetcher = new SeasonCatalogFetcher(deps.tmdb, this.now);
     this.premieres = new PremiereReopener(deps.seasons, this.now);
     this.tracker = new SeriesWatchTracker({
       seasons: deps.seasons,
@@ -322,7 +320,7 @@ export class SeasonEpisodesService {
     let catalog = await this.deps.catalog.get(seasonId);
     let episodeCountChanged = false;
     if (series && series.tmdbId !== null && this.needsFetch(season, series, catalog)) {
-      const fetched = await this.fetch(season, series, catalog);
+      const fetched = await this.fetcher.fetch(season, series, catalog);
       if (fetched) {
         const previous = catalog;
         catalog = fetched;
@@ -359,64 +357,6 @@ export class SeasonEpisodesService {
       this.now(),
     );
     return isEpisodeCatalogStale(stored.fetchedAt, this.now(), airing);
-  }
-
-  private async fetch(
-    season: Season,
-    series: Series,
-    stored: SeasonEpisodes | undefined,
-  ): Promise<SeasonEpisodes | undefined> {
-    const { tmdb } = this.deps;
-    if (!tmdb || series.tmdbId === null) return undefined;
-    const tmdbId = series.tmdbId;
-    const providerNumber = season.tmdbSeasonNumber ?? season.number;
-    const catalog = (episodes: Episode[], complete: boolean): SeasonEpisodes => ({
-      seasonId: season.id,
-      episodes,
-      source: 'tmdb',
-      fetchedAt: this.now().toISOString(),
-      complete,
-    });
-    try {
-      if (season.episodeGroup) {
-        const group = season.episodeGroup;
-        const episodes = await fromProvider(async () =>
-          mapGroupSeasonEpisodes(await tmdb.episodeGroup(group), providerNumber),
-        );
-        return episodes && episodes.length > 0 ? catalog(episodes, true) : undefined;
-      }
-      const continuing = stored !== undefined && (!stored.complete || stored.refill !== undefined);
-      if (!continuing) {
-        try {
-          const episodes = await fromProvider(async () =>
-            mapSeasonEpisodes(await tmdb.season(tmdbId, providerNumber)),
-          );
-          return episodes.length > 0 ? catalog(episodes, true) : undefined;
-        } catch (error) {
-          if (
-            !(error instanceof EpisodeProviderError) ||
-            !(error.cause instanceof ResponseTooLargeError)
-          ) {
-            throw error;
-          }
-        }
-      }
-      const have =
-        stored === undefined ? [] : stored.complete ? (stored.refill ?? []) : stored.episodes;
-      const chunk = await new EpisodeChunkLoader(tmdb).load(
-        tmdbId,
-        providerNumber,
-        season.episodeCount,
-        have,
-      );
-      if (!chunk) return undefined;
-      if (chunk.complete) return catalog(chunk.episodes, true);
-      if (stored?.complete) return { ...stored, refill: chunk.episodes };
-      return catalog(chunk.episodes, false);
-    } catch (error) {
-      if (error instanceof EpisodeProviderError) return undefined;
-      throw error;
-    }
   }
 
   private async withIds(

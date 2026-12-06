@@ -10,7 +10,7 @@ export const TICK_ARTWORK_BUDGET = 30;
 export const TICK_STEAM_REFRESH = { maxUsers: 1, achievements: 5 } as const;
 
 /**
- * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, refresh one user's Steam library when a day has passed and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick) or, when there was none to do, check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, refresh one user's Steam library when a day has passed and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
@@ -49,9 +49,19 @@ export class ScheduledTick {
         `game artwork backfill failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    let steamGames: number | undefined;
+    let catalogs: number | undefined;
     try {
       if (idle && erased.length === 0 && !runtimes && !artwork) {
+        catalogs = await this.deps.seasonCatalogs?.runBatch();
+      }
+    } catch (error) {
+      logger.error(
+        `season catalog backfill failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    let steamGames: number | undefined;
+    try {
+      if (idle && erased.length === 0 && !runtimes && !artwork && !catalogs) {
         const refreshed = await this.deps.steamRefresh?.run(TICK_STEAM_REFRESH);
         const checked = await this.deps.steamBacklog?.run(TICK_STEAM_REFRESH.achievements);
         if (refreshed?.users || checked) steamGames = refreshed?.games ?? 0;
@@ -82,7 +92,7 @@ export class ScheduledTick {
       );
     }
     logger.info(
-      `scheduled tick ${now.toISOString()}: erased=${erased.length}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${steamGames === undefined ? '' : ` steamGames=${steamGames}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
+      `scheduled tick ${now.toISOString()}: erased=${erased.length}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${catalogs === undefined ? '' : ` seasonCatalogs=${catalogs}`}${steamGames === undefined ? '' : ` steamGames=${steamGames}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
     );
   }
 }

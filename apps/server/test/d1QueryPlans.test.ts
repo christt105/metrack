@@ -130,6 +130,14 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.seasonEpisodes.get(season.id);
   await owner.seasonEpisodes.listForSeries(series.id);
   await owner.seasonEpisodes.listForUser(1);
+  await owner.seasonCatalogBackfill.listCandidates(2, '2000-01-01');
+  await owner.seasonCatalogBackfill.listOrderingUsers(series.id, null);
+  await owner.seasonCatalogBackfill.markAttempted(season.id, 'now');
+  await owner.seasonCatalogBackfill.store(
+    { seasonId: season.id, episodes: [], source: 'tmdb', fetchedAt: 'now', complete: true },
+    [{ userId: 1, seriesId: series.id, watched: {}, skipped: [] }],
+    2,
+  );
   await owner.movieRuntimes.listMissing(5);
   await owner.movieRuntimes.set(1, 100);
   await owner.seasonFiller.replaceForOrdering(series.id, null, [
@@ -348,6 +356,11 @@ function emptyBookLike() {
  * of them on a request path. Everything else must search an index.
  */
 const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
+  {
+    sql: /^SELECT s\.id AS season_id, s\.series_id, s\.number/,
+    scan: /^SCAN s/,
+    why: 'season catalog backfill candidates, a tick job over the shared seasons',
+  },
   {
     sql: /^SELECT id, tmdb_id FROM movie WHERE runtime IS NULL/,
     scan: /^SCAN movie USING INDEX movie_runtime_missing/,

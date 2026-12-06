@@ -1,11 +1,16 @@
-import type { SteamAchievementsCandidate } from '../repositories/SteamAchievementsCandidate.js';
+import type { CatalogCandidate } from '../repositories/CatalogCandidate.js';
 import type { Row } from './Row.js';
 
-export function candidateFromRow(row: Row): SteamAchievementsCandidate {
+export function candidateFromRow(row: Row): CatalogCandidate {
+  const optional = (value: unknown): number | null => (value == null ? null : Number(value));
   return {
-    userId: Number(row.user_id),
-    videogameId: Number(row.videogame_id),
-    steamAppId: String(row.steam_appid),
-    steamId: String(row.steam_id),
+    seasonId: Number(row.season_id),
+    seriesId: Number(row.series_id),
+    number: Number(row.number),
+    episodeGroup:
+      typeof row.episode_group === 'string' && row.episode_group !== '' ? row.episode_group : null,
+    tmdbSeasonNumber: optional(row.tmdb_season_number),
+    episodeCount: optional(row.episode_count),
+    seriesTmdbId: Number(row.series_tmdb_id),
   };
 }

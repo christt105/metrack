@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { snapshotFromRow } from '../mapping/snapshotFromRow.js';
-import { candidateFromRow } from '../mapping/candidateFromRow.js';
+import { achievementsCandidateFromRow } from '../mapping/achievementsCandidateFromRow.js';
 import {
   ACHIEVEMENTS_BACKLOG_SQL,
   DUE_USERS_SQL,
@@ -47,7 +47,10 @@ export class SqliteSteamLibraryRepository implements SteamLibraryRepository {
     retryBefore: string,
     limit: number,
   ): Promise<SteamAchievementsCandidate[]> {
-    return this.db.prepare(ACHIEVEMENTS_BACKLOG_SQL).all(retryBefore, limit).map(candidateFromRow);
+    return this.db
+      .prepare(ACHIEVEMENTS_BACKLOG_SQL)
+      .all(retryBefore, limit)
+      .map(achievementsCandidateFromRow);
   }
 
   async markRefreshed(userId: number, at: string): Promise<void> {

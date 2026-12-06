@@ -43,6 +43,7 @@ import { episodeOrderingMigration } from './0041-episode-ordering.js';
 import { pushSubscriptionMigration } from './0042-push-subscription.js';
 import { connectorSilenceMigration } from './0043-connector-silence.js';
 import { steamDatesMigration } from './0044-steam-dates.js';
+import { seasonCatalogAttemptMigration } from './0045-season-catalog-attempt.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -89,4 +90,5 @@ export const migrations: readonly Migration[] = [
   pushSubscriptionMigration,
   connectorSilenceMigration,
   steamDatesMigration,
+  seasonCatalogAttemptMigration,
 ];

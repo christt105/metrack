@@ -4,6 +4,7 @@ import type { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
 import type { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
 import type { SteamAchievementsBacklog } from '../steam/SteamAchievementsBacklog.js';
 import type { SteamLibraryRefresh } from '../steam/SteamLibraryRefresh.js';
+import type { SeasonCatalogBackfill } from '../seasons/SeasonCatalogBackfill.js';
 import type { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
 import type { UnusedOrderingsCleanup } from '../seasons/UnusedOrderingsCleanup.js';
 import type { Logger } from '../notify/Logger.js';
@@ -15,6 +16,7 @@ export interface ScheduledTickDeps {
   artwork?: GameArtworkBackfill;
   steamRefresh?: SteamLibraryRefresh;
   steamBacklog?: SteamAchievementsBacklog;
+  seasonCatalogs?: SeasonCatalogBackfill;
   seasonCache?: SeasonCacheJob;
   orderingCleanup?: UnusedOrderingsCleanup;
   logger: Logger;
