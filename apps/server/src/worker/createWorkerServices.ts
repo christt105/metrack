@@ -171,6 +171,7 @@ export function createWorkerServices(
         : {}),
       ...(gameArtwork ? { artwork: gameArtwork } : {}),
       ...(steam.refresh ? { steamRefresh: steam.refresh } : {}),
+      ...(steam.backlog ? { steamBacklog: steam.backlog } : {}),
       seasonCache: new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),
       orderingCleanup: new UnusedOrderingsCleanup(repositories.seasons, logger),
       logger,

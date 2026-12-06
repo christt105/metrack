@@ -7,6 +7,7 @@ import type { UnusedOrderingsCleanup } from '../src/seasons/UnusedOrderingsClean
 import type { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
 import type { ConnectorSilenceWatch } from '../src/alerts/ConnectorSilenceWatch.js';
+import type { SteamAchievementsBacklog } from '../src/steam/SteamAchievementsBacklog.js';
 import type { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
 import { ScheduledTick, TICK_STEAM_REFRESH } from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
@@ -51,7 +52,7 @@ describe('ScheduledTick Steam refresh', () => {
     const refresh = {
       run: async (options: unknown) => {
         calls.push(options);
-        return { users, games: 7, achievements: 2 };
+        return { users, games: 7 };
       },
     } as unknown as SteamLibraryRefresh;
     return { calls, refresh };
@@ -73,6 +74,28 @@ describe('ScheduledTick Steam refresh', () => {
     expect(calls).toEqual([TICK_STEAM_REFRESH]);
     expect(checked).toBe(0);
     expect(lines.at(-1)).toContain('steamGames=7');
+  });
+
+  it('checks a few achievements per tick and skips the later checks only when it did', async () => {
+    const { service } = setup();
+    const seen: number[] = [];
+    const backlog = {
+      run: async (limit: number) => (seen.push(limit), seen.length === 1 ? 3 : 0),
+    } as unknown as SteamAchievementsBacklog;
+    let checked = 0;
+    const seasonCache = { run: async () => ++checked } as unknown as SeasonCacheJob;
+    const logger = { info: () => undefined, error: () => undefined };
+    const tick = new ScheduledTick({
+      accounts: service,
+      steamBacklog: backlog,
+      seasonCache,
+      logger,
+    });
+    await tick.run(at(3));
+    await tick.run(at(4));
+    expect(seen).toEqual([TICK_STEAM_REFRESH.achievements, TICK_STEAM_REFRESH.achievements]);
+    expect(TICK_STEAM_REFRESH.achievements).toBe(5);
+    expect(checked).toBe(1);
   });
 
   it('lets the later checks run when no library was due, and survives a failure', async () => {

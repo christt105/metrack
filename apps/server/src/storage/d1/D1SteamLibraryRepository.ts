@@ -1,11 +1,14 @@
 import { snapshotFromRow } from '../mapping/snapshotFromRow.js';
+import { candidateFromRow } from '../mapping/candidateFromRow.js';
 import {
+  ACHIEVEMENTS_BACKLOG_SQL,
   DUE_USERS_SQL,
   LIST_SNAPSHOTS_SQL,
   MARK_REFRESHED_SQL,
 } from '../mapping/steamLibrarySql.js';
 import { steamLibraryStatements } from '../mapping/steamLibraryStatements.js';
 import type { PlaytimeSnapshot } from '../repositories/PlaytimeSnapshot.js';
+import type { SteamAchievementsCandidate } from '../repositories/SteamAchievementsCandidate.js';
 import type { SteamLibraryRepository } from '../repositories/SteamLibraryRepository.js';
 import type { SteamLibraryUpdate } from '../repositories/SteamLibraryUpdate.js';
 import type { D1Database } from './D1Database.js';
@@ -32,6 +35,15 @@ export class D1SteamLibraryRepository implements SteamLibraryRepository {
   async dueUsers(before: string, limit: number): Promise<number[]> {
     return (await queryAll(this.db, DUE_USERS_SQL, before, limit)).map((row) =>
       Number(row.user_id),
+    );
+  }
+
+  async achievementsBacklog(
+    retryBefore: string,
+    limit: number,
+  ): Promise<SteamAchievementsCandidate[]> {
+    return (await queryAll(this.db, ACHIEVEMENTS_BACKLOG_SQL, retryBefore, limit)).map(
+      candidateFromRow,
     );
   }
 

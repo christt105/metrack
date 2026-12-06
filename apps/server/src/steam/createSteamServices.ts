@@ -8,6 +8,7 @@ import type { UserScope } from '../users/UserScope.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
 import type { VideogameRepository } from '../storage/repositories/VideogameRepository.js';
 import { SteamAchievementsService } from './SteamAchievementsService.js';
+import { SteamAchievementsBacklog } from './SteamAchievementsBacklog.js';
 import { SteamLibraryRefresh } from './SteamLibraryRefresh.js';
 import type { SteamGameAdder } from './SteamGameAdder.js';
 import { SteamIdResolver } from './SteamIdResolver.js';
@@ -32,15 +33,8 @@ export function createSteamServices(
     ...(client && achievements
       ? {
           achievements,
-          refresh: new SteamLibraryRefresh(
-            client,
-            games,
-            settings,
-            library,
-            achievements,
-            scope,
-            logger,
-          ),
+          backlog: new SteamAchievementsBacklog(library, achievements, scope, logger),
+          refresh: new SteamLibraryRefresh(client, games, settings, library, scope, logger),
         }
       : {}),
     ...(client && igdb

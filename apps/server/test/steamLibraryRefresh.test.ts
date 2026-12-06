@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FetchFn } from '../src/http/FetchFn.js';
 import { SteamClient } from '../src/providers/steam/SteamClient.js';
+import { SteamAchievementsBacklog } from '../src/steam/SteamAchievementsBacklog.js';
 import { SteamAchievementsService } from '../src/steam/SteamAchievementsService.js';
 import { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
 import { createSteamServices } from '../src/steam/createSteamServices.js';
@@ -31,6 +32,7 @@ let achievementCalls: string[];
 let ownedStatus: number;
 let clock: Date;
 let refresh: SteamLibraryRefresh;
+let backlog: SteamAchievementsBacklog;
 let scope: AsyncUserScope;
 let repositories: ReturnType<typeof createSqliteRepositories>;
 
@@ -106,6 +108,12 @@ beforeEach(() => {
     repositories.videogames,
     repositories.settings,
     repositories.steamLibrary,
+    scope,
+    logger,
+    () => clock,
+  );
+  backlog = new SteamAchievementsBacklog(
+    repositories.steamLibrary,
     achievements,
     scope,
     logger,
@@ -117,7 +125,7 @@ beforeEach(() => {
   db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (1, '111')");
 });
 
-const run = (maxUsers = 5, achievements = 10) => refresh.run({ maxUsers, achievements });
+const run = (maxUsers = 5) => refresh.run({ maxUsers });
 
 describe('SteamLibraryRefresh', () => {
   it('raises the time, stores the last played time and never adds games', async () => {
@@ -178,32 +186,6 @@ describe('SteamLibraryRefresh', () => {
     expect(ownedCalls).toEqual(['111', '222']);
   });
 
-  it('checks achievements only for games played since their last check, most recent first, up to the cap', async () => {
-    const checkedNov = '2026-11-20T00:00:00.000Z';
-    addGame(1, 1, '10', 10);
-    addGame(1, 2, '20', 10, checkedNov);
-    addGame(1, 3, '30', 10, checkedNov);
-    addGame(1, 4, '40', 10);
-    addGame(1, 5, '50', 10, checkedNov);
-    owned['111'] = [
-      { appid: 10, playtime_forever: 10, rtime_last_played: unix('2026-11-22T00:00:00.000Z') },
-      { appid: 20, playtime_forever: 10, rtime_last_played: unix('2026-11-10T00:00:00.000Z') },
-      { appid: 30, playtime_forever: 10, rtime_last_played: unix('2026-11-30T00:00:00.000Z') },
-      { appid: 40, playtime_forever: 10 },
-      { appid: 50, playtime_forever: 10, rtime_last_played: unix('2026-11-28T00:00:00.000Z') },
-    ];
-    const result = await run(5, 2);
-    expect(achievementCalls).toEqual(['30', '50']);
-    expect(result.achievements).toBe(2);
-    expect(entry(3)).toMatchObject({ unlocks: '["2026-11-20"]', checked: DEC_1 });
-    expect(entry(1)).toMatchObject({ unlocks: null, checked: null });
-
-    clock = new Date(Date.parse(DEC_1) + DAY + 1);
-    achievementCalls = [];
-    await run(5, 2);
-    expect(achievementCalls).toEqual(['10']);
-  });
-
   it('does nothing to a library Steam answers nothing for, and tries again the next day', async () => {
     addGame(1, 1, '10', 100);
     ownedStatus = 500;
@@ -230,6 +212,71 @@ describe('SteamLibraryRefresh', () => {
       undefined,
     );
     expect(none.refresh).toBeUndefined();
+  });
+});
+
+describe('SteamAchievementsBacklog', () => {
+  const checkedNov = '2026-11-20T00:00:00.000Z';
+  const setLast = (id: number, iso: string | null) =>
+    db.exec(
+      `UPDATE videogame_entry SET last_played_at = ${iso === null ? 'NULL' : `'${iso}'`} WHERE videogame_id = ${id}`,
+    );
+
+  it('picks never checked, played since the check, and checked without unlock days, most recent first, up to the limit', async () => {
+    addGame(1, 1, '10', 10);
+    addGame(1, 2, '20', 10, checkedNov);
+    addGame(1, 3, '30', 10, checkedNov);
+    addGame(1, 4, '40', 10, checkedNov);
+    addGame(1, 5, '50', 10, checkedNov);
+    setLast(1, '2026-11-22T00:00:00.000Z');
+    setLast(2, '2026-11-10T00:00:00.000Z');
+    setLast(3, '2026-11-30T00:00:00.000Z');
+    setLast(4, '2026-11-28T00:00:00.000Z');
+    db.exec('UPDATE videogame_entry SET achievements_total = 0 WHERE videogame_id = 2');
+    expect(await backlog.run(3)).toBe(3);
+    expect(achievementCalls).toEqual(['30', '40', '10']);
+    expect(entry(3)).toMatchObject({ unlocks: '["2026-11-20"]', checked: DEC_1 });
+    achievementCalls = [];
+    expect(await backlog.run(5)).toBe(1);
+    expect(achievementCalls).toEqual(['50']);
+    achievementCalls = [];
+    expect(await backlog.run(5)).toBe(0);
+    expect(achievementCalls).toEqual([]);
+  });
+
+  it('does not ask again for a game Steam failed on before the retry delay, and then does', async () => {
+    addGame(1, 1, '10', 10, checkedNov);
+    db.exec('UPDATE videogame_entry SET achievements_total = 3, achievements_unlocked = 1');
+    clock = new Date('2026-12-05T10:00:00.000Z');
+    const failing = new SteamAchievementsService(
+      new SteamClient((async () => new Response('x', { status: 500 })) as FetchFn, 'key'),
+      repositories.videogames,
+      repositories.settings,
+      () => clock,
+    );
+    const failingBacklog = new SteamAchievementsBacklog(
+      repositories.steamLibrary,
+      failing,
+      scope,
+      logger,
+      () => clock,
+    );
+    expect(await failingBacklog.run(5)).toBe(1);
+    expect(entry(1)).toMatchObject({ unlocks: null, checked: clock.toISOString() });
+    expect(await failingBacklog.run(5)).toBe(0);
+    clock = new Date(clock.getTime() + DAY + 1);
+    expect(await failingBacklog.run(5)).toBe(1);
+  });
+
+  it('skips users without a Steam id and users scheduled for deletion', async () => {
+    addGame(2, 1, '10', 10);
+    expect(await backlog.run(5)).toBe(0);
+    db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (2, '222')");
+    db.exec("UPDATE user SET deletion_requested_at = '2026-12-01T00:00:00.000Z' WHERE id = 2");
+    expect(await backlog.run(5)).toBe(0);
+    db.exec('UPDATE user SET deletion_requested_at = NULL WHERE id = 2');
+    expect(await backlog.run(5)).toBe(1);
+    expect(achievementCalls).toEqual(['10']);
   });
 });
 

@@ -2,5 +2,4 @@
 export interface SteamLibraryRefreshResult {
   users: number;
   games: number;
-  achievements: number;
 }

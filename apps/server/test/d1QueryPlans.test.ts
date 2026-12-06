@@ -178,6 +178,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     '2026-12-01T00:00:00.000Z',
   );
   await owner.steamLibrary.snapshots(1);
+  await owner.steamLibrary.achievementsBacklog('2026-12-01T00:00:00.000Z', 5);
   await owner.steamLibrary.dueUsers('2026-12-01T00:00:00.000Z', 1);
   await owner.steamLibrary.markRefreshed(1, '2026-12-01T00:00:00.000Z');
   const book = await owner.books.create({ ...emptyBook(), openLibraryId: 'OL1M', isbn: '1' });
@@ -376,6 +377,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT s\.user_id FROM user_setting s JOIN user u/,
     scan: /^SCAN s/,
     why: 'the daily Steam refresh picks the users due, a handful of settings rows, once per tick',
+  },
+  {
+    sql: /^SELECT e\.user_id, e\.videogame_id, v\.steam_appid, s\.steam_id FROM videogame_entry e/,
+    scan: /^SCAN e/,
+    why: 'the Steam achievements backlog looks at every game entry once per idle tick, one query that reads the games table only',
   },
   {
     sql: /^SELECT id, created_at FROM user$/,

@@ -1,16 +1,21 @@
 import type { Logger } from '../notify/Logger.js';
+import type { SteamAchievementsBacklog } from './SteamAchievementsBacklog.js';
 import type { SteamLibraryRefresh } from './SteamLibraryRefresh.js';
 
-/** There is no subrequest limit at home, so a run refreshes every due user and checks many games each. */
-const HOME_OPTIONS = { maxUsers: 100, achievements: 50 } as const;
+/** There is no subrequest limit at home, so a run refreshes every due user and checks many games of the achievements backlog. */
+const HOME_OPTIONS = { maxUsers: 100, achievements: 200 } as const;
 
-/** Runs the daily Steam library refresh at start and then hourly; a user is only refreshed when a day has passed since their last refresh. */
+/**
+ * Runs the daily Steam library refresh and drains the achievements backlog at start and then hourly; a user is only
+ * refreshed when a day has passed since their last refresh.
+ */
 export class SteamLibraryRefreshScheduler {
   private timer: NodeJS.Timeout | undefined;
   private running = false;
 
   constructor(
     private readonly refresh: SteamLibraryRefresh,
+    private readonly backlog: SteamAchievementsBacklog,
     private readonly logger: Logger,
   ) {}
 
@@ -34,9 +39,10 @@ export class SteamLibraryRefreshScheduler {
     this.running = true;
     try {
       const result = await this.refresh.run(HOME_OPTIONS);
-      if (result.users > 0) {
+      const checked = await this.backlog.run(HOME_OPTIONS.achievements);
+      if (result.users > 0 || checked > 0) {
         this.logger.info(
-          `steam library refresh: users=${result.users} games=${result.games} achievements=${result.achievements}`,
+          `steam library refresh: users=${result.users} games=${result.games} achievements=${checked}`,
         );
       }
       return result.users;

@@ -1,4 +1,5 @@
 import type { PlaytimeSnapshot } from './PlaytimeSnapshot.js';
+import type { SteamAchievementsCandidate } from './SteamAchievementsCandidate.js';
 import type { SteamLibraryUpdate } from './SteamLibraryUpdate.js';
 
 /**
@@ -15,5 +16,11 @@ export interface SteamLibraryRepository {
   snapshots(userId: number): Promise<PlaytimeSnapshot[]>;
   /** Up to `limit` users with a Steam id never refreshed or last refreshed before `before`, oldest first. */
   dueUsers(before: string, limit: number): Promise<number[]>;
+  /**
+   * Up to `limit` games, across users with a Steam id, whose achievements are worth checking, most recently
+   * played first: never checked, played since the last check, or checked without their unlock days stored (unless
+   * Steam said the game has no achievements) and not checked since `retryBefore`.
+   */
+  achievementsBacklog(retryBefore: string, limit: number): Promise<SteamAchievementsCandidate[]>;
   markRefreshed(userId: number, at: string): Promise<void>;
 }

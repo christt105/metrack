@@ -1,12 +1,15 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { snapshotFromRow } from '../mapping/snapshotFromRow.js';
+import { candidateFromRow } from '../mapping/candidateFromRow.js';
 import {
+  ACHIEVEMENTS_BACKLOG_SQL,
   DUE_USERS_SQL,
   LIST_SNAPSHOTS_SQL,
   MARK_REFRESHED_SQL,
 } from '../mapping/steamLibrarySql.js';
 import { steamLibraryStatements } from '../mapping/steamLibraryStatements.js';
 import type { PlaytimeSnapshot } from '../repositories/PlaytimeSnapshot.js';
+import type { SteamAchievementsCandidate } from '../repositories/SteamAchievementsCandidate.js';
 import type { SteamLibraryRepository } from '../repositories/SteamLibraryRepository.js';
 import type { SteamLibraryUpdate } from '../repositories/SteamLibraryUpdate.js';
 
@@ -38,6 +41,13 @@ export class SqliteSteamLibraryRepository implements SteamLibraryRepository {
       .prepare(DUE_USERS_SQL)
       .all(before, limit)
       .map((row) => Number(row.user_id));
+  }
+
+  async achievementsBacklog(
+    retryBefore: string,
+    limit: number,
+  ): Promise<SteamAchievementsCandidate[]> {
+    return this.db.prepare(ACHIEVEMENTS_BACKLOG_SQL).all(retryBefore, limit).map(candidateFromRow);
   }
 
   async markRefreshed(userId: number, at: string): Promise<void> {

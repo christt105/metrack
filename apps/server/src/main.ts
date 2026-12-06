@@ -260,7 +260,9 @@ const runtimeScheduler = tmdb
     )
   : undefined;
 const steamRefreshScheduler =
-  steam.refresh && new SteamLibraryRefreshScheduler(steam.refresh, logger);
+  steam.refresh &&
+  steam.backlog &&
+  new SteamLibraryRefreshScheduler(steam.refresh, steam.backlog, logger);
 const gameArtworkScheduler = gameArtwork
   ? new GameArtworkScheduler(gameArtwork, logger)
   : undefined;

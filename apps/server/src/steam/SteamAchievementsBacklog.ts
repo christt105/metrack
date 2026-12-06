@@ -1,0 +1,58 @@
+import type { Logger } from '../notify/Logger.js';
+import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
+import type { UserScope } from '../users/UserScope.js';
+import type { SteamAchievementsService } from './SteamAchievementsService.js';
+
+/** How long a game whose unlock days are still missing waits before Steam is asked about it again. */
+export const STEAM_ACHIEVEMENTS_RETRY_MS = 24 * 3_600_000;
+
+/**
+ * Checks the Steam achievements of up to `limit` games per run, across the users with a Steam id, most recently
+ * played first: games never checked, played since their last check, or checked before the unlock days were stored.
+ * Every game asked is stamped as checked, answered or not, and a game that stays without unlock days is only asked
+ * again after `STEAM_ACHIEVEMENTS_RETRY_MS`, so a failing game never loops. One query when nothing is pending.
+ * It never rejects.
+ */
+export class SteamAchievementsBacklog {
+  constructor(
+    private readonly library: SteamLibraryRepository,
+    private readonly achievements: SteamAchievementsService,
+    private readonly scope: UserScope,
+    private readonly logger: Logger,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** Answers how many games it checked. */
+  async run(limit: number): Promise<number> {
+    let pending;
+    try {
+      pending = await this.library.achievementsBacklog(
+        new Date(this.now().getTime() - STEAM_ACHIEVEMENTS_RETRY_MS).toISOString(),
+        limit,
+      );
+    } catch (error) {
+      this.fail(error);
+      return 0;
+    }
+    let checked = 0;
+    for (const game of pending) {
+      try {
+        await this.scope.run(game.userId, () =>
+          this.achievements.refreshGames(game.steamId, [
+            { id: game.videogameId, steamAppId: game.steamAppId },
+          ]),
+        );
+        checked += 1;
+      } catch (error) {
+        this.fail(error);
+      }
+    }
+    return checked;
+  }
+
+  private fail(error: unknown): void {
+    this.logger.error(
+      `steam achievements backlog failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}

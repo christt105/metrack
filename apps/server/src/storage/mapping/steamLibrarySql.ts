@@ -21,3 +21,21 @@ export const DUE_USERS_SQL = `SELECT s.user_id FROM user_setting s
 
 export const MARK_REFRESHED_SQL =
   'INSERT OR REPLACE INTO steam_refresh (user_id, refreshed_at) VALUES (?, ?)';
+
+export const ACHIEVEMENTS_BACKLOG_SQL = `SELECT e.user_id, e.videogame_id, v.steam_appid, s.steam_id
+  FROM videogame_entry e
+  JOIN videogame v ON v.id = e.videogame_id
+  JOIN user_setting s ON s.user_id = e.user_id
+  JOIN user u ON u.id = e.user_id
+  WHERE v.steam_appid IS NOT NULL AND s.steam_id IS NOT NULL AND u.deletion_requested_at IS NULL
+    AND (
+      e.achievements_checked_at IS NULL
+      OR e.last_played_at > e.achievements_checked_at
+      OR (
+        e.achievement_unlocks IS NULL
+        AND (e.achievements_total IS NULL OR e.achievements_total > 0)
+        AND e.achievements_checked_at < ?
+      )
+    )
+  ORDER BY e.last_played_at IS NULL, e.last_played_at DESC, e.user_id, e.videogame_id
+  LIMIT ?`;

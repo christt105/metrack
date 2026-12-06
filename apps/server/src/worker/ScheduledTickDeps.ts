@@ -2,6 +2,7 @@ import type { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
 import type { AccountDeletionService } from '../account/AccountDeletionService.js';
 import type { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
 import type { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
+import type { SteamAchievementsBacklog } from '../steam/SteamAchievementsBacklog.js';
 import type { SteamLibraryRefresh } from '../steam/SteamLibraryRefresh.js';
 import type { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
 import type { UnusedOrderingsCleanup } from '../seasons/UnusedOrderingsCleanup.js';
@@ -13,6 +14,7 @@ export interface ScheduledTickDeps {
   runtimes?: MovieRuntimeBackfill;
   artwork?: GameArtworkBackfill;
   steamRefresh?: SteamLibraryRefresh;
+  steamBacklog?: SteamAchievementsBacklog;
   seasonCache?: SeasonCacheJob;
   orderingCleanup?: UnusedOrderingsCleanup;
   logger: Logger;
