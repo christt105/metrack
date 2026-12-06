@@ -479,6 +479,26 @@ describe('the public images', () => {
     expect((await visitor(`/u/friend/images/${theirHash}`)).statusCode).toBe(200);
   });
 
+  it('leave out an image another user owns that a review or the about text embeds', async () => {
+    await publish(OWNER, 'christian');
+    const friendsPrivate = await uploadAs(FRIEND.id, 12);
+    const friendsHash = friendsPrivate.ref.slice('/api/images/'.length);
+    const ownEmbedded = await uploadAs(OWNER.id, 13);
+    const ownHash = ownEmbedded.ref.slice('/api/images/'.length);
+    await addMovie(OWNER, {
+      title: 'Dune',
+      status: 'completed',
+      finishedAt: '2026-03-05',
+      review: `![a](${friendsPrivate.ref}) ![b](${ownEmbedded.ref})`,
+    });
+    expect(
+      (await owner.patch('/api/settings/public-page', { about: `![c](${friendsPrivate.ref})` }))
+        .statusCode,
+    ).toBe(200);
+    expect((await visitor(`/u/christian/images/${ownHash}`)).statusCode).toBe(200);
+    expect((await visitor(`/u/christian/images/${friendsHash}`)).statusCode).toBe(404);
+  });
+
   it('stop being served when the page is switched off', async () => {
     await publish(OWNER, 'christian');
     const cover = await upload(OWNER);
