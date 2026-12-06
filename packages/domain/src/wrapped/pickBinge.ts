@@ -11,19 +11,20 @@ function airedBefore(catalog: SeasonEpisodes | undefined, start: string): boolea
 
 function binge(run: WrappedSeasonRun, reason: WrappedBinge['reason']): WrappedBinge {
   const days = run.start === null ? null : dayNumber(run.end) - dayNumber(run.start) + 1;
+  const episodes = reason === 'pace' ? run.pacedEpisodes : run.episodes;
   return {
     item: run.item,
     reason,
-    episodes: run.episodes,
+    episodes,
     start: run.start,
     end: run.end,
     days,
-    perDay: days === null || days <= 0 ? null : Math.round((run.episodes / days) * 100) / 100,
+    perDay: days === null || days <= 0 ? null : Math.round((episodes / days) * 100) / 100,
   };
 }
 
 /**
- * The season of the year: the most episodes per day among the seasons with enough episodes in the period that had fully aired before their first viewing in it (which takes a catalog with every air date), and without any, the season with the most episodes.
+ * The season of the year: the most episodes per day (counting only episodes with their own date when the season has any) among the seasons with enough episodes in the period that had fully aired before their first viewing in it (which takes a catalog with every air date), and without any, the season with the most episodes.
  */
 export function pickBinge(
   runs: readonly WrappedSeasonRun[],
@@ -33,7 +34,7 @@ export function pickBinge(
     .filter(
       (run) =>
         run.start !== null &&
-        run.episodes >= WRAPPED_LIMITS.seasonEpisodes &&
+        run.pacedEpisodes >= WRAPPED_LIMITS.seasonEpisodes &&
         airedBefore(catalogs.get(run.season.id), run.start),
     )
     .map((run) => binge(run, 'pace'))

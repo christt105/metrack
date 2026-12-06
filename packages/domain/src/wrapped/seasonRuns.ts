@@ -9,26 +9,36 @@ export function seasonRuns(facts: WrappedFacts, period: WrappedPeriod): WrappedS
   for (const viewing of facts.episodes) {
     if (!inPeriod(viewing.date, period)) continue;
     const day = viewing.date.slice(0, 10);
-    const run = runs.get(viewing.season.id);
+    let run = runs.get(viewing.season.id);
     if (run === undefined) {
-      runs.set(viewing.season.id, {
+      run = {
         season: viewing.season,
         item: viewing.item,
-        episodes: viewing.episodes,
-        start: viewing.key === null ? null : day,
+        episodes: 0,
+        pacedEpisodes: 0,
+        start: null,
         end: day,
-        viewings: viewing.key === null ? [] : [viewing],
-      });
-      continue;
+        viewings: [],
+      };
+      runs.set(viewing.season.id, run);
     }
     run.episodes += viewing.episodes;
-    if (viewing.key === null) continue;
+    if (viewing.key === null) {
+      if (run.viewings.length === 0 && day > run.end) run.end = day;
+      continue;
+    }
+    if (run.viewings.length === 0) {
+      run.start = day;
+      run.end = day;
+    }
     run.viewings.push(viewing);
+    run.pacedEpisodes += viewing.episodes;
     if (run.start === null || day < run.start) run.start = day;
     if (day > run.end) run.end = day;
   }
   for (const run of runs.values()) {
     if (run.viewings.length > 0) continue;
+    run.pacedEpisodes = run.episodes;
     const pass = facts.seasons.find(
       (entry) => entry.source.id === run.season.id && entry.finishedAt === run.end,
     );
