@@ -42,6 +42,7 @@ import { lastActivityMigration } from './0037-last-activity.js';
 import { episodeOrderingMigration } from './0041-episode-ordering.js';
 import { pushSubscriptionMigration } from './0042-push-subscription.js';
 import { connectorSilenceMigration } from './0043-connector-silence.js';
+import { seasonCatalogAttemptMigration } from './0045-season-catalog-attempt.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -87,4 +88,5 @@ export const migrations: readonly Migration[] = [
   episodeOrderingMigration,
   pushSubscriptionMigration,
   connectorSilenceMigration,
+  seasonCatalogAttemptMigration,
 ];

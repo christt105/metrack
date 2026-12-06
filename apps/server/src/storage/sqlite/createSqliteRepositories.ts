@@ -15,6 +15,7 @@ import { SqliteReleaseAlertRepository } from './SqliteReleaseAlertRepository.js'
 import { SqliteEpisodeWatchRepository } from './SqliteEpisodeWatchRepository.js';
 import { SqliteGameArtworkRepository } from './SqliteGameArtworkRepository.js';
 import { SqliteMovieRuntimeRepository } from './SqliteMovieRuntimeRepository.js';
+import { SqliteSeasonCatalogBackfillRepository } from './SqliteSeasonCatalogBackfillRepository.js';
 import { SqliteSeasonEpisodesRepository } from './SqliteSeasonEpisodesRepository.js';
 import { SqliteSeasonFillerRepository } from './SqliteSeasonFillerRepository.js';
 import { SqliteSeasonRepository } from './SqliteSeasonRepository.js';
@@ -37,6 +38,7 @@ export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Re
     gameArtwork: new SqliteGameArtworkRepository(db),
     movieRuntimes: new SqliteMovieRuntimeRepository(db),
     seasonEpisodes: new SqliteSeasonEpisodesRepository(db),
+    seasonCatalogBackfill: new SqliteSeasonCatalogBackfillRepository(db),
     seasonFiller: new SqliteSeasonFillerRepository(db),
     episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
     unlinked: new SqliteUnlinkedTitleRepository(db, scope),

@@ -33,6 +33,9 @@ import { WatchlistService } from './alerts/WatchlistService.js';
 import { TmdbReleaseSource } from './providers/tmdb/TmdbReleaseSource.js';
 import { GameArtworkBackfill } from './backfill/GameArtworkBackfill.js';
 import { GameArtworkScheduler } from './backfill/GameArtworkScheduler.js';
+import { SeasonCatalogBackfill } from './seasons/SeasonCatalogBackfill.js';
+import { SeasonCatalogBackfillScheduler } from './seasons/SeasonCatalogBackfillScheduler.js';
+import { SeasonCatalogFetcher } from './seasons/SeasonCatalogFetcher.js';
 import { MovieRuntimeBackfill } from './backfill/MovieRuntimeBackfill.js';
 import { MovieRuntimeScheduler } from './backfill/MovieRuntimeScheduler.js';
 import { SeasonCacheJob } from './seasons/SeasonCacheJob.js';
@@ -255,6 +258,18 @@ const runtimeScheduler = tmdb
       logger,
     )
   : undefined;
+const seasonCatalogScheduler = tmdb
+  ? new SeasonCatalogBackfillScheduler(
+      new SeasonCatalogBackfill(
+        repositories.seasonCatalogBackfill,
+        repositories.seasonEpisodes,
+        repositories.episodeWatches,
+        new SeasonCatalogFetcher(tmdb, () => new Date()),
+        logger,
+      ),
+      logger,
+    )
+  : undefined;
 const gameArtworkScheduler = gameArtwork
   ? new GameArtworkScheduler(gameArtwork, logger)
   : undefined;
@@ -369,6 +384,7 @@ const shutdown = async (): Promise<void> => {
   accountScheduler.stop();
   seasonCacheScheduler.stop();
   runtimeScheduler?.stop();
+  seasonCatalogScheduler?.stop();
   gameArtworkScheduler?.stop();
   cloudflareUsageScheduler?.stop();
   releaseScheduler?.stop();
@@ -389,6 +405,7 @@ releaseScheduler?.start();
 accountScheduler.start();
 seasonCacheScheduler.start();
 runtimeScheduler?.start();
+seasonCatalogScheduler?.start();
 gameArtworkScheduler?.start();
 cloudflareUsageScheduler?.start();
 if (!releaseScheduler)
