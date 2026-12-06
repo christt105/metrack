@@ -326,6 +326,7 @@ const connector = new ConnectorService({
   editor: edit.editor,
   maintenance: {
     ...(seasonCatalogBackfill ? { seasonCatalogs: seasonCatalogBackfill } : {}),
+    ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
     ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
   },
 });

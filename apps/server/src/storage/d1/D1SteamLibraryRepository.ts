@@ -5,6 +5,7 @@ import {
   DUE_USERS_SQL,
   LIST_SNAPSHOTS_SQL,
   MARK_REFRESHED_SQL,
+  MONTH_SNAPSHOTS_SQL,
 } from '../mapping/steamLibrarySql.js';
 import { steamLibraryStatements } from '../mapping/steamLibraryStatements.js';
 import type { PlaytimeSnapshot } from '../repositories/PlaytimeSnapshot.js';
@@ -30,6 +31,11 @@ export class D1SteamLibraryRepository implements SteamLibraryRepository {
 
   async snapshots(userId: number): Promise<PlaytimeSnapshot[]> {
     return (await queryAll(this.db, LIST_SNAPSHOTS_SQL, userId)).map(snapshotFromRow);
+  }
+
+  async monthSnapshots(userId: number, month: string): Promise<Map<number, number>> {
+    const rows = await queryAll(this.db, MONTH_SNAPSHOTS_SQL, userId, month);
+    return new Map(rows.map((row) => [Number(row.videogame_id), Number(row.minutes)]));
   }
 
   async dueUsers(before: string, limit: number): Promise<number[]> {

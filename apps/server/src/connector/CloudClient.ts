@@ -78,6 +78,10 @@ export class CloudClient {
     return this.request('POST', '/maintenance/season-catalogs');
   }
 
+  catchUpSteamLibrary(): Promise<CatchUpBatch> {
+    return this.request('POST', '/maintenance/steam-library');
+  }
+
   catchUpSteamAchievements(): Promise<CatchUpBatch> {
     return this.request('POST', '/maintenance/steam-achievements');
   }

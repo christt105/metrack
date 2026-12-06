@@ -13,6 +13,9 @@ export const UPSERT_SNAPSHOT_SQL = `INSERT INTO videogame_playtime_snapshot (use
 export const LIST_SNAPSHOTS_SQL = `SELECT videogame_id, month, minutes, recorded_at FROM videogame_playtime_snapshot
   WHERE user_id = ? ORDER BY videogame_id, month`;
 
+export const MONTH_SNAPSHOTS_SQL = `SELECT videogame_id, minutes FROM videogame_playtime_snapshot
+  WHERE user_id = ? AND month = ?`;
+
 export const DUE_USERS_SQL = `SELECT s.user_id FROM user_setting s
   JOIN user u ON u.id = s.user_id
   LEFT JOIN steam_refresh r ON r.user_id = s.user_id

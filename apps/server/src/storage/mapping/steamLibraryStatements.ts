@@ -17,7 +17,7 @@ export function steamLibraryStatements(
         params: [update.minutes, update.minutes, update.lastPlayedAt, userId, update.videogameId],
       });
     }
-    if (update.minutes > 0) {
+    if (update.snapshot && update.minutes > 0) {
       statements.push({
         sql: UPSERT_SNAPSHOT_SQL,
         params: [userId, update.videogameId, month, update.minutes, at],

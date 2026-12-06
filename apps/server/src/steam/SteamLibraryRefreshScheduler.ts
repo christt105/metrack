@@ -2,8 +2,8 @@ import type { Logger } from '../notify/Logger.js';
 import type { SteamAchievementsBacklog } from './SteamAchievementsBacklog.js';
 import type { SteamLibraryRefresh } from './SteamLibraryRefresh.js';
 
-/** There is no subrequest limit at home, so a run refreshes every due user and checks many games of the achievements backlog. */
-const HOME_OPTIONS = { maxUsers: 100, achievements: 200 } as const;
+/** There is no subrequest limit at home, so a run refreshes every due user in full and checks many games of the achievements backlog. */
+const HOME_OPTIONS = { maxUsers: 100, maxStatements: 100_000, achievements: 200 } as const;
 
 /**
  * Runs the daily Steam library refresh and drains the achievements backlog at start and then hourly; a user is only

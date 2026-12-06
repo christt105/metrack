@@ -30,6 +30,7 @@ function update(videogameId: number, game: SteamOwnedGame): SteamLibraryUpdate {
     minutes: game.playtime_forever ?? 0,
     lastPlayedAt: lastPlayedAt(game),
     entry: true,
+    snapshot: true,
   };
 }
 

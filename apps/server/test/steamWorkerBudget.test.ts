@@ -5,6 +5,10 @@ import { hashSecret } from '../src/auth/hashSecret.js';
 import { GAME_ARTWORK_COST } from '../src/backfill/GameArtworkCost.js';
 import { STEAM_ACHIEVEMENTS_BUDGET } from '../src/steam/SteamAchievementsBudget.js';
 import { STEAM_APPLY_BUDGET } from '../src/steam/SteamApplyBudget.js';
+import {
+  CATCH_UP_LIBRARY_STATEMENTS,
+  STEAM_LIBRARY_REFRESH_BUDGET,
+} from '../src/steam/SteamLibraryRefreshBudget.js';
 import type { D1Database } from '../src/storage/d1/D1Database.js';
 import { createWorkerApp } from '../src/worker/createWorkerApp.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
@@ -23,6 +27,13 @@ const GAMES = Array.from({ length: 40 }, (_, index) => ({
   playtime_2weeks: index % 2 === 0 ? 5 : 0,
 }));
 
+const BIG_STEAM_ID = '76561198000000003';
+const BIG_LIBRARY = Array.from({ length: 150 }, (_, index) => ({
+  appid: 50_000 + index,
+  playtime_forever: 100 + index,
+  rtime_last_played: 1_790_000_000 + index,
+}));
+
 const MISSING_STEAM_ART = new Set([1002, 1003, 1019]);
 
 let miniflare: Miniflare;
@@ -35,7 +46,8 @@ async function network(input: string | URL | Request, init?: RequestInit): Promi
   const target = new URL(input instanceof Request ? input.url : input.toString());
   const url = `${target.origin}${target.pathname}`;
   if (url.endsWith('/GetOwnedGames/v1/')) {
-    return Response.json({ response: { games: GAMES } });
+    const owner = target.searchParams.get('steamid');
+    return Response.json({ response: { games: owner === BIG_STEAM_ID ? BIG_LIBRARY : GAMES } });
   }
   if (url.endsWith('/GetPlayerAchievements/v1/')) {
     const appId = Number(target.searchParams.get('appid'));
@@ -392,5 +404,89 @@ describe('Steam achievements against the Workers free plan subrequest limit', ()
     const idle = await refresh({ asOf: '2000-01-01T00:00:00.000Z' });
     expect(idle.processed).toBe(0);
     expect(idle.subrequests).toBeLessThanOrEqual(STEAM_ACHIEVEMENTS_BUDGET.overhead);
+  });
+});
+
+describe('Steam library refresh against the Workers free plan subrequest limit', () => {
+  const CONNECTOR_SECRET = 'mt_steam-refresh-connector';
+  const OLD = '2020-01-01T00:00:00.000Z';
+
+  async function step(): Promise<{ processed: number; more: boolean; subrequests: number }> {
+    counter.reset();
+    const response = await app.request('http://localhost/api/connector/maintenance/steam-library', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${CONNECTOR_SECRET}` },
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { processed: number; more: boolean };
+    return { ...body, subrequests: counter.billed };
+  }
+
+  async function drain(): Promise<{ steps: number; sizes: string[] }> {
+    const sizes: string[] = [];
+    for (let steps = 1; steps <= 40; steps += 1) {
+      const next = await step();
+      sizes.push(`${next.subrequests}`);
+      expect(next.subrequests, `subrequests per step: ${sizes.join(', ')}`).toBeLessThanOrEqual(
+        FREE_PLAN_SUBREQUESTS,
+      );
+      if (!next.more) return { steps, sizes };
+    }
+    throw new Error(`the refresh did not finish: ${sizes.join(', ')}`);
+  }
+
+  beforeAll(async () => {
+    await rawDb.batch(
+      [
+        "INSERT INTO user (id, name, role, created_at) VALUES (3, 'Big library', 'normal', '2026-01-01T00:00:00.000Z')",
+        `INSERT INTO user_setting (user_id, steam_id) VALUES (3, '${BIG_STEAM_ID}')`,
+        `INSERT INTO api_token (user_id, name, secret_hash, scope, created_at) VALUES (1, 'connector', '${hashSecret(CONNECTOR_SECRET)}', 'connector', '2026-01-01T00:00:00.000Z')`,
+        ...BIG_LIBRARY.flatMap((game, index) => [
+          `INSERT INTO videogame (id, igdb_id, steam_appid, title) VALUES (${9000 + index}, ${90_000 + index}, '${game.appid}', 'Big ${index}')`,
+          `INSERT INTO videogame_entry (user_id, videogame_id, status, time_spent_minutes) VALUES (3, ${9000 + index}, 'paused', 1)`,
+        ]),
+      ].map((sql) => rawDb.prepare(sql)),
+    );
+  });
+
+  it('writes a library of 150 games in capped steps that stay within the limit and resume where they stopped', async () => {
+    await rawDb.prepare('DELETE FROM steam_refresh').run();
+    const { steps, sizes } = await drain();
+    const expected = Math.ceil((2 * BIG_LIBRARY.length) / CATCH_UP_LIBRARY_STATEMENTS);
+    expect(steps, sizes.join(', ')).toBeGreaterThanOrEqual(expected);
+    const done = await rawDb
+      .prepare(
+        'SELECT COUNT(*) AS n FROM videogame_entry WHERE user_id = 3 AND last_played_at IS NOT NULL AND time_spent_minutes > 1',
+      )
+      .first();
+    expect(Number(done?.n)).toBe(BIG_LIBRARY.length);
+    const snapshots = await rawDb
+      .prepare('SELECT COUNT(*) AS n FROM videogame_playtime_snapshot WHERE user_id = 3')
+      .first();
+    expect(Number(snapshots?.n)).toBe(BIG_LIBRARY.length);
+    const due = await rawDb
+      .prepare('SELECT COUNT(*) AS n FROM steam_refresh WHERE user_id = 3')
+      .first();
+    expect(Number(due?.n)).toBe(1);
+    console.log(`library refresh: ${steps} steps, subrequests ${sizes.join(' ')}`);
+  });
+
+  it('writes nothing the next day when nothing changed', async () => {
+    await rawDb.prepare('UPDATE steam_refresh SET refreshed_at = ?').bind(OLD).run();
+    let writes = 0;
+    for (;;) {
+      const next = await step();
+      writes += counter.sql.filter((sql) =>
+        /^(UPDATE videogame_entry|INSERT INTO videogame_playtime)/.test(sql),
+      ).length;
+      if (!next.more) break;
+    }
+    expect(writes).toBe(0);
+  });
+
+  it('costs one query when nobody is due', async () => {
+    const idle = await step();
+    expect(idle).toMatchObject({ processed: 0, more: false });
+    expect(idle.subrequests).toBeLessThanOrEqual(STEAM_LIBRARY_REFRESH_BUDGET.route + 1);
   });
 });

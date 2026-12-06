@@ -4,6 +4,8 @@ import type { CatchUpBatch } from './CatchUpBatch.js';
 export interface ConnectorMaintenance {
   /** Fetches the episode catalogs of a few tracked seasons that have none. */
   seasonCatalogs?: { runCatchUp(limit: number): Promise<CatchUpBatch> };
+  /** Refreshes the Steam library of one user, a capped number of writes at a time. */
+  steamLibrary?: { runCatchUp(): Promise<CatchUpBatch> };
   /** Checks the Steam achievements of a few games. */
   steamAchievements?: { runCatchUp(limit: number): Promise<CatchUpBatch> };
 }

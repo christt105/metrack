@@ -14,6 +14,8 @@ export interface SteamLibraryRepository {
    */
   apply(userId: number, updates: readonly SteamLibraryUpdate[], at: string): Promise<void>;
   snapshots(userId: number): Promise<PlaytimeSnapshot[]>;
+  /** The minutes stored for `userId` in `month` (`YYYY-MM`), by game id, in one query. */
+  monthSnapshots(userId: number, month: string): Promise<Map<number, number>>;
   /** Up to `limit` users with a Steam id never refreshed or last refreshed before `before`, oldest first. */
   dueUsers(before: string, limit: number): Promise<number[]>;
   /**
@@ -22,5 +24,9 @@ export interface SteamLibraryRepository {
    * Steam said the game has no achievements) and not checked since `retryBefore`.
    */
   achievementsBacklog(retryBefore: string, limit: number): Promise<SteamAchievementsCandidate[]>;
+  /**
+   * Stamps the user as refreshed at `at`: either the library is complete or the attempt is over (Steam failed,
+   * answered nothing or a write failed), so the user is due again a day later.
+   */
   markRefreshed(userId: number, at: string): Promise<void>;
 }

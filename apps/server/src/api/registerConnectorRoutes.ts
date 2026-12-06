@@ -175,6 +175,11 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
     return service.catchUpSeasonCatalogs();
   });
 
+  routes.post('/api/connector/maintenance/steam-library', { config }, async (request) => {
+    connectorOnly(request);
+    return service.catchUpSteamLibrary();
+  });
+
   routes.post('/api/connector/maintenance/steam-achievements', { config }, async (request) => {
     connectorOnly(request);
     return service.catchUpSteamAchievements();

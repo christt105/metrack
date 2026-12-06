@@ -125,7 +125,7 @@ beforeEach(() => {
   db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (1, '111')");
 });
 
-const run = (maxUsers = 5) => refresh.run({ maxUsers });
+const run = (maxUsers = 5) => refresh.run({ maxUsers, maxStatements: 1000 });
 
 describe('SteamLibraryRefresh', () => {
   it('raises the time, stores the last played time and never adds games', async () => {
@@ -198,6 +198,103 @@ describe('SteamLibraryRefresh', () => {
     clock = new Date(Date.parse(DEC_1) + DAY + 1);
     expect((await run()).users).toBe(1);
     expect(entry(1)).toMatchObject({ minutes: 200 });
+  });
+
+  it('writes only what differs and finishes a large library over several capped runs', async () => {
+    const rows = Array.from({ length: 10 }, (_, index) => index + 1);
+    for (const id of rows) addGame(1, id, `${id}0`, 1);
+    owned['111'] = rows.map((id) => ({
+      appid: id * 10,
+      playtime_forever: 100 + id,
+      rtime_last_played: unix('2026-11-25T08:00:00.000Z'),
+    }));
+    const capped = () => refresh.run({ maxUsers: 5, maxStatements: 6 });
+    const first = await capped();
+    expect(first).toEqual({ users: 1, games: 3, more: true });
+    expect(await refresh.run({ maxUsers: 5, maxStatements: 0 })).toMatchObject({ more: true });
+    const sizes = [first.games];
+    for (let guard = 0; guard < 10; guard += 1) {
+      const next = await capped();
+      sizes.push(next.games);
+      if (!next.more) break;
+    }
+    expect(sizes).toEqual([3, 3, 3, 1]);
+    for (const id of rows) expect(entry(id)).toMatchObject({ minutes: 100 + id });
+    expect(snapshots()).toHaveLength(10);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM steam_refresh').get()?.n).toBe(1);
+    expect(await capped()).toEqual({ users: 0, games: 0, more: false });
+    expect(ownedCalls).toHaveLength(sizes.length);
+  });
+
+  it('keeps a partly written user due and stamps it only when everything is written', async () => {
+    for (const id of [1, 2, 3]) addGame(1, id, `${id}0`, 1);
+    owned['111'] = [1, 2, 3].map((id) => ({ appid: id * 10, playtime_forever: 50 }));
+    await refresh.run({ maxUsers: 1, maxStatements: 4 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM steam_refresh').get()?.n).toBe(0);
+    const last = await refresh.run({ maxUsers: 1, maxStatements: 4 });
+    expect(last.more).toBe(false);
+    expect(db.prepare('SELECT refreshed_at AS at FROM steam_refresh').get()?.at).toBe(DEC_1);
+    clock = new Date(Date.parse(DEC_1) + DAY + 1);
+    expect(await run()).toEqual({ users: 1, games: 0, more: false });
+  });
+
+  it('records the month again for games whose stored entry already matches', async () => {
+    addGame(1, 1, '10', 500);
+    owned['111'] = [{ appid: 10, playtime_forever: 500 }];
+    await run();
+    expect(snapshots()).toHaveLength(1);
+    clock = new Date('2027-01-03T10:00:00.000Z');
+    expect(await run()).toMatchObject({ users: 1, games: 1 });
+    expect(snapshots().map((row) => row.month)).toEqual(['2026-12', '2027-01']);
+  });
+
+  it('stamps an attempt that fails while writing, so it is not retried on the next run', async () => {
+    addGame(1, 1, '10', 1);
+    owned['111'] = [{ appid: 10, playtime_forever: 50 }];
+    const failing = {
+      ...repositories.steamLibrary,
+      apply: async () => {
+        throw new Error('d1 down');
+      },
+      monthSnapshots: repositories.steamLibrary.monthSnapshots.bind(repositories.steamLibrary),
+      dueUsers: repositories.steamLibrary.dueUsers.bind(repositories.steamLibrary),
+      markRefreshed: repositories.steamLibrary.markRefreshed.bind(repositories.steamLibrary),
+    } as typeof repositories.steamLibrary;
+    const broken = new SteamLibraryRefresh(
+      new SteamClient(network, 'key'),
+      repositories.videogames,
+      repositories.settings,
+      failing,
+      scope,
+      logger,
+      () => clock,
+    );
+    expect(await broken.run({ maxUsers: 1, maxStatements: 40 })).toEqual({
+      users: 0,
+      games: 0,
+      more: false,
+    });
+    expect(db.prepare('SELECT refreshed_at AS at FROM steam_refresh').get()?.at).toBe(DEC_1);
+    expect(await run()).toMatchObject({ users: 0 });
+  });
+
+  it('stamps a Steam failure and an empty answer at once', async () => {
+    addGame(1, 1, '10', 1);
+    ownedStatus = 500;
+    await run();
+    expect(db.prepare('SELECT refreshed_at AS at FROM steam_refresh').get()?.at).toBe(DEC_1);
+    db.exec('DELETE FROM steam_refresh');
+    ownedStatus = 200;
+    owned['111'] = [];
+    expect(await run()).toMatchObject({ users: 1, games: 0, more: false });
+    expect(db.prepare('SELECT refreshed_at AS at FROM steam_refresh').get()?.at).toBe(DEC_1);
+  });
+
+  it('answers a catch-up step with the users handled and whether more wait', async () => {
+    db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (2, '222')");
+    expect(await refresh.runCatchUp()).toEqual({ processed: 1, more: true });
+    expect(await refresh.runCatchUp()).toEqual({ processed: 1, more: false });
+    expect(await refresh.runCatchUp()).toEqual({ processed: 0, more: false });
   });
 
   it('is absent without a Steam API key', () => {
@@ -295,12 +392,12 @@ describe('Steam playtime snapshots and erasing', () => {
     const at = DEC_1;
     await repositories.steamLibrary.apply(
       1,
-      [{ videogameId: 1, minutes: 10, lastPlayedAt: null, entry: false }],
+      [{ videogameId: 1, minutes: 10, lastPlayedAt: null, entry: false, snapshot: true }],
       at,
     );
     await repositories.steamLibrary.apply(
       2,
-      [{ videogameId: 1, minutes: 20, lastPlayedAt: null, entry: false }],
+      [{ videogameId: 1, minutes: 20, lastPlayedAt: null, entry: false, snapshot: true }],
       at,
     );
     expect(snapshots()).toHaveLength(2);
