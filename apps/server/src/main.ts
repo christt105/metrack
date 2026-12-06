@@ -64,6 +64,7 @@ import { SyncApplier } from './sync/SyncApplier.js';
 import { WebhookSecret } from './api/WebhookSecret.js';
 import { openDatabase } from './storage/sqlite/openDatabase.js';
 import { createSqliteRepositories } from './storage/sqlite/createSqliteRepositories.js';
+import { WrappedService } from './wrapped/WrappedService.js';
 
 const config = loadConfig(process.env);
 const fakeProviders = process.env.METRACK_FAKE_PROVIDERS === 'true';
@@ -184,6 +185,16 @@ const edit = createEditServices({
   imageProviders,
   fetchFn: fetchForServer,
 });
+
+const siteSources = {
+  movies,
+  series,
+  seasons,
+  videogames,
+  books,
+  seasonEpisodes: repositories.seasonEpisodes,
+  episodeWatches: repositories.episodeWatches,
+};
 
 const contentVersions = new MemoryContentVersions();
 
@@ -369,18 +380,15 @@ const app = buildApp({
     : undefined,
   site: {
     profiles: repositories.profiles,
-    sources: {
-      movies,
-      series,
-      seasons,
-      videogames,
-      books,
-      seasonEpisodes: repositories.seasonEpisodes,
-      episodeWatches: repositories.episodeWatches,
-    },
+    sources: siteSources,
     publicUrl: config.publicUrl,
     contactEmail: config.contactEmail,
   },
+  wrapped: new WrappedService(
+    { ...siteSources, steamLibrary: repositories.steamLibrary },
+    scope,
+    null,
+  ),
   watch: {
     watchlist: new WatchlistService(edit.editor, movies, series, seasons),
     alerts: releaseAlerts,

@@ -62,6 +62,8 @@ import type { ApiTokenService } from '../auth/ApiTokenService.js';
 import type { WebhookSecret } from './WebhookSecret.js';
 import { registerConnectorRoutes } from './registerConnectorRoutes.js';
 import type { ConnectorService } from '../sync/ConnectorService.js';
+import { registerWrappedRoutes } from './registerWrappedRoutes.js';
+import type { WrappedService } from '../wrapped/WrappedService.js';
 
 export interface AppDeps {
   appVersion: string;
@@ -125,6 +127,8 @@ export interface AppDeps {
   };
   /** Bumped after each successful write so stored renders go stale; needed whenever `site.renderCache` is set. */
   contentVersions?: ContentVersions;
+  /** The signed-in user's yearly summaries, `/api/wrapped`. */
+  wrapped?: WrappedService;
 }
 
 export function buildApp(deps: AppDeps): Hono<ApiEnv> {
@@ -194,6 +198,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   if (deps.userAdmin)
     registerUserAdminRoutes(routes, { ...deps.userAdmin, images: deps.imageStore });
   if (deps.handAddedCatalog) registerCatalogRoutes(routes, deps.handAddedCatalog);
+  if (deps.wrapped) registerWrappedRoutes(routes, deps.wrapped);
   if (deps.site) {
     registerPublicPageRoutes(app, { ...deps.site, scope: deps.scope, images: deps.imageStore });
   }

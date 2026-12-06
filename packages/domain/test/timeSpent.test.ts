@@ -3,10 +3,12 @@ import {
   averageRuntime,
   manualTimeSpent,
   movieTimeSpent,
+  seasonEpisodeViewings,
   seasonTimeSpent,
   sumTimeSpent,
   tallyTimeSpent,
   type SeasonTimeInput,
+  wrappedYearOfDate,
 } from '../src/index.js';
 
 const closed = (date: string) => ({ startedAt: null, finishedAt: date });
@@ -45,6 +47,14 @@ describe('movieTimeSpent', () => {
     expect(movieTimeSpent({ ...base, status: 'in_progress' })).toBeNull();
     expect(movieTimeSpent({ ...base, status: 'planned' })).toBeNull();
   });
+
+  it('places viewings with the given year function', () => {
+    const spent = movieTimeSpent(
+      { ...base, finishedAt: '2025-12-05', rewatches: [closed('2026-11-30')] },
+      wrappedYearOfDate,
+    );
+    expect(spent).toEqual({ minutes: 240, byYear: { '2026': 240 } });
+  });
 });
 
 describe('manualTimeSpent', () => {
@@ -59,6 +69,12 @@ describe('manualTimeSpent', () => {
     });
     expect(manualTimeSpent({ timeSpentMinutes: null, finishedAt: '2026-04-01' })).toBeNull();
     expect(manualTimeSpent({ timeSpentMinutes: 0, finishedAt: '2026-04-01' })).toBeNull();
+  });
+
+  it('places the minutes with the given year function', () => {
+    expect(
+      manualTimeSpent({ timeSpentMinutes: 30, finishedAt: '2026-12-01' }, wrappedYearOfDate),
+    ).toEqual({ minutes: 30, byYear: { '2027': 30 } });
   });
 });
 
@@ -129,6 +145,57 @@ describe('seasonTimeSpent', () => {
 
   it('has no data when nothing was watched', () => {
     expect(seasonTimeSpent(input({}))).toBeNull();
+  });
+
+  it('places viewings with the given year function', () => {
+    const spent = seasonTimeSpent(
+      input({ watches: { a: [closed('2025-12-31')], b: [closed('2025-11-30')] } }),
+      wrappedYearOfDate,
+    );
+    expect(spent).toEqual({ minutes: 60, byYear: { '2025': 40, '2026': 20 } });
+  });
+});
+
+describe('seasonEpisodeViewings', () => {
+  const base: SeasonTimeInput = {
+    episodes: [
+      { key: 'a', runtime: 20 },
+      { key: 'b', runtime: null },
+    ],
+    watches: {},
+    skipped: new Set(),
+    seriesRuntime: null,
+    watchedCount: 0,
+    finishedAt: null,
+  };
+
+  it('lists every viewing of each catalog episode, undated ones with a null date', () => {
+    expect(
+      seasonEpisodeViewings({
+        ...base,
+        watches: { a: [closed('2026-01-01'), closed('2026-02-01')], b: [], zzz: [] },
+      }),
+    ).toEqual([
+      { key: 'a', date: '2026-01-01', episodes: 1, minutes: 20 },
+      { key: 'a', date: '2026-02-01', episodes: 1, minutes: 20 },
+      { key: 'b', date: null, episodes: 1, minutes: 20 },
+    ]);
+  });
+
+  it('skips skipped episodes', () => {
+    expect(
+      seasonEpisodeViewings({ ...base, watches: { a: [], b: [] }, skipped: new Set(['a', 'b']) }),
+    ).toEqual([]);
+  });
+
+  it('gives the watched count of a season without a catalog on its finish day, with or without a runtime', () => {
+    const bare = { ...base, episodes: null, watchedCount: 10, finishedAt: '2026-03-01' };
+    expect(seasonEpisodeViewings(bare)).toEqual([
+      { key: null, date: '2026-03-01', episodes: 10, minutes: null },
+    ]);
+    expect(seasonEpisodeViewings({ ...bare, seriesRuntime: 24 })).toEqual([
+      { key: null, date: '2026-03-01', episodes: 10, minutes: 240 },
+    ]);
   });
 });
 

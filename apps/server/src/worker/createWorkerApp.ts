@@ -10,9 +10,11 @@ import { GoogleSignIn } from '../auth/google/GoogleSignIn.js';
 import { SessionService } from '../auth/SessionService.js';
 import { D1ContentVersions } from '../storage/d1/D1ContentVersions.js';
 import { D1PublicRenderCache } from '../storage/d1/D1PublicRenderCache.js';
+import { D1WrappedCache } from '../storage/d1/D1WrappedCache.js';
 import { SequentialTransactionRunner } from '../storage/SequentialTransactionRunner.js';
 import { ConnectorService } from '../sync/ConnectorService.js';
 import { SyncApplier } from '../sync/SyncApplier.js';
+import { WrappedService } from '../wrapped/WrappedService.js';
 import { createWorkerServices } from './createWorkerServices.js';
 import { D1SchemaVersion } from './D1SchemaVersion.js';
 import type { WorkerEnv } from './WorkerEnv.js';
@@ -42,6 +44,15 @@ export function createWorkerApp(
     episodeWatches: repositories.episodeWatches,
   };
   const sessions = new SessionService(repositories.sessions, repositories.users);
+  const siteSources = {
+    movies,
+    series,
+    seasons,
+    videogames,
+    books,
+    seasonEpisodes: repositories.seasonEpisodes,
+    episodeWatches: repositories.episodeWatches,
+  };
   return buildApp({
     appVersion: config.appVersion,
     migrationRunner: new D1SchemaVersion(env.DB),
@@ -90,20 +101,18 @@ export function createWorkerApp(
     },
     site: {
       profiles: repositories.profiles,
-      sources: {
-        movies,
-        series,
-        seasons,
-        videogames,
-        books,
-        seasonEpisodes: repositories.seasonEpisodes,
-        episodeWatches: repositories.episodeWatches,
-      },
+      sources: siteSources,
       publicUrl: config.publicUrl,
       contactEmail: config.contactEmail,
       renderCache: new D1PublicRenderCache(env.DB, config.appVersion, now),
     },
     contentVersions,
+    wrapped: new WrappedService(
+      { ...siteSources, steamLibrary: repositories.steamLibrary },
+      scope,
+      new D1WrappedCache(env.DB, config.appVersion, now),
+      now,
+    ),
     connector: new ConnectorService({
       users: repositories.users,
       settings: repositories.settings,

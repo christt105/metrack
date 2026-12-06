@@ -15,15 +15,19 @@ import { FakePushServices } from './FakePushServices.js';
 import { createTestApi, type TestApi } from './createTestApi.js';
 import { pathFetch } from './pathFetch.js';
 import { png } from './sampleImages.js';
+import { WrappedService } from '../../src/wrapped/WrappedService.js';
 
 const TMDB = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p/original';
 
 /**
  * The full API with the routes `createTestApi` leaves out (auth, backups, the connector) switched
- * on, signing each request in as the user named by its `x-test-user` header.
+ * on, signing each request in as the user named by its `x-test-user` header. `now` is the clock of the yearly
+ * summaries, fixed so their availability does not depend on the day the tests run.
  */
-export async function createIsolationApi(): Promise<{
+export async function createIsolationApi(
+  now: () => Date = () => new Date('2026-12-06T12:00:00Z'),
+): Promise<{
   api: TestApi;
   scope: AsyncUserScope;
   push: FakePushServices;
@@ -113,6 +117,21 @@ export async function createIsolationApi(): Promise<{
             settings: repositories.settings,
             profiles: repositories.profiles,
           },
+          wrapped: new WrappedService(
+            {
+              movies: repositories.movies,
+              series: repositories.series,
+              seasons: repositories.seasons,
+              videogames: repositories.videogames,
+              books: repositories.books,
+              seasonEpisodes: repositories.seasonEpisodes,
+              episodeWatches: repositories.episodeWatches,
+              steamLibrary: repositories.steamLibrary,
+            },
+            scope,
+            null,
+            now,
+          ),
         };
       },
     },
