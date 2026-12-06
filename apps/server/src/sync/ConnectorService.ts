@@ -27,6 +27,8 @@ import type { ReleaseState } from '../alerts/ReleaseState.js';
 import { ApiError } from '../api/ApiError.js';
 import type { OperatorDevice } from '../push/OperatorDevice.js';
 import { OWNER_ID } from '../users/OWNER_ID.js';
+import { CATCH_UP_LIMITS } from './CATCH_UP_LIMITS.js';
+import type { CatchUpBatch } from './CatchUpBatch.js';
 import { assertPlanOwned } from './assertPlanOwned.js';
 import type { ConnectorServiceDeps } from './ConnectorServiceDeps.js';
 import { loadPlanTitles } from './loadPlanTitles.js';
@@ -162,6 +164,30 @@ export class ConnectorService {
       for (const id of await this.deps.states.unfetched(type)) refs.push({ type, id });
     }
     return refs;
+  }
+
+  /** Runs one capped batch of the season catalog backfill. */
+  catchUpSeasonCatalogs(): Promise<CatchUpBatch> {
+    const job = this.deps.maintenance?.seasonCatalogs;
+    if (!job) {
+      throw ApiError.notImplemented(
+        'no_tmdb',
+        'The server has no TMDB key, so it fills in no catalogs',
+      );
+    }
+    return job.runCatchUp(CATCH_UP_LIMITS.seasonCatalogs);
+  }
+
+  /** Runs one capped batch of the Steam achievements backlog. */
+  catchUpSteamAchievements(): Promise<CatchUpBatch> {
+    const job = this.deps.maintenance?.steamAchievements;
+    if (!job) {
+      throw ApiError.notImplemented(
+        'no_steam',
+        'The server has no Steam key, so it checks no achievements',
+      );
+    }
+    return job.runCatchUp(CATCH_UP_LIMITS.steamAchievements);
   }
 
   refresh(userId: number, type: MediaType, id: number, pinStored = true): Promise<RefreshResult> {

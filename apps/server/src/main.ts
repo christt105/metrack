@@ -273,17 +273,17 @@ const runtimeScheduler = tmdb
       logger,
     )
   : undefined;
-const seasonCatalogScheduler = tmdb
-  ? new SeasonCatalogBackfillScheduler(
-      new SeasonCatalogBackfill(
-        repositories.seasonCatalogBackfill,
-        repositories.seasonEpisodes,
-        repositories.episodeWatches,
-        new SeasonCatalogFetcher(tmdb, () => new Date()),
-        logger,
-      ),
+const seasonCatalogBackfill = tmdb
+  ? new SeasonCatalogBackfill(
+      repositories.seasonCatalogBackfill,
+      repositories.seasonEpisodes,
+      repositories.episodeWatches,
+      new SeasonCatalogFetcher(tmdb, () => new Date()),
       logger,
     )
+  : undefined;
+const seasonCatalogScheduler = seasonCatalogBackfill
+  ? new SeasonCatalogBackfillScheduler(seasonCatalogBackfill, logger)
   : undefined;
 const steamRefreshScheduler =
   steam.refresh &&
@@ -324,6 +324,10 @@ const connector = new ConnectorService({
   states: metadataStates,
   metadata: metadataCache,
   editor: edit.editor,
+  maintenance: {
+    ...(seasonCatalogBackfill ? { seasonCatalogs: seasonCatalogBackfill } : {}),
+    ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
+  },
 });
 
 const sessions = new SessionService(repositories.sessions, repositories.users);

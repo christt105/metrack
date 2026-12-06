@@ -148,9 +148,22 @@ export function createWorkerServices(
       undefined,
       now,
     );
+  const seasonCatalogs = tmdb
+    ? new SeasonCatalogBackfill(
+        repositories.seasonCatalogBackfill,
+        repositories.seasonEpisodes,
+        repositories.episodeWatches,
+        new SeasonCatalogFetcher(tmdb, () => new Date()),
+        logger,
+      )
+    : undefined;
   return {
     config,
     logger,
+    maintenance: {
+      ...(seasonCatalogs ? { seasonCatalogs } : {}),
+      ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
+    },
     fetchFn: fetchForWorker,
     scope,
     repositories,
@@ -172,17 +185,7 @@ export function createWorkerServices(
         ? { runtimes: new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger) }
         : {}),
       ...(gameArtwork ? { artwork: gameArtwork } : {}),
-      ...(tmdb
-        ? {
-            seasonCatalogs: new SeasonCatalogBackfill(
-              repositories.seasonCatalogBackfill,
-              repositories.seasonEpisodes,
-              repositories.episodeWatches,
-              new SeasonCatalogFetcher(tmdb, () => new Date()),
-              logger,
-            ),
-          }
-        : {}),
+      ...(seasonCatalogs ? { seasonCatalogs } : {}),
       ...(steam.refresh ? { steamRefresh: steam.refresh } : {}),
       ...(steam.backlog ? { steamBacklog: steam.backlog } : {}),
       seasonCache: new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),

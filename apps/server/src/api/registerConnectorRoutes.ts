@@ -50,7 +50,10 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * /api/connector/users/{id}/push` sends one notification to every device of the user and answers whether any push
  * service accepted it, and `POST /api/connector/users/{id}/release-alerts` records delivered alerts, ignoring keys
  * already recorded. `GET /api/connector/operator-devices` gives a `connector` token the owner's push subscriptions, so the
- * connector can send the operator's alerts to them directly.
+ * connector can send the operator's alerts to them directly. `POST /api/connector/maintenance/season-catalogs` and
+ * `POST /api/connector/maintenance/steam-achievements` run one capped batch of the matching background job and
+ * answer `{ processed, more }`; only a `connector` token may call them, and they answer 501 without the TMDB or
+ * the Steam key.
  */
 export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorService): void {
   const mayAct = (request: RouteRequest, userId: number): void => {
@@ -160,4 +163,20 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
       return service.recordAlerts(request.params.id, request.body);
     },
   );
+
+  const connectorOnly = (request: RouteRequest): void => {
+    if (request.tokenScope !== 'connector') {
+      throw ApiError.forbidden('connector_scope_required', 'Only a connector token runs these');
+    }
+  };
+
+  routes.post('/api/connector/maintenance/season-catalogs', { config }, async (request) => {
+    connectorOnly(request);
+    return service.catchUpSeasonCatalogs();
+  });
+
+  routes.post('/api/connector/maintenance/steam-achievements', { config }, async (request) => {
+    connectorOnly(request);
+    return service.catchUpSteamAchievements();
+  });
 }

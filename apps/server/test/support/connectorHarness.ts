@@ -17,6 +17,7 @@ import { MetadataCache } from '../../src/metadata/MetadataCache.js';
 import { movieLifecycle } from '../../src/metadata/movieLifecycle.js';
 import { seriesLifecycle } from '../../src/metadata/seriesLifecycle.js';
 import { MemoryContentVersions } from '../../src/site/MemoryContentVersions.js';
+import type { ConnectorMaintenance } from '../../src/sync/ConnectorMaintenance.js';
 import { ConnectorService } from '../../src/sync/ConnectorService.js';
 import { SyncApplier } from '../../src/sync/SyncApplier.js';
 import { createSqliteRepositories } from '../../src/storage/sqlite/createSqliteRepositories.js';
@@ -41,7 +42,9 @@ export const EMPTY_PLAN: SyncPlan = {
  * Owner (user 1, Jellyfin account "owner-jf"), a friend (2, "friend-jf") and a user with no Jellyfin account (3). With
  * `metadata`, movies and series get their metadata from scripted sources, returned as `sources`.
  */
-export async function connectorHarness(options: { metadata?: boolean } = {}) {
+export async function connectorHarness(
+  options: { metadata?: boolean; maintenance?: ConnectorMaintenance } = {},
+) {
   const db = openTestDatabase();
   const scope = new AsyncUserScope();
   const repositories = createSqliteRepositories(db, scope);
@@ -104,6 +107,7 @@ export async function connectorHarness(options: { metadata?: boolean } = {}) {
       scope,
       states: repositories.metadataStates,
       metadata,
+      maintenance: options.maintenance,
     }),
   });
   const cookieFor = async (userId: number): Promise<string> => {
