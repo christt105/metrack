@@ -75,7 +75,7 @@ export const wrappedEn = {
       title: (month: string) => `${f.upper(f.monthName(month))} was your big month`,
       things: (n: number) => `${f.plural(n, 'thing', 'things')} watched, played or read.`,
       record: (date: string, n: number) =>
-        `Your record day was ${f.dayMonth(date)}, with ${f.num(n)}.`,
+        `Your record day was ${f.dayMonth(date)}, with ${f.plural(n, 'thing', 'things')}.`,
       bar: (month: string, n: number) => `${f.upper(f.monthName(month))}: ${f.num(n)}`,
       initial: (month: string) => f.upper(f.monthShort(month)).slice(0, 1),
     },
@@ -93,7 +93,7 @@ export const wrappedEn = {
     genres: {
       kicker: 'Genres',
       caption: 'Your genre of the year',
-      entry: (name: string, n: number) => `${name} · ${f.num(n)}`,
+      entry: (name: string, n: number) => `${name} · ${f.plural(n, 'title', 'titles')}`,
     },
     binge: {
       kicker: 'The marathon of the year',
@@ -144,13 +144,14 @@ export const wrappedEn = {
     },
     achievements: {
       kicker: 'Achievements',
-      unit: (n: number) => f.word(n, 'achievement', 'achievements'),
-      perfect: 'Completed to 100%',
+      unit: (n: number) => `${f.word(n, 'achievement', 'achievements')} unlocked this year`,
+      perfect: 'Perfect games',
     },
     gameTaste: {
       kicker: 'How you play',
       genres: 'Genres',
       platforms: 'Platforms',
+      entry: (name: string, n: number) => `${name} · ${f.plural(n, 'game', 'games')}`,
     },
     books: {
       kicker: 'Books',

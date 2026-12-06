@@ -2,6 +2,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--s-4);
   width: 100%;
   height: 100%;
@@ -31,7 +32,18 @@
   background: linear-gradient(180deg, rgb(22 28 26 / 0.55), rgb(22 28 26 / 0.92) 70%);
 }
 
+.wc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: radial-gradient(120% 70% at 85% 0%, rgb(159 199 184 / 0.14), transparent 60%);
+}
+
 .wc-kicker {
+  position: absolute;
+  top: calc(60px + var(--safe-top));
+  left: var(--s-5);
   margin: 0;
   color: var(--primary);
   font-size: var(--t-label);
@@ -82,7 +94,7 @@
 }
 
 .wc-spacer {
-  flex: 1;
+  display: none;
 }
 
 .wc-rows {

@@ -21,7 +21,7 @@ const crown = computed(() => props.card.list.rating === 7);
     <div class="wc-spacer"></div>
     <h2 class="wc-mid rating"><RatingBadge :rating="card.list.rating" :size="34" /></h2>
     <p class="wc-line">{{ t.count(card.list.total) }}</p>
-    <WrappedCovers :items="items" />
+    <WrappedCovers :items="items" titles />
   </section>
 </template>
 

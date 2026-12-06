@@ -42,7 +42,7 @@ async function onShare(): Promise<void> {
   <section class="wc">
     <p class="wc-kicker">{{ t.kicker(card.year) }}</p>
     <div class="wc-spacer"></div>
-    <WrappedCovers v-if="card.covers.length > 0" :items="card.covers" />
+    <WrappedCovers v-if="card.covers.length > 0" :items="card.covers" titles />
     <p v-if="summary" class="sum">{{ summary }}</p>
     <div v-if="handle" class="share">
       <button type="button" class="primary" data-test="share" @click="onShare">

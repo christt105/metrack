@@ -80,7 +80,8 @@ export const wrappedEs: typeof wrappedEn = {
       kicker: 'Tu mes',
       title: (month) => `${f.upper(f.monthName(month))} fue tu mes fuerte`,
       things: (n) => `${f.plural(n, 'cosa', 'cosas')} vistas, jugadas o leídas.`,
-      record: (date, n) => `Tu día récord fue el ${f.dayMonth(date)}, con ${f.num(n)}.`,
+      record: (date, n) =>
+        `Tu día récord fue el ${f.dayMonth(date)}, con ${f.plural(n, 'cosa', 'cosas')}.`,
       bar: (month, n) => `${f.upper(f.monthName(month))}: ${f.num(n)}`,
       initial: (month) => f.upper(f.monthShort(month)).slice(0, 1),
     },
@@ -97,7 +98,7 @@ export const wrappedEs: typeof wrappedEn = {
     genres: {
       kicker: 'Géneros',
       caption: 'Tu género del año',
-      entry: (name, n) => `${name} · ${f.num(n)}`,
+      entry: (name, n) => `${name} · ${f.plural(n, 'título', 'títulos')}`,
     },
     binge: {
       kicker: 'El maratón del año',
@@ -148,13 +149,14 @@ export const wrappedEs: typeof wrappedEn = {
     },
     achievements: {
       kicker: 'Logros',
-      unit: (n) => f.word(n, 'logro desbloqueado', 'logros desbloqueados'),
-      perfect: 'Al 100 %',
+      unit: (n) => `${f.word(n, 'logro desbloqueado', 'logros desbloqueados')} este año`,
+      perfect: 'Juegos al 100 %',
     },
     gameTaste: {
       kicker: 'Tu forma de jugar',
       genres: 'Géneros',
       platforms: 'Plataformas',
+      entry: (name, n) => `${name} · ${f.plural(n, 'juego', 'juegos')}`,
     },
     books: {
       kicker: 'Libros',

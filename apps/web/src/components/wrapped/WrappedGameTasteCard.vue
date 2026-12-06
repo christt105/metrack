@@ -15,14 +15,16 @@ const t = computed(() => messages.wrapped.card.gameTaste);
     <template v-if="card.genres.length > 0">
       <h2 class="wc-mid">{{ t.genres }}</h2>
       <ul class="wc-chips">
-        <li v-for="genre in card.genres" :key="genre.name">{{ genre.name }} · {{ genre.count }}</li>
+        <li v-for="genre in card.genres" :key="genre.name">
+          {{ t.entry(genre.name, genre.count) }}
+        </li>
       </ul>
     </template>
     <template v-if="card.platforms.length > 0">
       <h2 class="wc-mid">{{ t.platforms }}</h2>
       <ul class="wc-chips">
         <li v-for="platform in card.platforms" :key="platform.name">
-          {{ platform.name }} · {{ platform.count }}
+          {{ t.entry(platform.name, platform.count) }}
         </li>
       </ul>
     </template>

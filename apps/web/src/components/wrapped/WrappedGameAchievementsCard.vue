@@ -22,8 +22,8 @@ const perfect = computed(() => props.card.perfect.map((entry) => entry.item));
     <p class="wc-big gold">{{ messages.wrapped.num(card.achievements) }}</p>
     <p class="wc-mid">{{ t.unit(card.achievements) }}</p>
     <template v-if="perfect.length > 0">
-      <p class="wc-line">{{ t.perfect }}</p>
-      <WrappedCovers :items="perfect.slice(0, 4)" :columns="4" />
+      <h3 class="heading">{{ t.perfect }}</h3>
+      <WrappedCovers :items="perfect.slice(0, 4)" :columns="4" titles />
     </template>
   </section>
 </template>
@@ -32,6 +32,15 @@ const perfect = computed(() => props.card.perfect.map((entry) => entry.item));
 .trophy {
   margin: 0;
   color: var(--trophy);
+}
+
+.heading {
+  margin: var(--s-2) 0 0;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .gold {
