@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markdownText } from '../src/markdown/markdownText.js';
+import { markdownText } from '../src/markdownText.js';
 import { shortText } from '../src/shortText.js';
 
 describe('markdownText', () => {

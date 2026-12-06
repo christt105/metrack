@@ -1,5 +1,6 @@
 import type { SiteMessages } from './SiteMessages.js';
 import { privacyEs } from './privacyEs.js';
+import { wrappedEs } from './wrappedEs.js';
 
 const TMDB_NOTICE =
   'This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
@@ -132,6 +133,7 @@ export const es: SiteMessages = {
     original: 'Original',
     failed: 'Error :(',
   },
+  wrapped: wrappedEs,
   notFound: {
     title: 'No encontrado',
     body: 'Esta página no existe.',

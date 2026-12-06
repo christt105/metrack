@@ -1,29 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import type { WrappedWritingCard } from '@metrack/domain';
-import { useApi } from '../../composables/useApi';
 import { useMessages } from '../../composables/useMessages';
-import { collectionOf } from '../../logic/mediaRoutes';
-import { reviewExcerpt } from '../../logic/reviewExcerpt';
 import { wrappedItemLink } from '../../logic/wrappedItemLink';
 import { wrappedItemTitle } from '../../logic/wrappedItemTitle';
 
 const messages = useMessages();
-const api = useApi();
-const props = defineProps<{ card: WrappedWritingCard }>();
+defineProps<{ card: WrappedWritingCard }>();
 const t = computed(() => messages.wrapped.card.writing);
-const excerpt = ref('');
-
-onMounted(async () => {
-  try {
-    const item = props.card.longest.item;
-    const detail = await api.library.getDetail(collectionOf(item.kind), item.id);
-    const review = 'review' in detail ? detail.review : null;
-    excerpt.value = review ? reviewExcerpt(review) : '';
-  } catch {
-    excerpt.value = '';
-  }
-});
 </script>
 
 <template>
@@ -39,7 +23,7 @@ onMounted(async () => {
       </RouterLink>
       ({{ t.length(card.longest.length) }})
     </p>
-    <blockquote v-if="excerpt" class="excerpt">{{ excerpt }}</blockquote>
+    <blockquote v-if="card.longest.excerpt" class="excerpt">{{ card.longest.excerpt }}</blockquote>
   </section>
 </template>
 

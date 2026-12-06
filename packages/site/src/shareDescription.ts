@@ -1,8 +1,7 @@
-import { RATING_LEVELS, type RatingIcon } from '@metrack/domain';
+import { RATING_LEVELS, markdownText, type RatingIcon } from '@metrack/domain';
 import { entryStatus } from './entryStatus.js';
 import { formatDate } from './formatDate.js';
 import { formatInteger } from './formatInteger.js';
-import { markdownText } from './markdown/markdownText.js';
 import type { PublicEntry } from './PublicEntry.js';
 import type { SiteMessages } from './messages/SiteMessages.js';
 import { themeType } from './themeType.js';
