@@ -1,5 +1,6 @@
-import type { PlayRecord } from '@metrack/domain';
+import type { ArchivedLibrary, PlayRecord } from '@metrack/domain';
 import type { PlaybackSource } from '../PlaybackSource.js';
+import { readArchivedLibrary } from './readArchivedLibrary.js';
 import type { SqlQuery } from './SqlQuery.js';
 
 /**
@@ -20,7 +21,7 @@ const COMPANION_QUERY = `${SELECT}
   WHERE "UserName" = ANY($1::text[]) AND "PlaybackDuration" > 0
   ORDER BY "ActivityDateInserted"`;
 
-/** Reads the playback of one Jellyfin account, and of its companion accounts, from the Jellystat database. Read-only. */
+/** Reads the playback of one Jellyfin account, of its companion accounts, and the items it refers to that left the library, from the Jellystat database. Read-only. */
 export class PostgresPlaybackSource implements PlaybackSource {
   constructor(
     private readonly db: SqlQuery,
@@ -35,6 +36,11 @@ export class PostgresPlaybackSource implements PlaybackSource {
   async listCompanionPlays(): Promise<PlayRecord[] | undefined> {
     if (this.companions.length === 0) return undefined;
     return this.read(COMPANION_QUERY, [...this.companions]);
+  }
+
+  /** The movies and episodes deleted from Jellyfin that Jellystat still has, see `readArchivedLibrary`. */
+  listArchivedItems(): Promise<ArchivedLibrary> {
+    return readArchivedLibrary(this.db);
   }
 
   private async read(query: string, param: string | string[]): Promise<PlayRecord[]> {

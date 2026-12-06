@@ -121,12 +121,13 @@ export function planSeries(
 
     const needsLink =
       existing !== undefined &&
+      !item.archived &&
       (existing.jellyfinId === null ||
         (existing.tmdbId === null && (item.tmdbId !== null || item.tvdbId !== null)));
     if (seasons.length === 0 && !watches && !skipped && !needsLink && !unmatchedChanged) continue;
     plan.changes.push({
       seriesId: existing?.id ?? null,
-      jellyfinId: item.jellyfinId,
+      jellyfinId: (item.archived ? existing?.jellyfinId : null) ?? item.jellyfinId,
       tmdbId: existing?.tmdbId ?? item.tmdbId,
       tvdbId: existing?.tvdbId ?? item.tvdbId,
       title: existing?.title ?? item.title,

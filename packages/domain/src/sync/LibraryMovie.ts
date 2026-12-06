@@ -11,4 +11,6 @@ export interface LibraryMovie {
   played?: boolean;
   /** When the tracked account last played or marked the movie (ISO timestamp). */
   playedAt?: string | null;
+  /** Whether the movie left the library and is only known from the playback history (see `ArchivedLibrary`). */
+  archived?: boolean;
 }

@@ -1,5 +1,6 @@
 import { finishDates } from '../finishDates.js';
 import type { Movie } from '../Movie.js';
+import { findStoredMovie } from './findStoredMovie.js';
 import type { LibraryMovie } from './LibraryMovie.js';
 import type { MovieChange } from './MovieChange.js';
 import type { SyncState } from './SyncState.js';
@@ -41,9 +42,7 @@ export function planMovies(
     const days = watchDays.get(movie.jellyfinId);
     const first = days?.[0];
     if (!days || first === undefined) continue;
-    const existing: Movie | undefined =
-      state.movies.find((m) => m.jellyfinId === movie.jellyfinId) ??
-      (movie.tmdbId === null ? undefined : state.movies.find((m) => m.tmdbId === movie.tmdbId));
+    const existing: Movie | undefined = findStoredMovie(state, movie);
     const tmdbId = movie.tmdbId ?? existing?.tmdbId ?? null;
     if (tmdbId === null) {
       const known = state.unlinked.some(
@@ -63,7 +62,7 @@ export function planMovies(
     const known = finishDates(existing?.rewatches ?? []);
     const base = {
       movieId: existing?.id ?? null,
-      jellyfinId: movie.jellyfinId,
+      jellyfinId: (movie.archived ? existing?.jellyfinId : null) ?? movie.jellyfinId,
       tmdbId,
       title: existing?.title ?? movie.title,
       year: movie.year,
