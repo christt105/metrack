@@ -32,7 +32,8 @@ export function seasonRuns(facts: WrappedFacts, period: WrappedPeriod): WrappedS
     const pass = facts.seasons.find(
       (entry) => entry.source.id === run.season.id && entry.finishedAt === run.end,
     );
-    run.start = pass?.startedAt ?? null;
+    const start = pass?.startedAt ?? null;
+    run.start = start !== null && start <= run.end ? start : null;
   }
   return [...runs.values()];
 }

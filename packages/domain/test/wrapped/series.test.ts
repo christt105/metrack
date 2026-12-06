@@ -134,3 +134,18 @@ describe('kept up', () => {
     expect(summary.series.keptUp).toBeNull();
   });
 });
+
+describe('a season pass with a start after its finish', () => {
+  it('has no pace', () => {
+    const summary = computeWrapped(
+      library({
+        series: [series(1)],
+        seasons: [
+          season(10, 1, { finishedAt: '2026-05-01', startedAt: '2026-06-01', watchedCount: 12 }),
+        ],
+      }),
+      period,
+    );
+    expect(summary.series.binge).toMatchObject({ reason: 'episodes', start: null, perDay: null });
+  });
+});
