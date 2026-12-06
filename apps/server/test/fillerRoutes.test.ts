@@ -75,6 +75,9 @@ function addSeries(title: string, counts: number[], originalTitle: string | null
 const preview = (seriesId: number, query = '') =>
   api.app.inject({ method: 'GET', url: `/api/series/${seriesId}/filler${query}` });
 
+const apply = (seriesId: number, payload: object = {}) =>
+  api.app.inject({ method: 'POST', url: `/api/series/${seriesId}/filler`, payload });
+
 describe('GET /api/series/:id/filler', () => {
   it('classifies a two-season series by absolute number, found by its title slug', async () => {
     const { series, seasons } = addSeries('My Show', [3, 2]);
@@ -172,9 +175,9 @@ describe('GET /api/series/:id/filler', () => {
     expect((await preview(9999)).statusCode).toBe(404);
   });
 
-  it('stores the categories and the slug on a successful preview and replaces them on the next', async () => {
+  it('stores the categories and the slug when applied and replaces them on the next apply', async () => {
     const { series, seasons } = addSeries('My Show', [3, 2]);
-    expect((await preview(series)).statusCode).toBe(200);
+    expect((await apply(series)).statusCode).toBe(200);
     const stored = (id: number) =>
       api.db.prepare('SELECT slug, categories FROM season_filler WHERE season_id = ?').get(id) as
         { slug: string; categories: string } | undefined;
@@ -193,7 +196,7 @@ describe('GET /api/series/:id/filler', () => {
     api.db
       .prepare("INSERT INTO season_filler (season_id, slug, categories) VALUES (?, 'old', '{}')")
       .run(seasons[1]!);
-    expect((await preview(series)).statusCode).toBe(200);
+    expect((await apply(series)).statusCode).toBe(200);
     expect(JSON.parse(stored(seasons[0]!)!.categories)).toHaveProperty(
       String(seasons[0]! * 100 + 1),
       'filler',
@@ -201,15 +204,29 @@ describe('GET /api/series/:id/filler', () => {
     expect(stored(seasons[1]!)?.slug).toBe('my-show');
   });
 
-  it('does not store anything when the preview fails', async () => {
-    const mismatch = addSeries('Short Show', [3]);
-    expect((await preview(mismatch.series)).statusCode).toBe(409);
-    const missing = addSeries('Unknown Show', [2]);
-    expect((await preview(missing.series)).statusCode).toBe(404);
+  it('stores nothing when only previewed', async () => {
+    const { series } = addSeries('My Show', [3, 2]);
+    expect((await preview(series)).statusCode).toBe(200);
     expect(api.db.prepare('SELECT * FROM season_filler').all()).toEqual([]);
   });
 
-  it('flags the episodes of a season with the stored category and null before any preview', async () => {
+  it('applies the explicit slug and answers the same body as the preview', async () => {
+    const { series } = addSeries('Anything', [3, 2]);
+    const response = await apply(series, { slug: 'my-show' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual((await preview(series, '?slug=my-show')).json());
+    expect(api.db.prepare('SELECT slug FROM season_filler').all()).toHaveLength(2);
+  });
+
+  it('does not store anything when applying fails', async () => {
+    const mismatch = addSeries('Short Show', [3]);
+    expect((await apply(mismatch.series)).statusCode).toBe(409);
+    const missing = addSeries('Unknown Show', [2]);
+    expect((await apply(missing.series)).statusCode).toBe(404);
+    expect(api.db.prepare('SELECT * FROM season_filler').all()).toEqual([]);
+  });
+
+  it('flags the episodes of a season with the stored category and null before it is applied', async () => {
     const { series, seasons } = addSeries('My Show', [3, 2]);
     const season = async (id: number) =>
       (
@@ -219,6 +236,8 @@ describe('GET /api/series/:id/filler', () => {
       ).episodes.map((episode) => episode.filler);
     expect(await season(seasons[0]!)).toEqual([null, null, null]);
     await preview(series);
+    expect(await season(seasons[0]!)).toEqual([null, null, null]);
+    await apply(series);
     expect(await season(seasons[0]!)).toEqual(['filler', 'mangaCanon', 'mixed']);
     expect(await season(seasons[1]!)).toEqual(['filler', 'animeCanon']);
   });

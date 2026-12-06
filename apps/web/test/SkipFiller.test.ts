@@ -1,7 +1,10 @@
 import type { ApiOverrides } from './ApiOverrides';
+import { fakeApi } from './fakeApi';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { FillerPreviewEpisode, FillerPreviewResponse } from '@metrack/domain';
+import { Session } from '../src/auth/Session';
+import { sessionKey } from '../src/auth/sessionKey';
 import { ApiRequestError } from '../src/api/ApiRequestError';
 import SkipFiller from '../src/components/SkipFiller.vue';
 import { mountWithApi } from './mountWithApi';
@@ -37,8 +40,19 @@ const response: FillerPreviewResponse = {
   ],
 };
 
-async function open(api: ApiOverrides) {
-  const { wrapper } = await mountWithApi(SkipFiller, api, { seriesId: 7 });
+function sessionOf(role: 'owner' | 'trusted' | 'normal'): Session {
+  const session = new Session(fakeApi({}));
+  session.signedIn({ id: 2, name: 'U', email: null, role });
+  return session;
+}
+
+async function open(api: ApiOverrides, role?: 'owner' | 'trusted' | 'normal') {
+  const { wrapper } = await mountWithApi(
+    SkipFiller,
+    api,
+    { seriesId: 7 },
+    role ? { [sessionKey as symbol]: sessionOf(role) } : {},
+  );
   await wrapper.get('[data-test="filler-open"]').trigger('click');
   await flushPromises();
   return wrapper;
@@ -115,5 +129,33 @@ describe('SkipFiller', () => {
     expect(
       (wrapper.get('[data-test="filler-confirm"]').element as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('shares the list with the catalog before skipping when the user may', async () => {
+    const fillerPreview = vi.fn().mockResolvedValue(response);
+    const applyFiller = vi.fn().mockResolvedValue(response);
+    const updateSeasonEpisodes = vi.fn().mockResolvedValue({});
+    const wrapper = await open(
+      { library: { fillerPreview, applyFiller }, seasons: { updateSeasonEpisodes } },
+      'trusted',
+    );
+    await wrapper.get('[data-test="filler-confirm"]').trigger('click');
+    await flushPromises();
+    expect(applyFiller).toHaveBeenCalledWith(7, 'show');
+    expect(updateSeasonEpisodes).toHaveBeenCalledTimes(2);
+  });
+
+  it('only skips for a normal user and never writes the shared list', async () => {
+    const fillerPreview = vi.fn().mockResolvedValue(response);
+    const applyFiller = vi.fn();
+    const updateSeasonEpisodes = vi.fn().mockResolvedValue({});
+    const wrapper = await open(
+      { library: { fillerPreview, applyFiller }, seasons: { updateSeasonEpisodes } },
+      'normal',
+    );
+    await wrapper.get('[data-test="filler-confirm"]').trigger('click');
+    await flushPromises();
+    expect(applyFiller).not.toHaveBeenCalled();
+    expect(updateSeasonEpisodes).toHaveBeenCalledTimes(2);
   });
 });

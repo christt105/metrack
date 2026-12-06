@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
-import type { FillerCategory, FillerPreviewResponse } from '@metrack/domain';
+import { computed, inject, onBeforeUnmount, ref } from 'vue';
+import { canAddByHand, type FillerCategory, type FillerPreviewResponse } from '@metrack/domain';
 import { ApiRequestError } from '../api/ApiRequestError';
+import { sessionKey } from '../auth/sessionKey';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
 import {
@@ -24,6 +25,11 @@ const props = defineProps<{ seriesId: number }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const api = useApi();
+const session = inject(sessionKey, null);
+const mayShare = computed(() => {
+  const user = session?.user.value;
+  return user ? canAddByHand(user.role) : false;
+});
 const opened = ref(false);
 const loading = ref(false);
 const busy = ref(false);
@@ -150,6 +156,8 @@ async function apply(): Promise<void> {
   error.value = null;
   const done: FillerSkipGroup[] = [];
   try {
+    if (mayShare.value && preview.value)
+      await api.library.applyFiller(props.seriesId, preview.value.slug);
     for (const group of groups) {
       await api.seasons.updateSeasonEpisodes(group.seasonId, { op: 'skip', keys: group.keys });
       done.push(group);
