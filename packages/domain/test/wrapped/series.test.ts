@@ -78,6 +78,46 @@ describe('the binge', () => {
     });
   });
 
+  it('measures the pace only over episodes with their own date', () => {
+    const summary = computeWrapped(
+      library({
+        series: [series(1, { title: 'Partial' }), series(2, { title: 'Steady' })],
+        seasons: [
+          season(10, 1, { finishedAt: '2026-06-12', startedAt: '2026-06-01' }),
+          season(20, 2, { finishedAt: '2026-03-04', number: 1 }),
+        ],
+        seasonEpisodes: [catalog(10, 6, '2010-01-01'), catalog(20, 4, '2010-01-01')],
+        episodeWatches: [
+          {
+            seriesId: 1,
+            watched: {
+              s1e1: [pass('2026-06-12')],
+              s1e2: [],
+              s1e3: [],
+              s1e4: [],
+              s1e5: [],
+              s1e6: [],
+            },
+            skipped: [],
+          },
+          { seriesId: 2, watched: watches(1, days('2026-03-01', 4)), skipped: [] },
+        ],
+      }),
+      period,
+    );
+    expect(summary.series.binge).toMatchObject({
+      item: { id: 20, title: 'Steady' },
+      reason: 'pace',
+      episodes: 4,
+      days: 4,
+      perDay: 1,
+    });
+    expect(summary.series.mostEpisodes.map((entry) => [entry.item.title, entry.episodes])).toEqual([
+      ['Partial', 6],
+      ['Steady', 4],
+    ]);
+  });
+
   it('has no pace for a season without a start date', () => {
     const summary = computeWrapped(
       library({
