@@ -73,12 +73,10 @@ const get = (path: string, headers: Record<string, string> = auth) =>
   app.request(`${BASE}${path}`, { headers });
 const notAuth = (sql: string): boolean =>
   !sql.includes('api_token') && !sql.startsWith('SELECT * FROM user WHERE id');
-const stored = async (): Promise<string[]> =>
-  (
-    await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all<{
-      cache_key: string;
-    }>()
-  ).results.map((row) => row.cache_key);
+const stored = async (): Promise<unknown[]> =>
+  (await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()).results.map(
+    (row: Record<string, unknown>) => row.cache_key,
+  );
 
 describe('GET /api/wrapped', () => {
   it('lists the ready years with dated things, newest first', async () => {

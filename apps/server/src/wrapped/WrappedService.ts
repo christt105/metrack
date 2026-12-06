@@ -12,7 +12,7 @@ import type { WrappedCache } from './WrappedCache.js';
 import type { WrappedSources } from './WrappedSources.js';
 
 const YEARS_KEY = 'wrapped-years.json';
-const ALL_YEARS = '9999-12-31';
+const FAR_FUTURE = '9999-12-31';
 
 /**
  * The yearly summaries of a user, computed from their whole library. With a cache, each answer is computed once per change of the library (and at most once a day otherwise); without one, on every call. The summary of a year is ready from December 1 of that year, and only when it has something dated.
@@ -28,7 +28,7 @@ export class WrappedService {
   /** The years the user can open, newest first. */
   async years(userId: number): Promise<number[]> {
     const all = await this.cached<number[]>(userId, YEARS_KEY, (input) =>
-      wrappedYears(input, ALL_YEARS),
+      wrappedYears(input, FAR_FUTURE),
     );
     return all.filter((year) => isWrappedAvailable(year, this.today()));
   }
