@@ -301,6 +301,7 @@ export type { NextEpisodeLabel } from './api/NextEpisodeLabel.js';
 export type { NextEpisodeProgress } from './api/NextEpisodeProgress.js';
 export type { NextEpisodeRow } from './api/NextEpisodeRow.js';
 export type { NextEpisodesResponse } from './api/NextEpisodesResponse.js';
+export type { WrappedYearsResponse } from './api/WrappedYearsResponse.js';
 export type { NextSeasonPick } from './next/NextSeasonPick.js';
 export type { NextEpisodeInput } from './next/NextEpisodeInput.js';
 export { pickNextSeason } from './next/pickNextSeason.js';

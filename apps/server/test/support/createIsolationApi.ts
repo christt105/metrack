@@ -15,6 +15,7 @@ import { FakePushServices } from './FakePushServices.js';
 import { createTestApi, type TestApi } from './createTestApi.js';
 import { pathFetch } from './pathFetch.js';
 import { png } from './sampleImages.js';
+import { WrappedService } from '../../src/wrapped/WrappedService.js';
 
 const TMDB = 'https://api.themoviedb.org/3';
 const IMG = 'https://image.tmdb.org/t/p/original';
@@ -113,6 +114,20 @@ export async function createIsolationApi(): Promise<{
             settings: repositories.settings,
             profiles: repositories.profiles,
           },
+          wrapped: new WrappedService(
+            {
+              movies: repositories.movies,
+              series: repositories.series,
+              seasons: repositories.seasons,
+              videogames: repositories.videogames,
+              books: repositories.books,
+              seasonEpisodes: repositories.seasonEpisodes,
+              episodeWatches: repositories.episodeWatches,
+              steamLibrary: repositories.steamLibrary,
+            },
+            scope,
+            null,
+          ),
         };
       },
     },

@@ -24,6 +24,7 @@ const NAMED: Readonly<Record<string, (world: IsolationWorld) => number | string>
   titleId: (world) => world.movieId,
   gameId: (world) => world.gameId,
   pass: () => 1,
+  year: () => 2026,
 };
 
 /** Fills the params of a route pattern with user 1's ids; throws when it cannot tell what a param stands for. */
