@@ -10,6 +10,12 @@ export interface SeasonCatalogBackfillRepository {
    * or watched episodes of come first, the most recently finished first, then the other tracked seasons.
    */
   listCandidates(limit: number, attemptedSince: string): Promise<CatalogCandidate[]>;
+  /**
+   * The users with watches of the series whose effective ordering is `episodeGroup` (null for the regular
+   * seasons): the one they follow, or the regular seasons when theirs has no season rows. Only their
+   * `s<season>e<episode>` keys belong to the seasons of that ordering.
+   */
+  listOrderingUsers(seriesId: number, episodeGroup: string | null): Promise<number[]>;
   /** Records that TMDB could not answer for the season at `at`. */
   markAttempted(seasonId: number, at: string): Promise<void>;
   /**

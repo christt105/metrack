@@ -13,6 +13,18 @@ export const SELECT_CATALOG_CANDIDATES_SQL = `SELECT s.id AS season_id, s.series
     s.id
   LIMIT ?`;
 
+export const SELECT_ORDERING_USERS_SQL = `SELECT e.user_id FROM series_episode_entry e
+  WHERE e.series_id = ?
+    AND COALESCE(
+      (SELECT COALESCE(o.tmdb_episode_group, '') FROM series_entry o
+        WHERE o.user_id = e.user_id AND o.series_id = e.series_id
+          AND EXISTS (
+            SELECT 1 FROM season x
+            WHERE x.series_id = o.series_id AND x.episode_group = COALESCE(o.tmdb_episode_group, '')
+          )),
+      '') = ?
+  ORDER BY e.user_id`;
+
 export const MARK_CATALOG_ATTEMPT_SQL =
   'INSERT OR REPLACE INTO season_catalog_attempt (season_id, attempted_at) VALUES (?, ?)';
 

@@ -5,6 +5,7 @@ import {
   MARK_CATALOG_ATTEMPT_SQL,
   REKEY_WATCHES_SQL,
   SELECT_CATALOG_CANDIDATES_SQL,
+  SELECT_ORDERING_USERS_SQL,
   UPDATE_SEASON_EPISODE_COUNT_SQL,
 } from '../mapping/seasonCatalogBackfillSql.js';
 import { candidateFromRow } from '../mapping/candidateFromRow.js';
@@ -21,6 +22,11 @@ export class D1SeasonCatalogBackfillRepository implements SeasonCatalogBackfillR
   async listCandidates(limit: number, attemptedSince: string): Promise<CatalogCandidate[]> {
     const rows = await queryAll(this.db, SELECT_CATALOG_CANDIDATES_SQL, attemptedSince, limit);
     return rows.map(candidateFromRow);
+  }
+
+  async listOrderingUsers(seriesId: number, episodeGroup: string | null): Promise<number[]> {
+    const rows = await queryAll(this.db, SELECT_ORDERING_USERS_SQL, seriesId, episodeGroup ?? '');
+    return rows.map((row) => Number(row.user_id));
   }
 
   async markAttempted(seasonId: number, at: string): Promise<void> {

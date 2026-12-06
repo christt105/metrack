@@ -19,7 +19,7 @@ export const CATALOG_RETRY_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 /**
  * Fills in the shared episode catalogs of tracked seasons that have none, a few per call, with the same fetcher
  * the season endpoints use. The users' watches of a season stored under `s<season>e<episode>` keys move to the
- * TMDB ids of the new catalog in the same write that stores it, for every user with watches of the series, so
+ * TMDB ids of the new catalog in the same write that stores it, for every user with watches of the series whose ordering is the season's (the `s<season>e<episode>` keys of a user on another episode ordering name other episodes and are left alone), so
  * what each user watched does not change. A season TMDB cannot answer is left alone for
  * `CATALOG_RETRY_AFTER_MS` and nothing already stored is deleted. A season too large to read whole only gets a
  * catalog here when one was already started by a user, so a partial catalog is never created in the background.
@@ -88,7 +88,11 @@ export class SeasonCatalogBackfill {
       }
     }
     const result: RekeyedWatches[] = [];
+    const sameOrdering = new Set(
+      await this.store.listOrderingUsers(candidate.seriesId, candidate.episodeGroup),
+    );
     for (const row of await this.watches.listForSeries(candidate.seriesId)) {
+      if (!sameOrdering.has(row.userId)) continue;
       const watched = idEpisodeWatches(episodes, candidate.number, row.watched);
       const skipped = [...new Set(row.skipped.map((key) => moves.get(key) ?? key))];
       const skippedMoved = row.skipped.some((key) => moves.has(key));

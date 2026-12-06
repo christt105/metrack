@@ -131,6 +131,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.seasonEpisodes.listForSeries(series.id);
   await owner.seasonEpisodes.listForUser(1);
   await owner.seasonCatalogBackfill.listCandidates(2, '2000-01-01');
+  await owner.seasonCatalogBackfill.listOrderingUsers(series.id, null);
   await owner.seasonCatalogBackfill.markAttempted(season.id, 'now');
   await owner.seasonCatalogBackfill.store(
     { seasonId: season.id, episodes: [], source: 'tmdb', fetchedAt: 'now', complete: true },

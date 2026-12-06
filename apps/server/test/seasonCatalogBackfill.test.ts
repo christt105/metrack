@@ -144,6 +144,53 @@ describe.each(backends)('$name season catalog backfill', (backend) => {
     expect(catalog.episodes.map((episode) => episode.tmdbId)).toEqual([101, 102]);
   });
 
+  it('moves only the keys of users whose ordering is the seasons and leaves other orderings alone', async () => {
+    const seriesId = await addSeries(1);
+    await addSeason(seriesId, { finishedAt: '2026-03-01', users: [owner, friend] });
+    await harness.run(
+      "INSERT INTO season (series_id, episode_group, number, episode_count) VALUES (?, 'grp', 1, 2)",
+      seriesId,
+    );
+    await harness.run(
+      "UPDATE series_entry SET tmdb_episode_group = 'grp' WHERE user_id = ? AND series_id = ?",
+      2,
+      seriesId,
+    );
+    await harness.run(
+      "INSERT INTO season (series_id, episode_group, number, episode_count) VALUES (?, '', 2, 2)",
+      seriesId,
+    );
+    await owner.episodeWatches.set(seriesId, {
+      s1e1: [viewing('2026-02-01')],
+      s2e1: [viewing('2026-02-03')],
+    });
+    await friend.episodeWatches.set(seriesId, { s1e1: [viewing('2026-02-02')] }, [], ['s1e2']);
+    seasonAnswer(1, 1);
+
+    await backfill().runBatch();
+
+    expect(await watchedOf(owner, seriesId)).toEqual({
+      '101': [viewing('2026-02-01')],
+      s2e1: [viewing('2026-02-03')],
+    });
+    expect(await watchedOf(friend, seriesId)).toEqual({ s1e1: [viewing('2026-02-02')] });
+    expect(await friend.episodeWatches.getSkipped(seriesId)).toEqual(['s1e2']);
+  });
+
+  it('falls back to the regular seasons for a user whose ordering has no season rows', async () => {
+    const seriesId = await addSeries(1);
+    await addSeason(seriesId, { finishedAt: '2026-03-01', users: [owner, friend] });
+    await harness.run(
+      "UPDATE series_entry SET tmdb_episode_group = 'empty' WHERE user_id = ? AND series_id = ?",
+      2,
+      seriesId,
+    );
+    await friend.episodeWatches.set(seriesId, { s1e1: [viewing('2026-02-02')] });
+    seasonAnswer(1, 1);
+    await backfill().runBatch();
+    expect(await watchedOf(friend, seriesId)).toEqual({ '101': [viewing('2026-02-02')] });
+  });
+
   it('leaves what every user sees as watched, counted and timed unchanged', async () => {
     const seriesId = await addSeries(1);
     const seasonId = await addSeason(seriesId, {
