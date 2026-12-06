@@ -1,5 +1,6 @@
 import {
   fromWireSyncState,
+  mergeArchivedLibrary,
   planSync,
   type ConnectorUser,
   type EntityRef,
@@ -34,19 +35,20 @@ export class UserSync {
 
   async run(user: ConnectorUser, apply: boolean): Promise<UserSyncOutcome> {
     const { library, playback, indexes } = this.sources(user.jellyfinUser);
-    const [{ movies, series }, plays, companionPlays] = await Promise.all([
+    const [live, plays, companionPlays, archived] = await Promise.all([
       library.load(),
       playback.listPlays(),
       playback.listCompanionPlays?.(),
+      playback.listArchivedItems?.(),
     ]);
     for (let attempt = 1; ; attempt += 1) {
       const { contentVersion, state, unfetched } = await this.cloud.syncState(user.id);
+      const stored = fromWireSyncState(state);
       const input = {
-        movies,
-        series,
+        ...mergeArchivedLibrary(live, archived, stored),
         plays,
         ...(companionPlays ? { companionPlays } : {}),
-        state: fromWireSyncState(state),
+        state: stored,
         today: this.now().toISOString().slice(0, 10),
         timeZone: this.timeZone,
       };
