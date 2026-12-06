@@ -12,6 +12,7 @@ import type {
   EditableSetting,
 } from '@metrack/domain';
 import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH } from '@metrack/domain';
+import { wrappedEn } from './wrappedEn';
 import { calendarMessages } from './calendarMessages';
 
 const englishCalendar = calendarMessages('en-GB', [
@@ -28,6 +29,7 @@ const englishCalendar = calendarMessages('en-GB', [
 export const en = {
   appName: 'metrack',
   offline: 'You are offline. Changes cannot be saved until the connection is back.',
+  wrapped: wrappedEn,
   nav: {
     library: 'Library',
     next: 'Up next',

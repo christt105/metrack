@@ -5,6 +5,7 @@ import type { MediaPage } from '@metrack/domain';
 import { continueCards } from '../logic/continueCards';
 import ContinueCard from '../components/ContinueCard.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
+import WrappedNotice from '../components/WrappedNotice.vue';
 import LibraryFilters from '../components/LibraryFilters.vue';
 import LibraryWelcome from '../components/LibraryWelcome.vue';
 import MediaCard from '../components/MediaCard.vue';
@@ -80,6 +81,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <template>
   <section>
+    <WrappedNotice />
     <header class="head">
       <h1>{{ messages.nav.library }}</h1>
       <p v-if="page && !error && !libraryEmpty" class="count">

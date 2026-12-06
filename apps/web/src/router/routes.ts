@@ -9,6 +9,7 @@ import NextView from '../views/NextView.vue';
 import NewMediaView from '../views/NewMediaView.vue';
 import SearchView from '../views/SearchView.vue';
 import SettingsView from '../views/SettingsView.vue';
+import WrappedView from '../views/WrappedView.vue';
 import WelcomeView from '../views/WelcomeView.vue';
 import WatchlistView from '../views/WatchlistView.vue';
 import SteamImportView from '../views/SteamImportView.vue';
@@ -33,6 +34,13 @@ export const routes: RouteRecordRaw[] = [
   { path: '/steam', name: 'steam', component: SteamImportView },
   { path: '/settings', name: 'settings', component: SettingsView },
   { path: '/help', name: 'help', component: HelpView },
+  {
+    path: '/wrapped/:year(\\d+)?',
+    name: 'wrapped',
+    component: WrappedView,
+    meta: { focused: true },
+    props: true,
+  },
   { path: '/new/:collection(games|books)', name: 'new', component: NewMediaView, props: true },
   {
     path: '/:collection(movies|series|seasons|games|books)/:id(\\d+)',

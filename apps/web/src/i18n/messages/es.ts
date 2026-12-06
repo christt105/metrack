@@ -13,6 +13,7 @@ import type {
 } from '@metrack/domain';
 import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH } from '@metrack/domain';
 import type { Messages } from './Messages';
+import { wrappedEs } from './wrappedEs';
 import { calendarMessages } from './calendarMessages';
 
 const spanishCalendar = calendarMessages('es-ES', [
@@ -48,6 +49,7 @@ function dateIn(date: string, options: Intl.DateTimeFormatOptions): string {
 export const es: Messages = {
   appName: 'metrack',
   offline: 'Estás sin conexión. Los cambios no se podrán guardar hasta que vuelva.',
+  wrapped: wrappedEs,
   nav: {
     library: 'Biblioteca',
     next: 'Siguiente',
