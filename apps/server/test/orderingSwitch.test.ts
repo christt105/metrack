@@ -258,7 +258,7 @@ describe.each(backends)('$name per-user season orderings', (backend) => {
       a,
     );
 
-    expect(result.map((r) => [r.season.episodeGroup, r.season.number, r.created])).toEqual([
+    expect(result.seasons.map((r) => [r.season.episodeGroup, r.season.number, r.created])).toEqual([
       [GROUP, 3, true],
     ]);
     expect((await a.seasons.listByOrdering(seriesId, null)).map((s) => s.number)).toEqual([1]);

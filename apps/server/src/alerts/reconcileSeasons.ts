@@ -1,6 +1,7 @@
 import {
   availabilityWindowDays,
   matchSeasonsByAirDate,
+  type NextEpisode,
   type Season,
   type SeasonSource,
 } from '@metrack/domain';
@@ -9,6 +10,7 @@ import type { SeriesRepository } from '../storage/repositories/SeriesRepository.
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
 import type { ReconcileOrdering } from './ReconcileOrdering.js';
 import type { ReconciledSeason } from './ReconciledSeason.js';
+import type { SeasonReconciliation } from './SeasonReconciliation.js';
 import type { SeriesRelease } from './SeriesRelease.js';
 
 const DAY_MS = 86_400_000;
@@ -24,7 +26,8 @@ function addDays(date: string, days: number): string {
  * released recently or still to come are created, so seasons missing locally from long ago are left alone.
  * Seasons without a date are not announced yet and are ignored. When `ordering` says so, the next episode the
  * source announces is stored on the series, numbered by the local season it belongs to when there is one, and
- * cleared when the source announces none.
+ * cleared when the source announces none. The result says whether a season was created or linked, a premiere date
+ * filled in or the next episode changed; storing when the next episode was checked does not count.
  */
 export async function reconcileSeasons(
   seriesId: number,
@@ -36,7 +39,7 @@ export async function reconcileSeasons(
     seasons: SeasonRepository;
   },
   now: () => Date = () => new Date(),
-): Promise<ReconciledSeason[]> {
+): Promise<SeasonReconciliation> {
   const { series, seasons } = repositories;
   const next = release.nextEpisode;
   const announced = release.seasons
@@ -63,10 +66,12 @@ export async function reconcileSeasons(
   const unlinkedLocal: Season[] = [];
   const pending: number[] = [];
   const linked = new Set<number>();
+  let changed = false;
 
   for (const [index, s] of announced.entries()) {
     const match = local.find((l) => l.tmdbSeasonNumber === s.number);
     if (match) {
+      if (match.firstAirDate === null) changed = true;
       result.push({
         season: await fillDate(seasons, match, s.airDate),
         airDate: s.airDate,
@@ -100,6 +105,7 @@ export async function reconcileSeasons(
     const provider = announced[fallback.number];
     if (!season || !provider) continue;
     matchedPending.add(fallback.number);
+    changed = true;
     result.push({
       season: await seasons.updateCatalog(season.id, { tmdbSeasonNumber: provider.number }),
       airDate: provider.airDate,
@@ -127,23 +133,37 @@ export async function reconcileSeasons(
       episodeCount: provider.episodeCount,
     });
     result.push({ season: created, airDate: provider.airDate, created: true });
+    changed = true;
   }
-  if (!ordering.updatesNextEpisode) return result;
+  if (!ordering.updatesNextEpisode) return { seasons: result, changed };
+  const nextEpisode: NextEpisode | null =
+    next === null
+      ? null
+      : {
+          seasonNumber:
+            result.find((r) => r.season.tmdbSeasonNumber === next.seasonNumber)?.season.number ??
+            next.seasonNumber,
+          episodeNumber: next.episodeNumber,
+          airDate: next.airDate,
+          name: next.name ?? null,
+        };
+  const stored = await series.get(seriesId);
+  if (!stored || !sameNextEpisode(stored.nextEpisode, nextEpisode)) changed = true;
   await series.updateCatalog(seriesId, {
-    nextEpisode:
-      next === null
-        ? null
-        : {
-            seasonNumber:
-              result.find((r) => r.season.tmdbSeasonNumber === next.seasonNumber)?.season.number ??
-              next.seasonNumber,
-            episodeNumber: next.episodeNumber,
-            airDate: next.airDate,
-            name: next.name ?? null,
-          },
+    nextEpisode,
     nextEpisodeCheckedAt: now().toISOString(),
   });
-  return result;
+  return { seasons: result, changed };
+}
+
+function sameNextEpisode(a: NextEpisode | null, b: NextEpisode | null): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.seasonNumber === b.seasonNumber &&
+    a.episodeNumber === b.episodeNumber &&
+    a.airDate === b.airDate &&
+    a.name === b.name
+  );
 }
 
 async function fillDate(
