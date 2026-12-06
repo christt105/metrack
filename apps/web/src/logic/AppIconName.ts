@@ -9,6 +9,7 @@ export type AppIconName =
   | 'logout'
   | 'star'
   | 'back'
+  | 'close'
   | 'chevron'
   | 'edit'
   | 'calendar'

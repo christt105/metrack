@@ -100,6 +100,9 @@ defineProps<{ name: AppIconName; size?: number }>();
     <template v-else-if="name === 'back'">
       <path d="M15 5.5 8.5 12l6.5 6.5" />
     </template>
+    <template v-else-if="name === 'close'">
+      <path d="m6 6 12 12M18 6 6 18" />
+    </template>
     <template v-else-if="name === 'chevron'">
       <path d="m9 5.5 6.5 6.5L9 18.5" />
     </template>

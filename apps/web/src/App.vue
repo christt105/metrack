@@ -91,6 +91,7 @@ async function signOut(): Promise<void> {
     <RouterView />
   </main>
   <footer v-if="!bare" class="foot" :class="{ focused }">
+    <RouterLink v-if="signedIn" to="/wrapped">{{ messages.wrapped.menuLink }}</RouterLink>
     <RouterLink to="/help">{{ messages.help.link }}</RouterLink>
     <a href="/privacy">{{ messages.account.privacy }}</a>
   </footer>

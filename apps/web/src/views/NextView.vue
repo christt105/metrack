@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { EpisodeOperation, NextEpisodeRow } from '@metrack/domain';
 import ErrorNotice from '../components/ErrorNotice.vue';
+import WrappedNotice from '../components/WrappedNotice.vue';
 import NextRow from '../components/NextRow.vue';
 import UndoToast from '../components/UndoToast.vue';
 import { useApi } from '../composables/useApi';
@@ -171,6 +172,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <template>
   <section>
+    <WrappedNotice />
     <h1>{{ messages.next.title }}</h1>
     <ErrorNotice :error="loadError" />
     <ErrorNotice :error="error" />
