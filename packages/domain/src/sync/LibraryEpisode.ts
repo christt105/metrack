@@ -17,4 +17,6 @@ export interface LibraryEpisode {
   tvdbId?: number | null;
   /** TMDB id of the episode, when the media server has one. */
   tmdbId?: number | null;
+  /** Whether the episode left the library and is only known from the playback history (see `ArchivedLibrary`). */
+  archived?: boolean;
 }
