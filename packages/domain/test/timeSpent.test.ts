@@ -107,6 +107,14 @@ describe('seasonTimeSpent', () => {
     expect(seasonTimeSpent(input({ watches: { a: [] } }))).toEqual({ minutes: 20, byYear: {} });
   });
 
+  it('places the undated episodes of a season with a finish date in its finish year', () => {
+    expect(
+      seasonTimeSpent(
+        input({ watches: { a: [closed('2025-12-30')], b: [] }, finishedAt: '2026-01-02' }),
+      ),
+    ).toEqual({ minutes: 60, byYear: { '2025': 20, '2026': 40 } });
+  });
+
   it('gives an episode without runtime the season average, then the series runtime', () => {
     expect(seasonTimeSpent(input({ watches: { c: [] } }))?.minutes).toBe(30);
     expect(
@@ -179,6 +187,19 @@ describe('seasonEpisodeViewings', () => {
       { key: 'a', date: '2026-01-01', episodes: 1, minutes: 20 },
       { key: 'a', date: '2026-02-01', episodes: 1, minutes: 20 },
       { key: 'b', date: null, episodes: 1, minutes: 20 },
+    ]);
+  });
+
+  it('gives the undated episodes of a season with a finish date as one viewing on that day', () => {
+    expect(
+      seasonEpisodeViewings({
+        ...base,
+        finishedAt: '2026-04-14',
+        watches: { a: [closed('2026-02-01')], b: [] },
+      }),
+    ).toEqual([
+      { key: 'a', date: '2026-02-01', episodes: 1, minutes: 20 },
+      { key: null, date: '2026-04-14', episodes: 1, minutes: 20 },
     ]);
   });
 
