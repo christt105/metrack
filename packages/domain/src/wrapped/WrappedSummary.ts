@@ -13,7 +13,7 @@ import type { WrappedTotals } from './WrappedTotals.js';
 import type { WrappedWriting } from './WrappedWriting.js';
 
 /**
- * One user's summary of a period, plain JSON. Only dated things count: what has no date cannot be placed in a period and only shows in `undatedCount`, the completed items of the library without a finish date. `datedCount` counts the calendar things (see `WrappedCalendar`) plus the games played without a finished pass; `thin` is set when it is too small for the full set of cards. `previous` is null when the previous period has no dated things. `covers` are the items the closing card shows.
+ * One user's summary of a period, plain JSON. Only dated things count: what has no date cannot be placed in a period and only shows in `undatedCount`, the completed items of the library without a finish date. `datedCount` counts the calendar things (see `WrappedCalendar`) plus the games played in it that are not on the calendar; `thin` is set when it is too small for the full set of cards. `previous` is null when the previous period has no dated things. `covers` are the items the closing card shows.
  */
 export interface WrappedSummary {
   year: number;

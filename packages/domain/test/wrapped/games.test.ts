@@ -138,3 +138,28 @@ describe('computeWrapped games', () => {
     expect(summary.datedCount).toBe(2);
   });
 });
+
+describe('the last played day on the calendar', () => {
+  it('counts once per game and day, not on top of a finish that day', () => {
+    const summary = computeWrapped(
+      library({
+        videogames: [
+          game(1, { lastPlayedAt: '2026-03-07T22:00:00Z' }),
+          game(2, {
+            status: 'completed',
+            finishedAt: '2026-03-08',
+            lastPlayedAt: '2026-03-08T10:00:00Z',
+          }),
+          game(3, { lastPlayedAt: '2026-12-02T10:00:00Z' }),
+        ],
+      }),
+      period,
+    );
+    expect(summary.calendar.activeDays).toBe(2);
+    expect(summary.calendar.months[3]).toEqual({ month: '2026-03', count: 2 });
+    expect(summary.calendar.weekdays).toEqual([0, 0, 0, 0, 0, 1, 1]);
+    expect(summary.calendar.streak).toEqual({ days: 2, start: '2026-03-07', end: '2026-03-08' });
+    expect(summary.first).toMatchObject({ date: '2026-03-07', item: { id: 1 } });
+    expect(summary.datedCount).toBe(2);
+  });
+});
