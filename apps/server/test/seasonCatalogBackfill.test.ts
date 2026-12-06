@@ -256,6 +256,27 @@ describe.each(backends)('$name season catalog backfill', (backend) => {
     expect((await owner.seasons.get(seasonId))?.episodeCount).toBe(3);
   });
 
+  it('catch-up counts the seasons handled and tells whether candidates remain', async () => {
+    const seriesId = await addSeries(1);
+    for (const number of [1, 2, 3]) {
+      await addSeason(seriesId, { number, finishedAt: `2026-0${number}-01` });
+      seasonAnswer(1, number);
+    }
+    const job = backfill();
+    expect(await job.runCatchUp(2)).toEqual({ processed: 2, more: true });
+    expect(requested).toHaveLength(2);
+    expect(await job.runCatchUp(2)).toEqual({ processed: 1, more: false });
+    expect(await job.runCatchUp(2)).toEqual({ processed: 0, more: false });
+  });
+
+  it('catch-up counts a season TMDB cannot answer as handled', async () => {
+    const seriesId = await addSeries(1);
+    await addSeason(seriesId, { number: 1, finishedAt: '2026-03-01' });
+    answers.set('/3/tv/1/season/1', () => new Response('gone', { status: 404 }));
+    expect(await backfill().runCatchUp(2)).toEqual({ processed: 1, more: false });
+    expect(await backfill().runCatchUp(2)).toEqual({ processed: 0, more: false });
+  });
+
   it('picks watched seasons first, the most recently finished first, then other tracked ones', async () => {
     const seriesId = await addSeries(1);
     const planned = await addSeason(seriesId, { number: 1 });

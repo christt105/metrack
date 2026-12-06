@@ -19,6 +19,7 @@ import { createCloudImageCleanup } from '../cloudcleanup/createCloudImageCleanup
 import { AfterBackupTasks } from '../cloudbackup/AfterBackupTasks.js';
 import { CloudImageVariantsJob } from '../cloudvariants/CloudImageVariantsJob.js';
 import { createCloudImageVariants } from '../cloudvariants/createCloudImageVariants.js';
+import { CatchUp } from './CatchUp.js';
 import { CloudClient } from './CloudClient.js';
 import type { ConnectorConfig } from './ConnectorConfig.js';
 import { ConnectorQueue } from './ConnectorQueue.js';
@@ -70,6 +71,7 @@ export function runConnector(
     scheduler,
     { debounceMs: config.sync.webhookDelayMs },
   );
+  const catchUp = new CatchUp(cloud, logger);
   const pass = new FullPass(
     cloud,
     queue,
@@ -80,7 +82,10 @@ export function runConnector(
     config.passIntervalMs,
     config.sync.webhookDelayMs,
     undefined,
-    () => refreshOperatorDevices(cloud, devices, logger),
+    async () => {
+      await refreshOperatorDevices(cloud, devices, logger);
+      await catchUp.run();
+    },
   );
   if (config.cloudBackup) {
     const backup = createCloudBackup(config.cloudBackup);

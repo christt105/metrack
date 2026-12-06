@@ -15,6 +15,7 @@ import { runCloudImageCleanupCommand } from './cloudcleanup/runCloudImageCleanup
 import { loadCloudImageVariantsConfig } from './cloudvariants/loadCloudImageVariantsConfig.js';
 import { runCloudImageVariantsCommand } from './cloudvariants/runCloudImageVariantsCommand.js';
 import { runCloudBackupCommand } from './cloudbackup/runCloudBackupCommand.js';
+import { runCatchUpCommand } from './connector/runCatchUpCommand.js';
 import { runConnectorCommand } from './connector/runConnectorCommand.js';
 import { openJellystatPool } from './sync/jellystat/openJellystatPool.js';
 import { createSyncSources } from './sync/createSyncSources.js';
@@ -33,6 +34,7 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
        metrack retrieve <backupName> [--data-dir <dir>]
        metrack sync [--apply] [--verbose] [--user <id>] [--data-dir <dir>]
        metrack connector [report|sync --user <id|name|jellyfinUser>] [--verbose] [--data-dir <dir>]
+       metrack connector catch-up
        metrack connector cloud-backup
        metrack connector cloud-image-cleanup [--apply]
        metrack connector image-variants [--apply]
@@ -57,7 +59,8 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
   connector is the home connector (docs/connector.md): it reads Jellyfin and Jellystat like sync, but reads each user's tracking
   from the cloud (METRACK_URL, METRACK_CONNECTOR_TOKEN) and sends only the changes. Alone it runs the long-lived service
   (webhook, queue, periodic pass); connector report prints one user's plan and writes nothing; connector sync computes and
-  applies it once and exits. --user takes an id, a name or a Jellyfin account.
+  applies it once and exits. --user takes an id, a name or a Jellyfin account. connector catch-up drains the cloud's season catalog
+  and Steam achievements backlogs once, batch by batch, and prints the totals (the service does the same after every full pass).
 
   connector cloud-backup copies the cloud data now (docs/connector.md, CLOUD_BACKUP_*); restore-sql turns a copied database into the SQL file
   that imports it into an empty D1, and row-counts prints the rows per table.
@@ -201,8 +204,9 @@ async function main(argv: string[]): Promise<number> {
   if (!values.help && command === 'connector') {
     const reporting = target === 'report';
     const syncing = target === 'sync';
+    const catchingUp = target === 'catch-up';
     if (
-      (target !== undefined && !reporting && !syncing) ||
+      (target !== undefined && !reporting && !syncing && !catchingUp) ||
       positionals.length > 2 ||
       ((reporting || syncing) && values.user === undefined) ||
       (target === undefined && values.user !== undefined)
@@ -226,6 +230,10 @@ async function main(argv: string[]): Promise<number> {
     const pool = openJellystatPool(config.sync.jellystat, logger);
     const sources = (jellyfinUser: string) =>
       createSyncSources(config.sync, jellyfinUser, pool, tmdb, fetch, config.dataDir);
+    if (catchingUp) {
+      console.log(await runCatchUpCommand(config, logger));
+      return 0;
+    }
     if (target === undefined) {
       const stop = runConnector(config, appConfig, sources, logger, tmdb, process.env);
       const shutdown = (): void => {

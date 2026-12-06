@@ -14,6 +14,7 @@ import type { ReconcileSeasonsResponse } from '../alerts/ReconcileSeasonsRespons
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
 import type { ReleaseState } from '../alerts/ReleaseState.js';
+import type { CatchUpBatch } from '../sync/CatchUpBatch.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { OperatorDevice } from '../push/OperatorDevice.js';
 import { CloudError } from './CloudError.js';
@@ -71,6 +72,14 @@ export class CloudClient {
 
   recordAlerts(userId: number, body: RecordAlertsRequest): Promise<RecordAlertsResponse> {
     return this.request('POST', `/users/${userId}/release-alerts`, body);
+  }
+
+  catchUpSeasonCatalogs(): Promise<CatchUpBatch> {
+    return this.request('POST', '/maintenance/season-catalogs');
+  }
+
+  catchUpSteamAchievements(): Promise<CatchUpBatch> {
+    return this.request('POST', '/maintenance/steam-achievements');
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {

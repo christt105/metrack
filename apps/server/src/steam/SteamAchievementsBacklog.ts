@@ -1,4 +1,5 @@
 import type { Logger } from '../notify/Logger.js';
+import type { CatchUpBatch } from '../sync/CatchUpBatch.js';
 import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
 import type { UserScope } from '../users/UserScope.js';
 import type { SteamAchievementsService } from './SteamAchievementsService.js';
@@ -24,18 +25,27 @@ export class SteamAchievementsBacklog {
 
   /** Answers how many games it checked. */
   async run(limit: number): Promise<number> {
+    return (await this.process(limit)).processed;
+  }
+
+  /** Checks up to `limit` games for the home connector and tells whether more were pending beyond them. */
+  runCatchUp(limit: number): Promise<CatchUpBatch> {
+    return this.process(limit);
+  }
+
+  private async process(limit: number): Promise<CatchUpBatch> {
     let pending;
     try {
       pending = await this.library.achievementsBacklog(
         new Date(this.now().getTime() - STEAM_ACHIEVEMENTS_RETRY_MS).toISOString(),
-        limit,
+        limit + 1,
       );
     } catch (error) {
       this.fail(error);
-      return 0;
+      return { processed: 0, more: false };
     }
     let checked = 0;
-    for (const game of pending) {
+    for (const game of pending.slice(0, limit)) {
       try {
         await this.scope.run(game.userId, () =>
           this.achievements.refreshGames(game.steamId, [
@@ -47,7 +57,7 @@ export class SteamAchievementsBacklog {
         this.fail(error);
       }
     }
-    return checked;
+    return { processed: checked, more: pending.length > limit };
   }
 
   private fail(error: unknown): void {

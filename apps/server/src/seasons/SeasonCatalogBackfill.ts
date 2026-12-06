@@ -1,5 +1,6 @@
 import { idEpisodeWatches, type Episode } from '@metrack/domain';
 import type { Logger } from '../notify/Logger.js';
+import type { CatchUpBatch } from '../sync/CatchUpBatch.js';
 import type { CatalogCandidate } from '../storage/repositories/CatalogCandidate.js';
 import type { EpisodeWatchRepository } from '../storage/repositories/EpisodeWatchRepository.js';
 import type { RekeyedWatches } from '../storage/repositories/RekeyedWatches.js';
@@ -36,11 +37,30 @@ export class SeasonCatalogBackfill {
 
   /** Runs one batch and answers how many catalogs it stored. */
   async runBatch(limit = CATALOG_BACKFILL_SEASONS_PER_BATCH): Promise<number> {
+    return (await this.process(limit)).stored;
+  }
+
+  /**
+   * Runs one batch for the home connector: `processed` counts the seasons handled, stored or marked as attempted
+   * (one that failed with an error is not counted, so a stuck batch reports none), and `more` tells whether
+   * candidates were left beyond the batch.
+   */
+  async runCatchUp(limit = CATALOG_BACKFILL_SEASONS_PER_BATCH): Promise<CatchUpBatch> {
+    const { attempted, more } = await this.process(limit);
+    return { processed: attempted, more };
+  }
+
+  private async process(
+    limit: number,
+  ): Promise<{ stored: number; attempted: number; more: boolean }> {
     const since = new Date(this.now().getTime() - CATALOG_RETRY_AFTER_MS).toISOString();
+    const listed = await this.store.listCandidates(limit + 1, since);
     let stored = 0;
-    for (const candidate of await this.store.listCandidates(limit, since)) {
+    let attempted = 0;
+    for (const candidate of listed.slice(0, limit)) {
       try {
         if (await this.fill(candidate)) stored += 1;
+        attempted += 1;
       } catch (error) {
         this.logger.error(
           `season catalog backfill stopped at season ${candidate.seasonId}: ${error instanceof Error ? error.message : String(error)}`,
@@ -48,7 +68,7 @@ export class SeasonCatalogBackfill {
         break;
       }
     }
-    return stored;
+    return { stored, attempted, more: listed.length > limit };
   }
 
   private async fill(candidate: CatalogCandidate): Promise<boolean> {

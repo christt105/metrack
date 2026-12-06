@@ -244,6 +244,14 @@ describe('SteamAchievementsBacklog', () => {
     expect(achievementCalls).toEqual([]);
   });
 
+  it('catch-up checks up to the limit and tells whether games remain, at no extra cost', async () => {
+    for (const id of [1, 2, 3]) addGame(1, id, `${id}0`, 10);
+    expect(await backlog.runCatchUp(2)).toEqual({ processed: 2, more: true });
+    expect(achievementCalls).toHaveLength(2);
+    expect(await backlog.runCatchUp(2)).toEqual({ processed: 1, more: false });
+    expect(await backlog.runCatchUp(2)).toEqual({ processed: 0, more: false });
+  });
+
   it('does not ask again for a game Steam failed on before the retry delay, and then does', async () => {
     addGame(1, 1, '10', 10, checkedNov);
     db.exec('UPDATE videogame_entry SET achievements_total = 3, achievements_unlocked = 1');

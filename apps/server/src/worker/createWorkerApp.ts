@@ -126,6 +126,7 @@ export function createWorkerApp(
       states: repositories.metadataStates,
       metadata: metadataCache,
       editor: edit.editor,
+      maintenance: services.maintenance,
     }),
     watch: {
       watchlist: new WatchlistService(edit.editor, movies, series, seasons),

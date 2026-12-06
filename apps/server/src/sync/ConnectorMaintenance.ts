@@ -1,0 +1,9 @@
+import type { CatchUpBatch } from './CatchUpBatch.js';
+
+/** The background jobs the home connector may drive batch by batch; each is absent when the server lacks its provider key. */
+export interface ConnectorMaintenance {
+  /** Fetches the episode catalogs of a few tracked seasons that have none. */
+  seasonCatalogs?: { runCatchUp(limit: number): Promise<CatchUpBatch> };
+  /** Checks the Steam achievements of a few games. */
+  steamAchievements?: { runCatchUp(limit: number): Promise<CatchUpBatch> };
+}

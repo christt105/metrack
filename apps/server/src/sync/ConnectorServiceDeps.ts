@@ -8,6 +8,7 @@ import type { ReleaseAlertRepository } from '../storage/repositories/ReleaseAler
 import type { UserRepository } from '../storage/repositories/UserRepository.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
 import type { UserScope } from '../users/UserScope.js';
+import type { ConnectorMaintenance } from './ConnectorMaintenance.js';
 import type { SyncApplier } from './SyncApplier.js';
 import type { SyncTargets } from './SyncTargets.js';
 
@@ -28,4 +29,6 @@ export interface ConnectorServiceDeps {
   /** Fetches the metadata of created titles; refreshing answers 501 without it. */
   metadata?: MetadataCache;
   editor?: MediaEditor;
+  /** The jobs the connector may drive; a missing one answers 501. */
+  maintenance?: ConnectorMaintenance;
 }
