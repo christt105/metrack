@@ -178,9 +178,14 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
   };
   pageAt('', renderHome);
   app.get('/u/:handle/', page('home', renderHome));
-  pageAt('/stats', async (library, userId) =>
-    renderStats(library, (await deps.wrapped?.publicYears(userId)) ?? []),
-  );
+  const statsKey = (): string =>
+    deps.wrapped ? `stats@wrapped${deps.wrapped.latestYear()}` : 'stats';
+  const stats = async (context: Context): Promise<Response> =>
+    cached(context, statsKey(), HTML, async (library, userId) =>
+      renderStats(library, (await deps.wrapped?.publicYears(userId)) ?? []),
+    );
+  app.get('/u/:handle/stats', stats);
+  app.get('/u/:handle/stats/', stats);
   pageAt('/collage', renderCollage);
   pageAt('/about', renderAbout);
   const wrapped = deps.wrapped;

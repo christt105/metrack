@@ -43,6 +43,13 @@ export class WrappedService {
     return summary.datedCount === 0 ? null : summary;
   }
 
+  /** The newest year whose summary is ready today, whoever the user is: it changes on December 1, which is what makes a stored page that links the summaries go stale. */
+  latestYear(): number {
+    const now = this.today();
+    const year = Number(now.slice(0, 4));
+    return isWrappedAvailable(year, now) ? year : year - 1;
+  }
+
   /** The years the user's public summary can show, newest first: those with something dated that is not pending review. */
   async publicYears(userId: number): Promise<number[]> {
     const input = await loadWrappedInput(this.sources, this.scope, userId);

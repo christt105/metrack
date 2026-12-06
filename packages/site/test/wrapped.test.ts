@@ -87,7 +87,9 @@ describe('renderWrapped', () => {
   it('draws the cards in the order wrappedCards gives them', () => {
     const summary = fullSummary();
     const html = renderWrapped(library, summary);
-    const rendered = [...html.matchAll(/<section class="wc wc-([a-z-]+)"/g)].map((m) => m[1]);
+    const rendered = [...html.matchAll(/<section class="wc wc-([a-z-]+?)(?: wc-has-art)?"/g)].map(
+      (m) => m[1],
+    );
     expect(rendered).toEqual(wrappedCards(summary).map((card) => CLASS_OF[card.kind].slice(3)));
   });
 

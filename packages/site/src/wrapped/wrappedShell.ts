@@ -18,5 +18,5 @@ export function wrappedShell(options: WrappedShellOptions): string {
       : options.tone === 'crown'
         ? ' crown rating-7'
         : ` ${options.tone}`;
-  return `<section class="wc wc-${options.kind}">${options.art ?? ''}<p class="wc-kicker${tone}">${escapeHtml(options.kicker)}</p><div class="wc-content">${options.body}</div></section>`;
+  return `<section class="wc wc-${options.kind}${options.art === undefined || options.art === '' ? '' : ' wc-has-art'}">${options.art ?? ''}<p class="wc-kicker${tone}">${escapeHtml(options.kicker)}</p><div class="wc-content">${options.body}</div></section>`;
 }

@@ -4,16 +4,16 @@ import { wrappedFormat } from './wrappedFormat.js';
 const f = wrappedFormat('en-GB');
 
 const BEST: Record<WrappedBestCategory, string> = {
-  movie: 'Your best movies',
-  season: 'Your best series',
-  videogame: 'Your best games',
-  book: 'Your best books',
+  movie: 'The best movies',
+  season: 'The best series',
+  videogame: 'The best games',
+  book: 'The best books',
   mixed: 'The best of the rest',
 };
 
 /** The English texts of the yearly summary on the public page. */
 export const wrappedEn = {
-  region: 'Your year in review',
+  region: 'Year in review',
   seasonTitle: (title: string, n: number) => `${title} S${n}`,
   num: (n: number) => f.num(n),
   title: (name: string, year: number) => `${name}'s ${year} in metrack`,
@@ -52,17 +52,17 @@ export const wrappedEn = {
       value: (n: number) => f.num(n),
     },
     month: {
-      kicker: 'Your month',
-      title: (month: string) => `${f.upper(f.monthName(month))} was your big month`,
+      kicker: 'The month',
+      title: (month: string) => `${f.upper(f.monthName(month))}, the big month`,
       things: (n: number) => `${f.plural(n, 'thing', 'things')} watched, played or read.`,
       record: (date: string, n: number) =>
-        `Your record day was ${f.dayMonth(date)}, with ${f.plural(n, 'thing', 'things')}.`,
+        `The record day was ${f.dayMonth(date)}, with ${f.plural(n, 'thing', 'things')}.`,
       bar: (month: string, n: number) => `${f.upper(f.monthName(month))}: ${f.num(n)}`,
       initial: (month: string) => f.upper(f.monthShort(month)).slice(0, 1),
     },
     habits: {
       kicker: 'Habits',
-      title: (weekday: number) => `You are a ${f.upper(f.weekdayName(weekday))} person`,
+      title: (weekday: number) => `A ${f.upper(f.weekdayName(weekday))} person`,
       onDay: (weekday: number, n: number) =>
         `${f.plural(n, 'thing', 'things')} on ${f.upper(f.weekdayName(weekday))}s.`,
       streak: 'Longest streak',
@@ -73,7 +73,7 @@ export const wrappedEn = {
     },
     genres: {
       kicker: 'Genres',
-      caption: 'Your genre of the year',
+      caption: 'The genre of the year',
       entry: (name: string, n: number) => `${name} · ${f.plural(n, 'title', 'titles')}`,
     },
     binge: {
@@ -86,7 +86,7 @@ export const wrappedEn = {
     },
     keptUp: {
       kicker: 'Up to date',
-      title: (title: string) => `You kept up with ${title}`,
+      title: (title: string) => `${title}, right as it aired`,
       line: (episodes: number, days: number) =>
         `${f.plural(episodes, 'episode', 'episodes')}, watched ${f.plural(Math.round(days * 10) / 10, 'day', 'days')} after airing on average.`,
     },
@@ -110,7 +110,7 @@ export const wrappedEn = {
     gameOfYear: {
       kicker: 'Game of the year',
       periodHours: (minutes: number) => `${f.hours(minutes)} this year.`,
-      rating: 'The best rated of the games you played.',
+      rating: 'The best rated of the games played.',
       lifetimeHours: (minutes: number) => `${f.hours(minutes)} in total, not just this year.`,
     },
     gamesPlayed: {
@@ -129,7 +129,7 @@ export const wrappedEn = {
       perfect: 'Perfect games',
     },
     gameTaste: {
-      kicker: 'How you play',
+      kicker: 'How they play',
       genres: 'Genres',
       platforms: 'Platforms',
       entry: (name: string, n: number) => `${name} · ${f.plural(n, 'game', 'games')}`,
@@ -142,7 +142,7 @@ export const wrappedEn = {
       date: (date: string) => f.dayMonth(date),
     },
     writing: {
-      kicker: 'What you wrote',
+      kicker: 'What they wrote',
       unit: (n: number) => f.word(n, 'review', 'reviews'),
       longest: 'The longest one',
       length: (n: number) => f.plural(n, 'character', 'characters'),
@@ -162,7 +162,7 @@ export const wrappedEn = {
       down: 'Down',
     },
     thin: {
-      kicker: 'Your year, small',
+      kicker: 'The year, small',
       title: 'A quiet year, but not an empty one.',
       games: (n: number) => f.plural(n, 'game played', 'games played'),
       time: (minutes: number) => `${f.hours(minutes)} in total`,

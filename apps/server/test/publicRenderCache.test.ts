@@ -221,7 +221,7 @@ describe('a public page', () => {
     const keys = (
       await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
     ).results.map((row: Record<string, unknown>) => row.cache_key);
-    expect(keys).toEqual(['home#es@v2', 'stats#es@dev']);
+    expect(keys).toEqual(['home#es@v2', 'stats@wrapped2025#es@dev']);
     const hit = await next.request(`${BASE}/u/test/`, {
       headers: { 'if-none-match': rebuilt.headers.get('etag') ?? '' },
     });
@@ -315,10 +315,9 @@ describe('the public yearly summary page', () => {
     expect(keys).toEqual(['wrapped/2026@http://localhost#es@v2']);
   });
 
-  it('is linked from the statistics page once it is available', async () => {
+  it('is linked from the statistics page as soon as it is available, without a content change', async () => {
     expect(await (await get('/u/test/stats/')).text()).not.toContain('/u/test/wrapped/2026/');
     clock = DECEMBER;
-    await write('PATCH', '/api/movies/1', { rating: 5 });
     expect(await (await get('/u/test/stats/')).text()).toContain('href="/u/test/wrapped/2026/"');
   });
 });

@@ -19,7 +19,7 @@ const onDays = (weekday: number): string => {
 
 /** The Spanish (Spain) texts of the yearly summary on the public page. */
 export const wrappedEs: typeof wrappedEn = {
-  region: 'Tu resumen del año',
+  region: 'Resumen del año',
   seasonTitle: (title, n) => `${title} T${n}`,
   num: (n) => f.num(n),
   title: (name, year) => `El ${year} de ${name} en metrack`,
@@ -58,17 +58,17 @@ export const wrappedEs: typeof wrappedEn = {
       value: (n) => f.num(n),
     },
     month: {
-      kicker: 'Tu mes',
-      title: (month) => `${f.upper(f.monthName(month))} fue tu mes fuerte`,
+      kicker: 'Su mes',
+      title: (month) => `${f.upper(f.monthName(month))}, el mes fuerte`,
       things: (n) => `${f.plural(n, 'cosa', 'cosas')} vistas, jugadas o leídas.`,
       record: (date, n) =>
-        `Tu día récord fue el ${f.dayMonth(date)}, con ${f.plural(n, 'cosa', 'cosas')}.`,
+        `Su día récord fue el ${f.dayMonth(date)}, con ${f.plural(n, 'cosa', 'cosas')}.`,
       bar: (month, n) => `${f.upper(f.monthName(month))}: ${f.num(n)}`,
       initial: (month) => f.upper(f.monthShort(month)).slice(0, 1),
     },
     habits: {
       kicker: 'Hábitos',
-      title: (weekday) => `Eres de ${f.weekdayName(weekday)}`,
+      title: (weekday) => `De ${f.weekdayName(weekday)}`,
       onDay: (weekday, n) => `${f.plural(n, 'cosa', 'cosas')} los ${onDays(weekday)}.`,
       streak: 'Racha más larga',
       streakDays: (n) => f.plural(n, 'día', 'días'),
@@ -78,7 +78,7 @@ export const wrappedEs: typeof wrappedEn = {
     },
     genres: {
       kicker: 'Géneros',
-      caption: 'Tu género del año',
+      caption: 'El género del año',
       entry: (name, n) => `${name} · ${f.plural(n, 'título', 'títulos')}`,
     },
     binge: {
@@ -91,7 +91,7 @@ export const wrappedEs: typeof wrappedEn = {
     },
     keptUp: {
       kicker: 'Al día',
-      title: (title) => `Seguiste ${title} casi al estreno`,
+      title: (title) => `${title}, casi al estreno`,
       line: (episodes, days) =>
         `${f.plural(episodes, 'episodio', 'episodios')}, vistos a los ${f.plural(Math.round(days * 10) / 10, 'día', 'días')} de media de emitirse.`,
     },
@@ -106,16 +106,16 @@ export const wrappedEs: typeof wrappedEn = {
       first: 'La primera',
       last: 'La última',
       longest: 'La más larga',
-      director: 'El director que más repites',
+      director: 'El director que más se repite',
       directorCount: (name, n) => `${name} (${f.plural(n, 'película', 'películas')})`,
-      rewatched: 'Las que revisionaste',
+      rewatched: 'Las revisionadas',
       date: (date) => f.dayMonth(date),
       duration: (minutes) => f.hours(minutes),
     },
     gameOfYear: {
       kicker: 'Juego del año',
       periodHours: (minutes) => `${f.hours(minutes)} este año.`,
-      rating: 'El mejor valorado de los que jugaste.',
+      rating: 'El mejor valorado de sus juegos.',
       lifetimeHours: (minutes) => `${f.hours(minutes)} en total, no solo este año.`,
     },
     gamesPlayed: {
@@ -134,7 +134,7 @@ export const wrappedEs: typeof wrappedEn = {
       perfect: 'Juegos al 100 %',
     },
     gameTaste: {
-      kicker: 'Tu forma de jugar',
+      kicker: 'Su forma de jugar',
       genres: 'Géneros',
       platforms: 'Plataformas',
       entry: (name, n) => `${name} · ${f.plural(n, 'juego', 'juegos')}`,
@@ -147,7 +147,7 @@ export const wrappedEs: typeof wrappedEn = {
       date: (date) => f.dayMonth(date),
     },
     writing: {
-      kicker: 'Lo que escribiste',
+      kicker: 'Lo que escribió',
       unit: (n) => f.word(n, 'reseña', 'reseñas'),
       longest: 'La más larga',
       length: (n) => f.plural(n, 'carácter', 'caracteres'),
@@ -167,7 +167,7 @@ export const wrappedEs: typeof wrappedEn = {
       down: 'Menos',
     },
     thin: {
-      kicker: 'Tu año, en pequeño',
+      kicker: 'El año, en pequeño',
       title: 'Un año tranquilo, pero no vacío.',
       games: (n) => f.plural(n, 'juego jugado', 'juegos jugados'),
       time: (minutes) => `${f.hours(minutes)} en total`,
