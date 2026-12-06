@@ -22,9 +22,12 @@ const IMG = 'https://image.tmdb.org/t/p/original';
 
 /**
  * The full API with the routes `createTestApi` leaves out (auth, backups, the connector) switched
- * on, signing each request in as the user named by its `x-test-user` header.
+ * on, signing each request in as the user named by its `x-test-user` header. `now` is the clock of the yearly
+ * summaries, fixed so their availability does not depend on the day the tests run.
  */
-export async function createIsolationApi(): Promise<{
+export async function createIsolationApi(
+  now: () => Date = () => new Date('2026-12-06T12:00:00Z'),
+): Promise<{
   api: TestApi;
   scope: AsyncUserScope;
   push: FakePushServices;
@@ -127,6 +130,7 @@ export async function createIsolationApi(): Promise<{
             },
             scope,
             null,
+            now,
           ),
         };
       },
