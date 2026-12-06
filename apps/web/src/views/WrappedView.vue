@@ -283,8 +283,8 @@ watch(() => props.year, load, { immediate: true });
 
 .years select {
   min-height: 36px;
-  padding: 0 var(--s-3);
-  background: var(--surface-high);
+  padding: 0 36px 0 var(--s-3);
+  background-color: var(--surface-high);
   font-size: var(--t-small);
 }
 
