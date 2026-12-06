@@ -191,6 +191,7 @@ export { collectSyncWatchDays } from './sync/collectSyncWatchDays.js';
 export { findStoredSeries } from './sync/findStoredSeries.js';
 export type { ArchivedLibrary } from './sync/ArchivedLibrary.js';
 export { mergeArchivedLibrary } from './sync/mergeArchivedLibrary.js';
+export { withArchivedItems } from './sync/withArchivedItems.js';
 export type { SyncInput } from './sync/SyncInput.js';
 export type { MovieChange } from './sync/MovieChange.js';
 export type { SeasonChange } from './sync/SeasonChange.js';

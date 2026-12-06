@@ -1,10 +1,10 @@
 import {
   fromWireSyncState,
-  mergeArchivedLibrary,
   planSync,
   type ConnectorUser,
   type EntityRef,
   type SyncPlan,
+  withArchivedItems,
 } from '@metrack/domain';
 import type { Logger } from '../notify/Logger.js';
 import type { SyncSources } from '../sync/SyncSources.js';
@@ -43,15 +43,18 @@ export class UserSync {
     ]);
     for (let attempt = 1; ; attempt += 1) {
       const { contentVersion, state, unfetched } = await this.cloud.syncState(user.id);
-      const stored = fromWireSyncState(state);
-      const input = {
-        ...mergeArchivedLibrary(live, archived, stored),
-        plays,
-        ...(companionPlays ? { companionPlays } : {}),
-        state: stored,
-        today: this.now().toISOString().slice(0, 10),
-        timeZone: this.timeZone,
-      };
+      const input = withArchivedItems(
+        {
+          movies: live.movies,
+          series: live.series,
+          plays,
+          ...(companionPlays ? { companionPlays } : {}),
+          state: fromWireSyncState(state),
+          today: this.now().toISOString().slice(0, 10),
+          timeZone: this.timeZone,
+        },
+        archived,
+      );
       const plan = planSync({ ...input, ...(await indexes?.build(input)) });
       const outcome = { plan, created: 0, unfetched: unfetched.length, refreshed: 0 };
       if (!apply) return outcome;

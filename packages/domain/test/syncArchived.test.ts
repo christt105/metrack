@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   mergeArchivedLibrary,
   planSync,
+  withArchivedItems,
   type ArchivedLibrary,
   type LibraryEpisode,
   type LibraryMovie,
@@ -174,25 +175,26 @@ const STATE: SyncState = {
 
 function run(options: {
   plays: PlayRecord[];
+  companionPlays?: PlayRecord[];
   archived?: ArchivedLibrary;
   state?: SyncState;
   live?: { movies: LibraryMovie[]; series: LibrarySeries[] };
   indexed?: string;
 }) {
-  const state = options.state ?? STATE;
-  const library = mergeArchivedLibrary(
-    options.live ?? { movies: [], series: [] },
+  const live = options.live ?? { movies: [], series: [] };
+  const input = withArchivedItems(
+    {
+      movies: live.movies,
+      series: live.series,
+      plays: options.plays,
+      ...(options.companionPlays ? { companionPlays: options.companionPlays } : {}),
+      state: options.state ?? STATE,
+      today: TODAY,
+      timeZone: 'UTC',
+    },
     options.archived ?? { movies: [], series: [archivedSeries()] },
-    state,
   );
-  return planSync({
-    ...library,
-    plays: options.plays,
-    state,
-    indexes: new Map([[options.indexed ?? 'ja', index()]]),
-    today: TODAY,
-    timeZone: 'UTC',
-  });
+  return planSync({ ...input, indexes: new Map([[options.indexed ?? 'ja', index()]]) });
 }
 
 describe('playback of episodes deleted from the library', () => {
@@ -424,5 +426,104 @@ describe('playback of movies deleted from the library', () => {
     });
     expect(plan.ignoredPlays).toBe(1);
     expect(plan.movies).toEqual([]);
+  });
+
+  it('never dates a movie marked as played from a short play of its deleted copy', () => {
+    const newCopy: LibraryMovie = {
+      jellyfinId: 'newm',
+      title: 'Spider-Man 3',
+      year: 2007,
+      tmdbId: 559,
+      runtimeSeconds: 8352,
+      played: true,
+      playedAt: '2026-10-11T10:00:00Z',
+    };
+    const stored: SyncState = {
+      ...STATE,
+      movies: [
+        movie({
+          id: 63,
+          tmdbId: 559,
+          title: 'Spider-Man 3',
+          releaseDate: '2007-05-01',
+          status: 'completed',
+        }),
+      ],
+    };
+    for (const runtimeSeconds of [null, 8352]) {
+      const plan = run({
+        plays: [play('oldm', '2026-10-10', 6, 'The Spider-Man')],
+        companionPlays: [],
+        archived: {
+          movies: [{ ...newCopy, jellyfinId: 'oldm', tmdbId: null, played: false, runtimeSeconds }],
+          series: [],
+        },
+        live: { movies: [newCopy], series: [] },
+        state: stored,
+      });
+      expect(plan.movies).toEqual([]);
+      expect(plan.ignoredPlays).toBe(0);
+      expect(plan.handMarked).toEqual({ dated: 0, undated: 1 });
+    }
+  });
+
+  it('lets a companion date a movie marked as played when the deleted copy only has a short play', () => {
+    const newCopy: LibraryMovie = {
+      jellyfinId: 'newm',
+      title: 'Mamá te quiere',
+      year: 2020,
+      tmdbId: 546121,
+      runtimeSeconds: 5375,
+      played: true,
+      playedAt: '2026-02-07T10:00:00Z',
+    };
+    const plan = run({
+      plays: [play('oldm', '2026-02-06', 60, 'Mamá te quiere')],
+      companionPlays: [play('newm', '2026-02-06', 5375, 'Mamá te quiere')],
+      archived: { movies: [archivedMovie], series: [] },
+      live: { movies: [newCopy], series: [] },
+      state,
+    });
+    expect(plan.handMarked).toEqual({ dated: 1, undated: 0 });
+    expect(plan.movies).toMatchObject([
+      { jellyfinId: 'newm', action: 'complete', finishedAt: '2026-02-06' },
+    ]);
+  });
+});
+
+describe('short plays of deleted episodes', () => {
+  it('never date an episode marked as played, nor an archived one', () => {
+    const live: LibrarySeries = {
+      jellyfinId: 'ja',
+      title: 'Cowboy Bebop',
+      year: 1998,
+      tmdbId: 30991,
+      tvdbId: null,
+      seasons: [
+        {
+          jellyfinId: 'jl1',
+          number: 1,
+          title: null,
+          episodes: [
+            {
+              jellyfinId: 'new1',
+              number: 1,
+              airDate: '1998-04-03',
+              runtimeSeconds: 1500,
+              available: true,
+              tmdbId: 502,
+              played: true,
+              playedAt: '2026-04-15T10:00:00Z',
+            },
+          ],
+        },
+      ],
+    };
+    const plan = run({
+      plays: [play('old1', '2026-04-14', 42), play('old3', '2026-04-14', 42)],
+      live: { movies: [], series: [live] },
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.series).toEqual([]);
   });
 });

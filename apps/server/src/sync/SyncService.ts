@@ -1,6 +1,6 @@
 import {
-  mergeArchivedLibrary,
   planSync,
+  withArchivedItems,
   type EntityRef,
   type SyncApplyResult,
   type SyncPlan,
@@ -41,15 +41,18 @@ export class SyncService {
       this.playback.listCompanionPlays?.(),
       this.playback.listArchivedItems?.(),
     ]);
-    const state = await loadSyncState(this.targets);
-    const input = {
-      ...mergeArchivedLibrary(library, archived, state),
-      plays,
-      ...(companionPlays ? { companionPlays } : {}),
-      state,
-      today: this.now().toISOString().slice(0, 10),
-      timeZone: this.options.timeZone,
-    };
+    const input = withArchivedItems(
+      {
+        movies: library.movies,
+        series: library.series,
+        plays,
+        ...(companionPlays ? { companionPlays } : {}),
+        state: await loadSyncState(this.targets),
+        today: this.now().toISOString().slice(0, 10),
+        timeZone: this.options.timeZone,
+      },
+      archived,
+    );
     return planSync({ ...input, ...(await this.indexes?.build(input)) });
   }
 

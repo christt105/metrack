@@ -93,6 +93,12 @@ const playback = {
       watchedSeconds: 1500,
     },
     {
+      itemId: 'old3',
+      title: 'Cowboy Bebop',
+      playedAt: '2026-04-14T20:00:00Z',
+      watchedSeconds: 42,
+    },
+    {
       itemId: 'oldm',
       title: 'Mamá te quiere',
       playedAt: '2026-02-06T20:00:00Z',
