@@ -118,9 +118,9 @@ describe('computeWrapped summary', () => {
     expect(summary.genres).toEqual([
       { key: 'action-adventure', name: 'Acción', count: 4 },
       { key: 'sci-fi-fantasy', name: 'Ciencia ficción', count: 4 },
-      { key: 'Animación', name: 'Animación', count: 3 },
-      { key: 'Misterio', name: 'Misterio', count: 1 },
-      { key: 'Terror', name: 'Terror', count: 1 },
+      { key: 'animacion', name: 'Animación', count: 3 },
+      { key: 'misterio', name: 'Misterio', count: 1 },
+      { key: 'terror', name: 'Terror', count: 1 },
     ]);
     expect(summary.best.map((list) => [list.category, list.rating, list.total])).toEqual([
       ['movie', 7, 3],

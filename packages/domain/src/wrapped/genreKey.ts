@@ -14,8 +14,13 @@ const GROUPS: Record<string, string> = {
   bélica: 'war-politics',
 };
 
-/** The key a TMDB genre counts under: the movie and series names of the same group share one, any other genre keeps its trimmed name. */
+/** The slug a TMDB genre counts under: the movie and series names of the same group share one, any other genre is slugged from its name (lower case, without accents, words joined by `-`, or the lower-case name when nothing is left). */
 export function genreKey(name: string): string {
-  const trimmed = name.trim();
-  return GROUPS[trimmed.toLowerCase()] ?? trimmed;
+  const lower = name.trim().toLowerCase();
+  const slug = lower
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return GROUPS[lower] ?? (slug || lower);
 }
