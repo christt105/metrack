@@ -107,6 +107,23 @@ describe('computeSeasonTracking first pass', () => {
     expect(result.completes).toBe(true);
   });
 
+  it('never finishes a first pass with undated viewings before the stored finish', () => {
+    const result = compute(
+      { ...completedByHand, startedAt: null, finishedAt: '2026-04-14' },
+      { k1: [day('2026-04-12')], k2: [day('2026-04-13')], k3: [] },
+    );
+    expect(result.tracking).toMatchObject({
+      status: 'completed',
+      startedAt: null,
+      finishedAt: '2026-04-14',
+    });
+    const dated = compute(
+      { ...completedByHand, startedAt: null, finishedAt: '2026-04-14' },
+      { k1: [day('2026-04-12')], k2: [day('2026-04-13')], k3: [day('2026-04-13')] },
+    );
+    expect(dated.tracking).toMatchObject({ startedAt: '2026-04-12', finishedAt: '2026-04-13' });
+  });
+
   it('does not complete while an episode is unwatched or still to air', () => {
     expect(compute(planned, { k1: [day('2026-03-01')] }).tracking.status).toBe('in_progress');
     const unaired = computeSeasonTracking({
