@@ -46,7 +46,8 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * has moved, and `POST /api/connector/users/{id}/refresh/{type}/{titleId}` fetches the metadata of one created title.
  * Release alerts have their own routes: `GET /api/connector/alert-users` lists the users with a device that receives push notifications, `GET
  * /api/connector/users/{id}/release-state` reads what the alerts need in one response, `POST
- * /api/connector/users/{id}/seasons` links and creates the seasons a series announces, and `POST
+ * /api/connector/users/{id}/seasons` links and creates the seasons a series announces and writes the next-episode fields of
+ * the shared series (only a `connector` token may call it, since it changes data every follower sees), and `POST
  * /api/connector/users/{id}/push` sends one notification to every device of the user and answers whether any push
  * service accepted it, and `POST /api/connector/users/{id}/release-alerts` records delivered alerts, ignoring keys
  * already recorded. `GET /api/connector/operator-devices` gives a `connector` token the owner's push subscriptions, so the
@@ -61,6 +62,12 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
       throw ApiError.forbidden('connector_other_user', 'This token only acts on its own user');
     }
   };
+  const connectorOnly = (request: RouteRequest): void => {
+    if (request.tokenScope !== 'connector') {
+      throw ApiError.forbidden('connector_scope_required', 'Only a connector token runs these');
+    }
+  };
+
   const allowedForAlerts = async (request: RouteRequest, userId: number): Promise<void> => {
     mayAct(request, userId);
     if (!(await service.alertUsers()).some((user) => user.id === userId)) {
@@ -141,6 +148,7 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
     '/api/connector/users/:id/seasons',
     { config, schema: { params: userParams, body: reconcileSeasonsBody } },
     async (request) => {
+      connectorOnly(request);
       await allowedForAlerts(request, request.params.id);
       return service.reconcile(request.params.id, request.body);
     },
@@ -163,12 +171,6 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
       return service.recordAlerts(request.params.id, request.body);
     },
   );
-
-  const connectorOnly = (request: RouteRequest): void => {
-    if (request.tokenScope !== 'connector') {
-      throw ApiError.forbidden('connector_scope_required', 'Only a connector token runs these');
-    }
-  };
 
   routes.post('/api/connector/maintenance/season-catalogs', { config }, async (request) => {
     connectorOnly(request);
