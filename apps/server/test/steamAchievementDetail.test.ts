@@ -3,6 +3,7 @@ import type { FetchFn } from '../src/http/FetchFn.js';
 import { SqliteUserSettingsRepository } from '../src/storage/sqlite/SqliteUserSettingsRepository.js';
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
 import type { SteamAchievementsService } from '../src/steam/SteamAchievementsService.js';
+import { SqliteSteamLibraryRepository } from '../src/storage/sqlite/SqliteSteamLibraryRepository.js';
 import { createSteamServices } from '../src/steam/createSteamServices.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
 
@@ -83,6 +84,9 @@ beforeEach(async () => {
         network,
         new SqliteVideogameRepository(db, scope),
         new SqliteUserSettingsRepository(db),
+        new SqliteSteamLibraryRepository(db),
+        scope,
+        { info: () => {}, error: () => {} },
         undefined,
       );
       service = steam.achievements as SteamAchievementsService;
@@ -232,6 +236,8 @@ describe('GET /api/steam/achievements/:gameId', () => {
     expect(await game(1)).toMatchObject({
       achievementsUnlocked: null,
       achievementsCheckedAt: null,
+      lastPlayedAt: null,
+      achievementUnlocks: null,
     });
   });
 });

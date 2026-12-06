@@ -11,6 +11,7 @@ import type {
   UserSettings,
   Videogame,
 } from '@metrack/domain';
+import type { PlaytimeSnapshot } from '../storage/repositories/PlaytimeSnapshot.js';
 import type { ExportedEpisodeWatches } from './ExportedEpisodeWatches.js';
 
 /** One image of an export, owned by the user or used by one of their titles but owned by someone else; `file` is its path inside the archive, or null when the bytes were missing. */
@@ -44,6 +45,8 @@ export interface AccountExport {
   series: Series[];
   seasons: Season[];
   videogames: Videogame[];
+  /** Steam lifetime playtime of each game as last seen in each month, the last one of a month being its closing total. */
+  playtimeSnapshots: PlaytimeSnapshot[];
   books: Book[];
   /** The episodes watched in each series that has a per-episode record; series without one are not listed. */
   episodeWatches: ExportedEpisodeWatches[];

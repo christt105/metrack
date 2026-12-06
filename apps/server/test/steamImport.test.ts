@@ -7,6 +7,7 @@ import { SqlitePublicProfileRepository } from '../src/storage/sqlite/SqlitePubli
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { SqliteUserSettingsRepository } from '../src/storage/sqlite/SqliteUserSettingsRepository.js';
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
+import { SqliteSteamLibraryRepository } from '../src/storage/sqlite/SqliteSteamLibraryRepository.js';
 import { createSteamServices } from '../src/steam/createSteamServices.js';
 import { IgdbGameProvider } from '../src/titles/IgdbGameProvider.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
@@ -113,6 +114,9 @@ async function build(options: { steam?: boolean } = {}): Promise<void> {
         net.fetch,
         videogames,
         settings,
+        new SqliteSteamLibraryRepository(db),
+        scope,
+        logger,
         { client, adder: provider, artwork },
       );
       return {
@@ -345,6 +349,44 @@ describe('POST /api/steam/apply', () => {
       .all();
     expect(platforms).toHaveLength(2);
     for (const row of platforms) expect(row.platforms).toBe('["PC"]');
+  });
+
+  it('stores the last played time and the snapshot of the current month for imported and linked games', async () => {
+    await link();
+    await post('/api/steam/apply', { appIds: ['10', '20', '40', '70'] });
+    const month = new Date().toISOString().slice(0, 7);
+    const dates = Object.fromEntries(
+      api.db
+        .prepare(
+          `SELECT v.steam_appid AS app, e.last_played_at AS played
+             FROM videogame_entry e JOIN videogame v ON v.id = e.videogame_id WHERE e.user_id = 1`,
+        )
+        .all()
+        .map((row) => [String(row.app), row.played]),
+    );
+    expect(dates['10']).toBe('2023-11-14T22:13:20.000Z');
+    expect(dates['20']).toBeNull();
+    const snapshots = api.db
+      .prepare(
+        `SELECT v.steam_appid AS app, s.month, s.minutes FROM videogame_playtime_snapshot s
+           JOIN videogame v ON v.id = s.videogame_id WHERE s.user_id = 1 ORDER BY v.steam_appid`,
+      )
+      .all();
+    expect(snapshots).toEqual([
+      { app: '10', month, minutes: 500 },
+      { app: '20', month, minutes: 600 },
+      { app: '40', month, minutes: 300 },
+    ]);
+  });
+
+  it('keeps one snapshot per game and month, overwritten while Steam reports more', async () => {
+    await link();
+    await post('/api/steam/apply', { appIds: ['10'] });
+    net.state.owned = owned.map((g) => (g.appid === 10 ? { ...g, playtime_forever: 650 } : g));
+    await post('/api/steam/apply', { appIds: ['10'] });
+    expect(api.db.prepare('SELECT minutes FROM videogame_playtime_snapshot').all()).toEqual([
+      { minutes: 650 },
+    ]);
   });
 
   it('is idempotent: repeating a batch adds nothing and changes nothing', async () => {

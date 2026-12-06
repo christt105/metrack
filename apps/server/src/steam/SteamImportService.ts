@@ -8,6 +8,8 @@ import { ApiError } from '../api/ApiError.js';
 import { HttpError } from '../http/HttpError.js';
 import type { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
 import type { IgdbClient } from '../providers/igdb/IgdbClient.js';
+import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
+import type { SteamLibraryUpdate } from '../storage/repositories/SteamLibraryUpdate.js';
 import type { SteamClient } from '../providers/steam/SteamClient.js';
 import type { SteamOwnedGame } from '../providers/steam/SteamOwnedGame.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
@@ -18,8 +20,18 @@ import type { SteamGameAdder } from './SteamGameAdder.js';
 import type { SteamImportTarget } from './SteamImportTarget.js';
 import { STEAM_APPLY_BUDGET } from './SteamApplyBudget.js';
 import { classifySteamGames } from './classifySteamGames.js';
+import { lastPlayedAt } from './lastPlayedAt.js';
 
 const IGDB_BATCH = 400;
+
+function update(videogameId: number, game: SteamOwnedGame): SteamLibraryUpdate {
+  return {
+    videogameId,
+    minutes: game.playtime_forever ?? 0,
+    lastPlayedAt: lastPlayedAt(game),
+    entry: true,
+  };
+}
 
 /**
  * Imports the signed-in user's Steam library into their games. The report only reads; applying recomputes the
@@ -33,6 +45,8 @@ export class SteamImportService {
     private readonly adder: SteamGameAdder,
     private readonly settings: UserSettingsRepository,
     private readonly artwork: GameArtworkBackfill,
+    private readonly library: SteamLibraryRepository,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   async report(userId: number): Promise<SteamImportReport> {
@@ -44,22 +58,28 @@ export class SteamImportService {
 
   /**
    * Writes the requested games, one outcome each; a failure on one does not stop the others. Games that would not fit
-   * in `STEAM_APPLY_BUDGET` come back `deferred` and are not touched.
+   * in `STEAM_APPLY_BUDGET` come back `deferred` and are not touched. Every requested game that ends in the library
+   * also gets its last played time from Steam and the snapshot of the current month, written in one batch at the end.
    */
   async apply(userId: number, appIds: readonly string[]): Promise<SteamApplyOutcome[]> {
     const steamId = await this.steamIdOf(userId);
     const wanted = [...new Set(appIds)];
     const owned = (await this.owned(steamId)).filter((game) => wanted.includes(String(game.appid)));
-    const { report, targets } = await this.classify(owned);
+    const ownedByApp = new Map(owned.map((game) => [String(game.appid), game]));
+    const { report, targets, linked } = await this.classify(owned);
     const rows = new Map(report.rows.map((row) => [row.appId, row]));
     const outcomes: SteamApplyOutcome[] = [];
+    const updates: { appId: string; update: SteamLibraryUpdate }[] = [];
     let spent: number = STEAM_APPLY_BUDGET.overhead;
     let written = 0;
     for (const appId of wanted) {
       const target = targets.get(appId);
       const row = rows.get(appId);
-      if (!target || !row) {
+      const game = ownedByApp.get(appId);
+      if (!target || !row || !game) {
         outcomes.push({ appId, result: 'skipped' });
+        const entryId = linked.get(appId);
+        if (entryId !== undefined && game) updates.push({ appId, update: update(entryId, game) });
         continue;
       }
       const cost = STEAM_APPLY_BUDGET[target.kind];
@@ -69,8 +89,13 @@ export class SteamImportService {
       }
       spent += cost;
       written += 1;
-      outcomes.push(await this.write(appId, row, target));
+      const outcome = await this.write(appId, row, target);
+      outcomes.push(outcome.outcome);
+      if (outcome.entryId !== undefined) {
+        updates.push({ appId, update: update(outcome.entryId, game) });
+      }
     }
+    await this.storeDates(userId, updates, outcomes);
     return outcomes;
   }
 
@@ -87,33 +112,64 @@ export class SteamImportService {
     appId: string,
     row: SteamImportRow,
     target: SteamImportTarget,
-  ): Promise<SteamApplyOutcome> {
+  ): Promise<{ outcome: SteamApplyOutcome; entryId?: number }> {
     try {
       if (target.kind === 'update') {
-        await this.games.update(target.entryId, { timeSpentMinutes: target.minutes });
-        return { appId, result: 'updated' };
+        return { outcome: { appId, result: 'updated' }, entryId: target.entryId };
       }
       const entry = {
         status: row.status ?? 'planned',
         timeSpentMinutes: row.playtimeMinutes,
       } as const;
+      let id: number;
       if (target.kind === 'catalog') {
-        await this.games.create({
-          ...emptyVideogame(),
-          igdbId: target.igdbId,
-          steamAppId: appId,
-          title: target.title,
-          ...entry,
-        });
+        id = (
+          await this.games.create({
+            ...emptyVideogame(),
+            igdbId: target.igdbId,
+            steamAppId: appId,
+            title: target.title,
+            ...entry,
+          })
+        ).id;
       } else {
-        await this.adder.addWithDeferredArtwork(String(target.igdbId), entry);
+        id = (await this.adder.addWithDeferredArtwork(String(target.igdbId), entry)).id;
       }
-      return { appId, result: 'imported' };
+      return { outcome: { appId, result: 'imported' }, entryId: id };
     } catch (error) {
       if (error instanceof ApiError && error.code === 'already_added') {
-        return { appId, result: 'skipped' };
+        return { outcome: { appId, result: 'skipped' } };
       }
-      return { appId, result: 'failed', error: error instanceof Error ? error.message : 'Failed' };
+      return {
+        outcome: {
+          appId,
+          result: 'failed',
+          error: error instanceof Error ? error.message : 'Failed',
+        },
+      };
+    }
+  }
+
+  private async storeDates(
+    userId: number,
+    updates: readonly { appId: string; update: SteamLibraryUpdate }[],
+    outcomes: SteamApplyOutcome[],
+  ): Promise<void> {
+    if (updates.length === 0) return;
+    try {
+      await this.library.apply(
+        userId,
+        updates.map((item) => item.update),
+        this.now().toISOString(),
+      );
+    } catch (error) {
+      const failed = new Set(updates.map((item) => item.appId));
+      const message = error instanceof Error ? error.message : 'Failed';
+      outcomes.forEach((outcome, index) => {
+        if (failed.has(outcome.appId) && outcome.result !== 'skipped') {
+          outcomes[index] = { appId: outcome.appId, result: 'failed', error: message };
+        }
+      });
     }
   }
 

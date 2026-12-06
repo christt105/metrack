@@ -32,6 +32,7 @@ import { UserReleaseWatchers } from './alerts/UserReleaseWatchers.js';
 import { WatchlistService } from './alerts/WatchlistService.js';
 import { TmdbReleaseSource } from './providers/tmdb/TmdbReleaseSource.js';
 import { GameArtworkBackfill } from './backfill/GameArtworkBackfill.js';
+import { SteamLibraryRefreshScheduler } from './steam/SteamLibraryRefreshScheduler.js';
 import { GameArtworkScheduler } from './backfill/GameArtworkScheduler.js';
 import { MovieRuntimeBackfill } from './backfill/MovieRuntimeBackfill.js';
 import { MovieRuntimeScheduler } from './backfill/MovieRuntimeScheduler.js';
@@ -151,6 +152,9 @@ const steam = createSteamServices(
   fetchForServer,
   videogames,
   repositories.settings,
+  repositories.steamLibrary,
+  scope,
+  logger,
   igdb &&
     igdbGames &&
     gameArtwork && { client: igdb.client, adder: igdbGames, artwork: gameArtwork },
@@ -255,6 +259,8 @@ const runtimeScheduler = tmdb
       logger,
     )
   : undefined;
+const steamRefreshScheduler =
+  steam.refresh && new SteamLibraryRefreshScheduler(steam.refresh, logger);
 const gameArtworkScheduler = gameArtwork
   ? new GameArtworkScheduler(gameArtwork, logger)
   : undefined;
@@ -370,6 +376,7 @@ const shutdown = async (): Promise<void> => {
   seasonCacheScheduler.stop();
   runtimeScheduler?.stop();
   gameArtworkScheduler?.stop();
+  steamRefreshScheduler?.stop();
   cloudflareUsageScheduler?.stop();
   releaseScheduler?.stop();
   server.close();
@@ -390,6 +397,7 @@ accountScheduler.start();
 seasonCacheScheduler.start();
 runtimeScheduler?.start();
 gameArtworkScheduler?.start();
+steamRefreshScheduler?.start();
 cloudflareUsageScheduler?.start();
 if (!releaseScheduler)
   console.log(

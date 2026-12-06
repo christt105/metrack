@@ -97,6 +97,9 @@ export function createWorkerServices(
     fetchForWorker,
     videogames,
     repositories.settings,
+    repositories.steamLibrary,
+    scope,
+    logger,
     igdbClient &&
       igdbGames &&
       gameArtwork && { client: igdbClient, adder: igdbGames, artwork: gameArtwork },
@@ -167,6 +170,7 @@ export function createWorkerServices(
         ? { runtimes: new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger) }
         : {}),
       ...(gameArtwork ? { artwork: gameArtwork } : {}),
+      ...(steam.refresh ? { steamRefresh: steam.refresh } : {}),
       seasonCache: new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),
       orderingCleanup: new UnusedOrderingsCleanup(repositories.seasons, logger),
       logger,

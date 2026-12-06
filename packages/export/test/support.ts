@@ -93,6 +93,8 @@ export const game = (over: Partial<Videogame> = {}): Videogame => ({
   achievementsTotal: null,
   achievementsLastUnlockedAt: null,
   achievementsCheckedAt: null,
+  lastPlayedAt: null,
+  achievementUnlocks: null,
   platforms: ['PC'],
   note: null,
   cover: null,

@@ -9,6 +9,7 @@ import { D1ImageRepository } from './D1ImageRepository.js';
 import { D1InviteRepository } from './D1InviteRepository.js';
 import { D1MetadataStateRepository } from './D1MetadataStateRepository.js';
 import { D1MovieRepository } from './D1MovieRepository.js';
+import { D1SteamLibraryRepository } from './D1SteamLibraryRepository.js';
 import { D1GameArtworkRepository } from './D1GameArtworkRepository.js';
 import { D1MovieRuntimeRepository } from './D1MovieRuntimeRepository.js';
 import { D1PublicProfileRepository } from './D1PublicProfileRepository.js';
@@ -35,6 +36,7 @@ export function createD1Repositories(db: D1Database, scope: UserScope): Reposito
     videogames: new D1VideogameRepository(db, scope),
     books: new D1BookRepository(db, scope),
     gameArtwork: new D1GameArtworkRepository(db),
+    steamLibrary: new D1SteamLibraryRepository(db),
     movieRuntimes: new D1MovieRuntimeRepository(db),
     seasonEpisodes: new D1SeasonEpisodesRepository(db),
     seasonFiller: new D1SeasonFillerRepository(db),

@@ -95,6 +95,7 @@ export class AccountExporter {
       series,
       seasons,
       videogames: await deps.videogames.list(),
+      playtimeSnapshots: await deps.steamLibrary.snapshots(userId),
       books: await deps.books.list(),
       episodeWatches,
       unlinkedTitles: await deps.unlinked.list(),

@@ -3,15 +3,12 @@ import type { SteamOwnedGame } from '../providers/steam/SteamOwnedGame.js';
 import type { CatalogSteamGame } from '../storage/repositories/CatalogSteamGame.js';
 import type { SteamClassification } from './SteamClassification.js';
 import type { SteamImportTarget } from './SteamImportTarget.js';
+import { lastPlayedAt } from './lastPlayedAt.js';
 import type { SteamLibraryEntry } from './SteamLibraryEntry.js';
 
 function proposedStatus(game: SteamOwnedGame): MediaStatus {
   if ((game.playtime_2weeks ?? 0) > 0) return 'in_progress';
   return (game.playtime_forever ?? 0) > 0 ? 'paused' : 'planned';
-}
-
-function lastPlayed(game: SteamOwnedGame): string | null {
-  return game.rtime_last_played ? new Date(game.rtime_last_played * 1000).toISOString() : null;
 }
 
 /**
@@ -34,6 +31,7 @@ export function classifySteamGames(
   const rows: SteamImportRow[] = [];
   const unmatched: SteamUnmatchedGame[] = [];
   const targets = new Map<string, SteamImportTarget>();
+  const linked = new Map<string, number>();
   let upToDate = 0;
 
   for (const game of owned) {
@@ -49,10 +47,11 @@ export function classifySteamGames(
       name,
       playtimeMinutes: minutes,
       recentMinutes: game.playtime_2weeks ?? 0,
-      lastPlayedAt: lastPlayed(game),
+      lastPlayedAt: lastPlayedAt(game),
     };
 
     if (entry) {
+      linked.set(appId, entry.id);
       if (minutes > (entry.timeSpentMinutes ?? 0)) {
         rows.push({
           ...base,
@@ -92,5 +91,5 @@ export function classifySteamGames(
     b.playtimeMinutes - a.playtimeMinutes || a.name.localeCompare(b.name);
   rows.sort(order);
   unmatched.sort(order);
-  return { report: { owned: owned.length, rows, upToDate, unmatched }, targets };
+  return { report: { owned: owned.length, rows, upToDate, unmatched }, targets, linked };
 }

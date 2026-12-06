@@ -7,7 +7,8 @@ import type { UnusedOrderingsCleanup } from '../src/seasons/UnusedOrderingsClean
 import type { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
 import type { ConnectorSilenceWatch } from '../src/alerts/ConnectorSilenceWatch.js';
-import { ScheduledTick } from '../src/worker/ScheduledTick.js';
+import type { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
+import { ScheduledTick, TICK_STEAM_REFRESH } from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 
 const HOUR_MS = 3_600_000;
@@ -43,6 +44,63 @@ function setup(options: { dueUsers?: number[]; failing?: boolean } = {}) {
 }
 
 const at = (hour: number): number => Date.parse(`${DAY}00:00:00Z`) + hour * HOUR_MS;
+
+describe('ScheduledTick Steam refresh', () => {
+  const refreshing = (users: number) => {
+    const calls: unknown[] = [];
+    const refresh = {
+      run: async (options: unknown) => {
+        calls.push(options);
+        return { users, games: 7, achievements: 2 };
+      },
+    } as unknown as SteamLibraryRefresh;
+    return { calls, refresh };
+  };
+
+  it('refreshes one library within the cap and skips the later checks when it did', async () => {
+    const { service } = setup();
+    const { calls, refresh } = refreshing(1);
+    const lines: string[] = [];
+    const logger = {
+      info: (m: string) => lines.push(m),
+      error: (m: string) => lines.push(`E ${m}`),
+    };
+    let checked = 0;
+    const seasonCache = { run: async () => ++checked } as unknown as SeasonCacheJob;
+    await new ScheduledTick({ accounts: service, steamRefresh: refresh, seasonCache, logger }).run(
+      at(3),
+    );
+    expect(calls).toEqual([TICK_STEAM_REFRESH]);
+    expect(checked).toBe(0);
+    expect(lines.at(-1)).toContain('steamGames=7');
+  });
+
+  it('lets the later checks run when no library was due, and survives a failure', async () => {
+    const { service } = setup();
+    const { refresh } = refreshing(0);
+    let checked = 0;
+    const seasonCache = { run: async () => ++checked } as unknown as SeasonCacheJob;
+    const lines: string[] = [];
+    const logger = {
+      info: (m: string) => lines.push(m),
+      error: (m: string) => lines.push(`E ${m}`),
+    };
+    await new ScheduledTick({ accounts: service, steamRefresh: refresh, seasonCache, logger }).run(
+      at(3),
+    );
+    expect(checked).toBe(1);
+    const failing = {
+      run: async () => Promise.reject(new Error('boom')),
+    } as unknown as SteamLibraryRefresh;
+    await new ScheduledTick({ accounts: service, steamRefresh: failing, seasonCache, logger }).run(
+      at(4),
+    );
+    expect(lines.some((line) => line.startsWith('E steam library refresh failed: boom'))).toBe(
+      true,
+    );
+    expect(checked).toBe(2);
+  });
+});
 
 describe('ScheduledTick', () => {
   it('runs the connector silence check first and still erases accounts', async () => {

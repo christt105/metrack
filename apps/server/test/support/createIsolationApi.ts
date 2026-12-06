@@ -77,6 +77,9 @@ export async function createIsolationApi(): Promise<{
             async () => new Response('{}', { status: 500 }),
             repositories.videogames,
             repositories.settings,
+            repositories.steamLibrary,
+            scope,
+            { info: () => {}, error: () => {} },
             undefined,
           ).achievements,
           auth: {

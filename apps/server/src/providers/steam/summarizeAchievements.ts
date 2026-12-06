@@ -10,5 +10,6 @@ export function summarizeAchievements(
     total: achievements.length,
     unlocked: unlocked.length,
     lastUnlockTime: times.length > 0 ? Math.max(...times) : null,
+    unlockDays: times.map((time) => new Date(time * 1000).toISOString().slice(0, 10)).sort(),
   };
 }

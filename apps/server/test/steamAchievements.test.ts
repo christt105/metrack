@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { FetchFn } from '../src/http/FetchFn.js';
 import { SqliteUserSettingsRepository } from '../src/storage/sqlite/SqliteUserSettingsRepository.js';
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
+import { SqliteSteamLibraryRepository } from '../src/storage/sqlite/SqliteSteamLibraryRepository.js';
 import { createSteamServices } from '../src/steam/createSteamServices.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
 
@@ -57,6 +58,9 @@ beforeEach(async () => {
         network,
         new SqliteVideogameRepository(db, scope),
         new SqliteUserSettingsRepository(db),
+        new SqliteSteamLibraryRepository(db),
+        scope,
+        { info: () => {}, error: () => {} },
         undefined,
       );
       return { steamAchievements: steam.achievements };
@@ -114,6 +118,8 @@ describe('POST /api/steam/achievements', () => {
       achievementsTotal: 5,
       achievementsLastUnlockedAt: new Date(UNLOCK * 1000).toISOString().slice(0, 10),
     });
+    expect((await game(1)).achievementUnlocks).toEqual(['1970-01-01', '1970-01-01', '2023-11-14']);
+    expect((await game(6)).achievementUnlocks).toEqual([]);
     expect(await game(2)).toMatchObject({ achievementsUnlocked: 2, achievementsTotal: 2 });
     expect(await game(3)).toMatchObject({ achievementsUnlocked: 0, achievementsTotal: 0 });
     expect(await game(4)).toMatchObject({ achievementsUnlocked: 0, achievementsTotal: 0 });
@@ -125,6 +131,7 @@ describe('POST /api/steam/achievements', () => {
     const failed = await game(5);
     expect(failed).toMatchObject({ achievementsUnlocked: null, achievementsTotal: null });
     expect(failed.achievementsCheckedAt).not.toBeNull();
+    expect(failed.achievementUnlocks).toBeNull();
     expect((await game(7)).achievementsCheckedAt).toBeNull();
   });
 
@@ -145,6 +152,7 @@ describe('POST /api/steam/achievements', () => {
     const second = await post({ asOf: new Date(Date.parse(first.asOf) + 60_000).toISOString() });
     expect(second.json().failed).toBe(2);
     expect(await game(1)).toMatchObject({ achievementsUnlocked: 3, achievementsTotal: 5 });
+    expect((await game(1)).achievementUnlocks).toEqual(['1970-01-01', '1970-01-01', '2023-11-14']);
   });
 
   it('checks one game by id and refuses games that are not eligible', async () => {

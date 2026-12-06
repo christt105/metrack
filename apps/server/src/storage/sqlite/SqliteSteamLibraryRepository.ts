@@ -1,0 +1,46 @@
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { snapshotFromRow } from '../mapping/snapshotFromRow.js';
+import {
+  DUE_USERS_SQL,
+  LIST_SNAPSHOTS_SQL,
+  MARK_REFRESHED_SQL,
+} from '../mapping/steamLibrarySql.js';
+import { steamLibraryStatements } from '../mapping/steamLibraryStatements.js';
+import type { PlaytimeSnapshot } from '../repositories/PlaytimeSnapshot.js';
+import type { SteamLibraryRepository } from '../repositories/SteamLibraryRepository.js';
+import type { SteamLibraryUpdate } from '../repositories/SteamLibraryUpdate.js';
+
+export class SqliteSteamLibraryRepository implements SteamLibraryRepository {
+  constructor(private readonly db: DatabaseSync) {}
+
+  async apply(userId: number, updates: readonly SteamLibraryUpdate[], at: string): Promise<void> {
+    const statements = steamLibraryStatements(userId, updates, at);
+    if (statements.length === 0) return;
+    this.db.exec('SAVEPOINT steam_library');
+    try {
+      for (const { sql, params } of statements) {
+        this.db.prepare(sql).run(...(params as SQLInputValue[]));
+      }
+      this.db.exec('RELEASE steam_library');
+    } catch (error) {
+      this.db.exec('ROLLBACK TO steam_library');
+      this.db.exec('RELEASE steam_library');
+      throw error;
+    }
+  }
+
+  async snapshots(userId: number): Promise<PlaytimeSnapshot[]> {
+    return this.db.prepare(LIST_SNAPSHOTS_SQL).all(userId).map(snapshotFromRow);
+  }
+
+  async dueUsers(before: string, limit: number): Promise<number[]> {
+    return this.db
+      .prepare(DUE_USERS_SQL)
+      .all(before, limit)
+      .map((row) => Number(row.user_id));
+  }
+
+  async markRefreshed(userId: number, at: string): Promise<void> {
+    this.db.prepare(MARK_REFRESHED_SQL).run(userId, at);
+  }
+}
