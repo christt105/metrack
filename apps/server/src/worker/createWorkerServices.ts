@@ -20,6 +20,8 @@ import { IgdbGameProvider } from '../titles/IgdbGameProvider.js';
 import { OWNER_ID } from '../users/OWNER_ID.js';
 import { AsyncUserScope } from '../users/AsyncUserScope.js';
 import { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
+import { SeasonCatalogBackfill } from '../seasons/SeasonCatalogBackfill.js';
+import { SeasonCatalogFetcher } from '../seasons/SeasonCatalogFetcher.js';
 import { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
 import { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
 import { UnusedOrderingsCleanup } from '../seasons/UnusedOrderingsCleanup.js';
@@ -167,6 +169,17 @@ export function createWorkerServices(
         ? { runtimes: new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger) }
         : {}),
       ...(gameArtwork ? { artwork: gameArtwork } : {}),
+      ...(tmdb
+        ? {
+            seasonCatalogs: new SeasonCatalogBackfill(
+              repositories.seasonCatalogBackfill,
+              repositories.seasonEpisodes,
+              repositories.episodeWatches,
+              new SeasonCatalogFetcher(tmdb, () => new Date()),
+              logger,
+            ),
+          }
+        : {}),
       seasonCache: new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),
       orderingCleanup: new UnusedOrderingsCleanup(repositories.seasons, logger),
       logger,
