@@ -311,3 +311,50 @@ describe('UserSync against the home API', () => {
     expect(second.result).toBeUndefined();
   });
 });
+
+describe('UserSync and a movie just marked as played', () => {
+  it('waits 6 hours for the playback of the account before dating it from a companion', async () => {
+    const harness = await connectorHarness();
+    const { secret } = await harness.createToken(1, 'connector');
+    const fetchFn = ((input: string | URL | Request, init?: RequestInit) =>
+      harness.app.request(String(input), init)) as typeof fetch;
+    const marked: SyncSources = {
+      library: {
+        load: async () => ({
+          movies: [
+            {
+              jellyfinId: 'jf1',
+              title: 'The Matrix',
+              year: 1999,
+              tmdbId: 603,
+              runtimeSeconds: 7200,
+              played: true,
+              playedAt: '2026-03-01T09:00:00Z',
+            },
+          ],
+          series: [],
+        }),
+      },
+      playback: {
+        listPlays: async () => [],
+        listCompanionPlays: async () => [
+          { itemId: 'jf1', playedAt: '2026-03-01T07:00:00Z', watchedSeconds: 7000 },
+        ],
+      },
+    };
+    const logger = { info: () => {}, error: () => {} };
+    const syncAt = (now: string) =>
+      new UserSync(
+        new CloudClient(BASE, secret, fetchFn),
+        () => marked,
+        'UTC',
+        logger,
+        () => new Date(now),
+      ).run(FRIEND, false);
+    expect((await syncAt('2026-03-01T10:00:00Z')).plan.movies).toEqual([]);
+    expect((await syncAt('2026-03-01T15:00:00Z')).plan.movies[0]).toMatchObject({
+      action: 'create',
+      finishedAt: '2026-03-01',
+    });
+  });
+});
