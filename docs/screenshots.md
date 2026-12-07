@@ -1,12 +1,16 @@
 # Screenshots
 
-Taken from a local copy of a real library (Cloudflare Worker build run with `wrangler dev`), with the web app in Spanish, on a 1440 px wide desktop window and a 390 px wide phone. The public pages are not localized yet and stay as they were.
+Taken from a local copy of a real library (Cloudflare Worker build run with `wrangler dev`), in Spanish and the dark theme, on a 1440 px wide desktop window and a 390 px wide phone. The sign-in page is the production one, with Google sign-in.
 
 ## Web app
 
 ### Library
 
 ![Library](screenshots/library.jpg)
+
+### Next
+
+![Next episodes to watch](screenshots/next.jpg)
 
 ### Series and season
 
@@ -48,6 +52,8 @@ Taken from a local copy of a real library (Cloudflare Worker build run with `wra
 
 ![Public statistics](screenshots/public-stats.jpg)
 
+![Public yearly summary](screenshots/public-wrapped.jpg)
+
 ![Public collage](screenshots/public-collage.jpg)
 
 ## Phone
@@ -55,6 +61,7 @@ Taken from a local copy of a real library (Cloudflare Worker build run with `wra
 <p>
   <img src="screenshots/mobile-library.jpg" alt="Library on a phone" width="260">
   <img src="screenshots/mobile-season.jpg" alt="Season on a phone" width="260">
+  <img src="screenshots/mobile-next.jpg" alt="Next on a phone" width="260">
   <img src="screenshots/mobile-following.jpg" alt="Following on a phone" width="260">
   <img src="screenshots/mobile-public.jpg" alt="Public library on a phone" width="260">
 </p>
