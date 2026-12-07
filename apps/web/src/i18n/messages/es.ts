@@ -323,6 +323,8 @@ export const es: Messages = {
     failed: 'No se pudo guardar el cambio',
   },
   hero: {
+    premiere: (date: string) => dateIn(date, { day: 'numeric', month: 'long', year: 'numeric' }),
+    estimatedYear: (year: string) => `${year} (estimado)`,
     episodes: (n: number) => plural(n, 'episodio', 'episodios'),
     yourReview: 'Tu reseña',
     timeSpent: 'Tiempo dedicado',

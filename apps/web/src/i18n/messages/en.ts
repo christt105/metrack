@@ -294,6 +294,14 @@ export const en = {
     failed: 'Could not save the change',
   },
   hero: {
+    premiere: (date: string) =>
+      new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+    estimatedYear: (year: string) => `${year} (estimated)`,
     episodes: (n: number) => (n === 1 ? '1 episode' : `${n} episodes`),
     yourReview: 'Your review',
     timeSpent: 'Time spent',

@@ -25,7 +25,8 @@ export class WatchlistService {
       title: m.title,
       cover: m.cover,
       banner: m.banner,
-      releaseDate: m.releaseDate,
+      releaseDate: m.spainReleaseDate ?? m.officialReleaseDate ?? m.releaseDate,
+      releaseDateEstimated: m.releaseDateEstimated ?? false,
       nextEpisode: null,
     }));
     const series: WatchlistEntry[] = [];

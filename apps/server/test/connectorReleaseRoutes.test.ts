@@ -34,6 +34,8 @@ describe('release alert routes: access', () => {
     ['GET', '/api/connector/users/2/release-state'],
     ['POST', '/api/connector/users/2/seasons'],
     ['POST', '/api/connector/users/2/release-alerts'],
+    ['POST', '/api/connector/users/2/movie-dates'],
+    ['POST', '/api/connector/users/2/release-date-alerts'],
   ] as const;
 
   it('need a token: a browser session gets 403', async () => {
@@ -140,6 +142,7 @@ describe('GET /api/connector/users/{id}/release-state', () => {
       series: [{ id: ids.lupin, tmdbId: 10, title: 'Lupin' }],
       movies: [{ id: ids.dune, tmdbId: 20, title: 'Dune' }],
       alerts: [{ subjectType: 'movie', subjectId: ids.dune, kind: 'releases_today' }],
+      dateAlerts: [],
     });
   });
 
@@ -381,5 +384,70 @@ describe('POST /api/connector/users/{id}/release-alerts', () => {
       alerts: [{ ...alert, kind: 'nope' }],
     });
     expect(response.statusCode).toBe(400);
+  });
+});
+
+describe('movie date routes', () => {
+  const observed = { officialDate: '2027-06-18', spainDate: null };
+
+  it('confirm a date only on the second look and only for a connector token', async () => {
+    const { createToken, call, scope, repositories } = await harnessWithTopics();
+    const movie = await scope.run(2, () =>
+      repositories.movies.create({ ...emptyMovie(), tmdbId: 20, title: 'Dune', follow: true }),
+    );
+    const write = (await createToken(2, 'write')).secret;
+    const body = { movieId: movie.id, observed, observedAt: '2026-12-07T09:00:00Z' };
+    expect((await call('POST', '/api/connector/users/2/movie-dates', write, body)).statusCode).toBe(
+      403,
+    );
+
+    const { secret } = await createToken(1, 'connector');
+    const first = await call('POST', '/api/connector/users/2/movie-dates', secret, body);
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toMatchObject({ officialDate: '2027-06-18', officialEvent: null });
+    const second = await call('POST', '/api/connector/users/2/movie-dates', secret, {
+      ...body,
+      observed: { officialDate: '2027-07-02', spainDate: null },
+    });
+    expect(second.json()).toMatchObject({
+      officialDate: '2027-06-18',
+      pendingOfficialDate: '2027-07-02',
+    });
+    const missing = await call('POST', '/api/connector/users/2/movie-dates', secret, {
+      ...body,
+      movieId: 9999,
+    });
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it('record date alerts once per key and list them in the release state', async () => {
+    const { createToken, call, scope, repositories } = await harnessWithTopics();
+    const movie = await scope.run(2, () =>
+      repositories.movies.create({ ...emptyMovie(), tmdbId: 20, title: 'Dune', follow: true }),
+    );
+    const { secret } = await createToken(1, 'connector');
+    const alert = {
+      subjectType: 'movie',
+      subjectId: movie.id,
+      kind: 'date_announced',
+      releaseDate: '2027-06-18',
+      title: 'Dune',
+      message: 'Official release date: 2027-06-18',
+      sentAt: '2026-12-07T09:00:00Z',
+    };
+    const url = '/api/connector/users/2/release-date-alerts';
+    expect((await call('POST', url, secret, { alerts: [alert] })).json()).toEqual({ recorded: 1 });
+    expect((await call('POST', url, secret, { alerts: [alert] })).json()).toEqual({ recorded: 0 });
+    expect(
+      (await call('GET', '/api/connector/users/2/release-state', secret)).json<ReleaseState>()
+        .dateAlerts,
+    ).toEqual([
+      {
+        subjectType: 'movie',
+        subjectId: movie.id,
+        kind: 'date_announced',
+        releaseDate: '2027-06-18',
+      },
+    ]);
   });
 });

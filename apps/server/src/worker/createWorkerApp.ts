@@ -121,6 +121,8 @@ export function createWorkerApp(
       applier: new SyncApplier(new SequentialTransactionRunner(), targets),
       versions: contentVersions,
       alerts: repositories.releaseAlerts,
+      movieDates: repositories.movieDates,
+      dateAlerts: repositories.releaseDateAlerts,
       subscriptions: repositories.pushSubscriptions,
       notifierFor: services.pushNotifierFor,
       scope,

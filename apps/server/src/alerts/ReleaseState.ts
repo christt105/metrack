@@ -1,4 +1,4 @@
-import type { AlertKey } from '@metrack/domain';
+import type { AlertKey, DateAlertKey } from '@metrack/domain';
 import type { FollowedTitle } from './FollowedTitle.js';
 
 /** Everything the connector needs to check one user's followed titles, read in one go. */
@@ -9,4 +9,6 @@ export interface ReleaseState {
   movies: FollowedTitle[];
   /** The keys of the alerts already recorded, which are never sent again. */
   alerts: AlertKey[];
+  /** The keys of the date alerts already recorded. */
+  dateAlerts: DateAlertKey[];
 }

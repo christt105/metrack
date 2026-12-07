@@ -14,6 +14,8 @@ import { D1GameArtworkRepository } from './D1GameArtworkRepository.js';
 import { D1MovieRuntimeRepository } from './D1MovieRuntimeRepository.js';
 import { D1PublicProfileRepository } from './D1PublicProfileRepository.js';
 import { D1PushSubscriptionRepository } from './D1PushSubscriptionRepository.js';
+import { D1MovieDateRepository } from './D1MovieDateRepository.js';
+import { D1ReleaseDateAlertRepository } from './D1ReleaseDateAlertRepository.js';
 import { D1ReleaseAlertRepository } from './D1ReleaseAlertRepository.js';
 import { D1EpisodeWatchRepository } from './D1EpisodeWatchRepository.js';
 import { D1SeasonCatalogBackfillRepository } from './D1SeasonCatalogBackfillRepository.js';
@@ -39,6 +41,8 @@ export function createD1Repositories(db: D1Database, scope: UserScope): Reposito
     gameArtwork: new D1GameArtworkRepository(db),
     steamLibrary: new D1SteamLibraryRepository(db),
     movieRuntimes: new D1MovieRuntimeRepository(db),
+    movieDates: new D1MovieDateRepository(db),
+    releaseDateAlerts: new D1ReleaseDateAlertRepository(db, scope),
     seasonEpisodes: new D1SeasonEpisodesRepository(db),
     seasonCatalogBackfill: new D1SeasonCatalogBackfillRepository(db),
     seasonFiller: new D1SeasonFillerRepository(db),

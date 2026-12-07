@@ -8,4 +8,6 @@ export interface AlertCandidate {
   releaseDate: string | null;
   /** Whether a `flatrate` provider is listed for Spain. `buy` and `rent` never count. */
   flatrateEs: boolean;
+  /** True when `releaseDate` is only a provider's placeholder, which never triggers the day-before or same-day alerts. */
+  estimated?: boolean;
 }

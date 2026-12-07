@@ -1,6 +1,8 @@
 import type { ConnectorSyncRequest, MediaType } from '@metrack/domain';
 import type { DeliverAlertRequest } from '../alerts/DeliverAlertRequest.js';
 import type { ReconcileSeasonsRequest } from '../alerts/ReconcileSeasonsRequest.js';
+import type { ObserveMovieDatesRequest } from '../alerts/ObserveMovieDatesRequest.js';
+import type { RecordDateAlertsRequest } from '../alerts/RecordDateAlertsRequest.js';
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { ConnectorService } from '../sync/ConnectorService.js';
 import { ApiError } from './ApiError.js';
@@ -9,6 +11,8 @@ import { jsonResponse } from './jsonResponse.js';
 import type { RouteRequest } from './RouteRequest.js';
 import { deliverAlertBody } from './schemas/deliverAlertBody.js';
 import { reconcileSeasonsBody } from './schemas/reconcileSeasonsBody.js';
+import { observeMovieDatesBody } from './schemas/observeMovieDatesBody.js';
+import { recordDateAlertsBody } from './schemas/recordDateAlertsBody.js';
 import { recordAlertsBody } from './schemas/recordAlertsBody.js';
 import { connectorSyncBody } from './schemas/connectorSyncBody.js';
 
@@ -50,7 +54,9 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * the shared series (only a `connector` token may call it, since it changes data every follower sees), and `POST
  * /api/connector/users/{id}/push` sends one notification to every device of the user and answers whether any push
  * service accepted it, and `POST /api/connector/users/{id}/release-alerts` records delivered alerts, ignoring keys
- * already recorded. `GET /api/connector/operator-devices` gives a `connector` token the owner's push subscriptions, so the
+ * already recorded. `POST /api/connector/users/{id}/movie-dates` applies one look at a movie's premiere dates to the shared
+ * catalog entry (a `connector` token only, like `seasons`) and answers the confirmed state, and `POST
+ * /api/connector/users/{id}/release-date-alerts` records delivered date alerts. `GET /api/connector/operator-devices` gives a `connector` token the owner's push subscriptions, so the
  * connector can send the operator's alerts to them directly. `POST /api/connector/maintenance/season-catalogs` and
  * `POST /api/connector/maintenance/steam-achievements` run one capped batch of the matching background job and
  * answer `{ processed, more }`; only a `connector` token may call them, and they answer 501 without the TMDB or
@@ -169,6 +175,25 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
     async (request) => {
       await allowedForAlerts(request, request.params.id);
       return service.recordAlerts(request.params.id, request.body);
+    },
+  );
+
+  routes.post<{ Params: { id: number }; Body: ObserveMovieDatesRequest }>(
+    '/api/connector/users/:id/movie-dates',
+    { config, schema: { params: userParams, body: observeMovieDatesBody } },
+    async (request) => {
+      connectorOnly(request);
+      await allowedForAlerts(request, request.params.id);
+      return service.observeMovieDates(request.params.id, request.body);
+    },
+  );
+
+  routes.post<{ Params: { id: number }; Body: RecordDateAlertsRequest }>(
+    '/api/connector/users/:id/release-date-alerts',
+    { config, schema: { params: userParams, body: recordDateAlertsBody } },
+    async (request) => {
+      await allowedForAlerts(request, request.params.id);
+      return service.recordDateAlerts(request.params.id, request.body);
     },
   );
 

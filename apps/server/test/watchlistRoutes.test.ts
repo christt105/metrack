@@ -50,6 +50,7 @@ describe('watchlist routes', () => {
         cover: null,
         banner: null,
         releaseDate: '1995-12-15',
+        releaseDateEstimated: false,
         nextEpisode: null,
       },
       {

@@ -26,8 +26,8 @@ export function planReleaseAlerts(
       const key = { subjectType, subjectId, kind };
       if (!wasSent(key)) due.push(key);
     };
-    if (untilRelease === 1) add('releases_tomorrow');
-    if (untilRelease === 0) add('releases_today');
+    if (!candidate.estimated && untilRelease === 1) add('releases_tomorrow');
+    if (!candidate.estimated && untilRelease === 0) add('releases_today');
     if (
       candidate.flatrateEs &&
       untilRelease <= 0 &&

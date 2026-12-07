@@ -8,6 +8,12 @@ export interface Movie extends Tracking, Artwork {
   title: string;
   originalTitle: string | null;
   releaseDate: string | null;
+  /** Earliest theatrical release in any country, once a release check confirmed one. */
+  officialReleaseDate?: string | null;
+  /** Earliest theatrical release in Spain, once a release check confirmed one. */
+  spainReleaseDate?: string | null;
+  /** True when a release check found no theatrical release anywhere, so `releaseDate` may be a placeholder. */
+  releaseDateEstimated?: boolean;
   overview: string | null;
   genres: string[];
   cast: string[];

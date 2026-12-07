@@ -1,4 +1,5 @@
-import type { AlertKey } from '@metrack/domain';
+import type { AlertKey, DateAlertKey, MovieDateObservation, MovieDateState } from '@metrack/domain';
+import type { NewReleaseDateAlert } from '../storage/repositories/NewReleaseDateAlert.js';
 import type { AlertSubject } from '../alerts/AlertSubject.js';
 import type { FollowedTitle } from '../alerts/FollowedTitle.js';
 import type { ReconciledSeason } from '../alerts/ReconciledSeason.js';
@@ -16,6 +17,7 @@ import type { CloudClient } from './CloudClient.js';
 export class CloudReleaseStore implements ReleaseStore {
   private cached: ReleaseState | undefined;
   private readonly unrecorded: NewReleaseAlert[] = [];
+  private readonly unrecordedDates: NewReleaseDateAlert[] = [];
 
   constructor(
     private readonly cloud: CloudClient,
@@ -66,9 +68,36 @@ export class CloudReleaseStore implements ReleaseStore {
     await this.flush();
   }
 
+  observeMovieDates(
+    movieId: number,
+    observed: MovieDateObservation,
+    at: string,
+  ): Promise<MovieDateState> {
+    return this.cloud.observeMovieDates(this.userId, { movieId, observed, observedAt: at });
+  }
+
+  async sentDateAlerts(movieId: number): Promise<DateAlertKey[]> {
+    const keys = [
+      ...(await this.state()).dateAlerts,
+      ...this.unrecordedDates.map(({ subjectType, subjectId, kind, releaseDate }) => ({
+        subjectType,
+        subjectId,
+        kind,
+        releaseDate,
+      })),
+    ];
+    return keys.filter((key) => key.subjectType === 'movie' && key.subjectId === movieId);
+  }
+
+  async recordDateAlert(alert: NewReleaseDateAlert): Promise<void> {
+    this.unrecordedDates.push(alert);
+    await this.flushDates();
+  }
+
   private async state(): Promise<ReleaseState> {
     if (this.cached) return this.cached;
     await this.flush().catch(() => undefined);
+    await this.flushDates().catch(() => undefined);
     this.cached = await this.cloud.releaseState(this.userId);
     return this.cached;
   }
@@ -85,5 +114,20 @@ export class CloudReleaseStore implements ReleaseStore {
       this.cached = { ...this.cached, alerts: [...this.cached.alerts, ...keys] };
     }
     this.unrecorded.length = 0;
+  }
+
+  private async flushDates(): Promise<void> {
+    if (this.unrecordedDates.length === 0) return;
+    await this.cloud.recordDateAlerts(this.userId, { alerts: this.unrecordedDates });
+    if (this.cached) {
+      const keys = this.unrecordedDates.map(({ subjectType, subjectId, kind, releaseDate }) => ({
+        subjectType,
+        subjectId,
+        kind,
+        releaseDate,
+      }));
+      this.cached = { ...this.cached, dateAlerts: [...this.cached.dateAlerts, ...keys] };
+    }
+    this.unrecordedDates.length = 0;
   }
 }

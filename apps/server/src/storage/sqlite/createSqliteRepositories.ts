@@ -11,6 +11,8 @@ import { SqliteMovieRepository } from './SqliteMovieRepository.js';
 import type { Repositories } from '../repositories/Repositories.js';
 import { SqlitePushSubscriptionRepository } from './SqlitePushSubscriptionRepository.js';
 import { SqlitePublicProfileRepository } from './SqlitePublicProfileRepository.js';
+import { SqliteMovieDateRepository } from './SqliteMovieDateRepository.js';
+import { SqliteReleaseDateAlertRepository } from './SqliteReleaseDateAlertRepository.js';
 import { SqliteReleaseAlertRepository } from './SqliteReleaseAlertRepository.js';
 import { SqliteEpisodeWatchRepository } from './SqliteEpisodeWatchRepository.js';
 import { SqliteSteamLibraryRepository } from './SqliteSteamLibraryRepository.js';
@@ -39,6 +41,8 @@ export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Re
     gameArtwork: new SqliteGameArtworkRepository(db),
     steamLibrary: new SqliteSteamLibraryRepository(db),
     movieRuntimes: new SqliteMovieRuntimeRepository(db),
+    movieDates: new SqliteMovieDateRepository(db),
+    releaseDateAlerts: new SqliteReleaseDateAlertRepository(db, scope),
     seasonEpisodes: new SqliteSeasonEpisodesRepository(db),
     seasonCatalogBackfill: new SqliteSeasonCatalogBackfillRepository(db),
     seasonFiller: new SqliteSeasonFillerRepository(db),

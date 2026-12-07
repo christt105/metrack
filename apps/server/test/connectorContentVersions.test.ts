@@ -71,6 +71,8 @@ describe('d1 connector content versions', () => {
       applier: new SyncApplier(repositories.transactions, targets),
       versions,
       alerts: repositories.releaseAlerts,
+      movieDates: repositories.movieDates,
+      dateAlerts: repositories.releaseDateAlerts,
       subscriptions: repositories.pushSubscriptions,
       notifierFor: () => ({}) as Notifier,
       scope,

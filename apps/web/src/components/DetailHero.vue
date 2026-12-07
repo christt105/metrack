@@ -34,10 +34,15 @@ const banner = computed(() => {
 });
 const bannerImage = computed(() => (banner.value ? bannerSources(banner.value) : null));
 const pending = computed(() => 'pendingReview' in props.detail && props.detail.pendingReview);
+const premiereLabel = computed(() => {
+  const { premiere, dateEstimated, year } = facts.value;
+  if (premiere) return messages.hero.premiere(premiere);
+  return dateEstimated && year ? messages.hero.estimatedYear(year) : year;
+});
 const meta = computed(() =>
   [
     props.eyebrow,
-    facts.value.year,
+    premiereLabel.value,
     facts.value.episodeCount
       ? props.watched
         ? messages.seasons.watchedOf(props.watched, facts.value.episodeCount)

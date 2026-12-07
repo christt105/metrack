@@ -152,7 +152,13 @@ describe('ConnectorReleaseAlerts', () => {
     const { start, clock, scope, repositories, source, published } = await setup();
     const alerts = start();
     await alerts.tick();
-    source.moviesById.set(20, { posterUrl: null, releaseDate: '2026-10-23', flatrateEs: false });
+    source.moviesById.set(20, {
+      posterUrl: null,
+      releaseDate: '2026-10-23',
+      officialDate: '2026-10-23',
+      spainDate: '2026-10-23',
+      flatrateEs: false,
+    });
     await scope.run(2, () =>
       repositories.movies.create({ ...emptyMovie(), tmdbId: 20, title: 'Dune', follow: true }),
     );
