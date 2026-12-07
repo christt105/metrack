@@ -36,6 +36,7 @@ import { publicResponse } from './publicResponse.js';
 import { renderEtag } from './renderEtag.js';
 import type { WrappedService } from '../wrapped/WrappedService.js';
 import { UncachedPublicRenders } from './UncachedPublicRenders.js';
+import { robotsResponse } from './robotsResponse.js';
 import { siteOrigin } from './siteOrigin.js';
 
 export interface PublicPageDeps {
@@ -47,6 +48,8 @@ export interface PublicPageDeps {
   renderCache?: PublicRenderCache;
   /** Address the feed links to; the visitor's own address when unset. */
   publicUrl: string | null;
+  /** Whether `X-Forwarded-Proto` and `X-Forwarded-Host` are the server's own reverse proxy's; false on the Worker. */
+  trustForwardedHeaders: boolean;
   /** Computes the yearly summaries; the wrapped pages and the links to them are left out when unset. */
   wrapped?: WrappedService;
   /** Where the privacy page says to write about one's data; none when unset. */
@@ -74,6 +77,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     languageFromAcceptLanguage(context.req.header('accept-language'));
   const notFound = (context: Context): Response => publicNotFound(visitorLanguage(context));
 
+  app.get('/robots.txt', () => robotsResponse());
   app.get('/privacy', (context) =>
     publicResponse(
       renderPrivacy({ contactEmail: deps.contactEmail }, messagesFor(visitorLanguage(context))),
@@ -194,7 +198,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     const wrappedPage = async (context: Context): Promise<Response> => {
       const year = context.req.param('year') ?? '';
       if (!YEAR.test(year)) return notFound(context);
-      const origin = siteOrigin(context.req.raw, deps.publicUrl);
+      const origin = siteOrigin(context.req.raw, deps.publicUrl, deps.trustForwardedHeaders);
       return cached(context, `wrapped/${year}@${origin}`, HTML, async (library, userId) => {
         const summary = await wrapped.publicSummary(userId, Number(year));
         return summary === null ? null : renderWrapped(library, summary, origin);
@@ -206,7 +210,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
   app.get('/u/:handle/index.json', page('index.json', renderIndex, JSON_TYPE));
 
   app.get('/u/:handle/feed.xml', (context) => {
-    const origin = siteOrigin(context.req.raw, deps.publicUrl);
+    const origin = siteOrigin(context.req.raw, deps.publicUrl, deps.trustForwardedHeaders);
     return cached(context, `feed.xml@${origin}`, 'application/rss+xml; charset=utf-8', (library) =>
       renderFeed(library, origin),
     );
@@ -243,7 +247,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
   app.get('/u/:handle/:type/:id', async (context) => {
     const { type, id } = context.req.param();
     if (!isPublicKind(type) || !ID.test(id)) return notFound(context);
-    const origin = siteOrigin(context.req.raw, deps.publicUrl);
+    const origin = siteOrigin(context.req.raw, deps.publicUrl, deps.trustForwardedHeaders);
     return cached(context, `${type}/${Number(id)}@${origin}`, HTML, (library) =>
       renderDetail(library, type, Number(id), origin),
     );

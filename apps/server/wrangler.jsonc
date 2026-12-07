@@ -52,6 +52,7 @@
       "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "metrack-images" }],
       "vars": {
         "APP_VERSION": "unreleased",
+        "PUBLIC_URL": "https://metrack.hakulino.dpdns.org",
         "TMDB_LANGUAGE": "es-ES",
       },
     },
