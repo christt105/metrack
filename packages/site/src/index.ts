@@ -1,5 +1,6 @@
 export { buildLibrary } from './buildLibrary.js';
 export { findEntry, isPublicKind } from './findEntry.js';
+export { reviewLinkNames } from './reviewLinkNames.js';
 export { FEED_LIMIT, renderFeed } from './renderFeed.js';
 export { renderAbout } from './renderAbout.js';
 export { renderCollage } from './renderCollage.js';

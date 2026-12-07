@@ -64,6 +64,7 @@ import { SyncApplier } from './sync/SyncApplier.js';
 import { WebhookSecret } from './api/WebhookSecret.js';
 import { openDatabase } from './storage/sqlite/openDatabase.js';
 import { createSqliteRepositories } from './storage/sqlite/createSqliteRepositories.js';
+import { SqliteCatalogVersion } from './storage/sqlite/SqliteCatalogVersion.js';
 import { WrappedService } from './wrapped/WrappedService.js';
 
 const config = loadConfig(process.env);
@@ -153,6 +154,7 @@ if (tmdb && config.alerts.enabled && jobs.canNotify) {
 const gameArtwork =
   igdb &&
   new GameArtworkBackfill(repositories.gameArtwork, imageStore, igdb.client, steamGridDb, logger);
+const contentVersions = new MemoryContentVersions(new SqliteCatalogVersion(db));
 const steam = createSteamServices(
   config.steamApiKey,
   fetchForServer,
@@ -160,6 +162,7 @@ const steam = createSteamServices(
   repositories.settings,
   repositories.steamLibrary,
   scope,
+  contentVersions,
   logger,
   igdb &&
     igdbGames &&
@@ -197,8 +200,6 @@ const siteSources = {
   seasonEpisodes: repositories.seasonEpisodes,
   episodeWatches: repositories.episodeWatches,
 };
-
-const contentVersions = new MemoryContentVersions();
 
 const { config: syncConfig, missing: syncMissing } = loadSyncConfig(process.env);
 const jellystatPool = syncConfig ? openJellystatPool(syncConfig.jellystat, logger) : undefined;
@@ -391,6 +392,7 @@ const app = buildApp({
     profiles: repositories.profiles,
     sources: siteSources,
     publicUrl: config.publicUrl,
+    trustForwardedHeaders: true,
     contactEmail: config.contactEmail,
   },
   wrapped: new WrappedService(

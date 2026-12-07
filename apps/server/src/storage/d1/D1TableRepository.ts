@@ -16,10 +16,12 @@ import {
   selectEntries,
   selectMedia,
 } from '../mapping/mediaTableSql.js';
+import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
 import { pinnedCatalogValues } from '../mapping/pinnedCatalogValues.js';
 import {
   assignments,
   changedColumns,
+  changedValues,
   ownedCatalog,
   omitUnchangedOrdering,
   parseOverrides,
@@ -83,6 +85,17 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
       found.push(...(await this.where(`c.id IN (${placeholders(chunk.length)})`, ...chunk)));
     }
     return found.sort((a, b) => a.id - b.id);
+  }
+
+  /** An extra condition `findBySlugs` adds, starting with ` AND `; none by default. */
+  protected readonly slugCondition: string = '';
+
+  async findBySlugs(slugs: readonly string[]): Promise<T[]> {
+    if (slugs.length === 0) return [];
+    return this.where(
+      `${qualifyColumn(this.spec, 'slug')} IN (${placeholders(slugs.length)})${this.slugCondition} ORDER BY c.id`,
+      ...slugs,
+    );
   }
 
   /** Reads the user's whole library; cache it (nr8fn1). */
@@ -276,11 +289,18 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
+    const changed = changedValues(before, catalog);
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
     await this.db.batch([
-      statement(this.db, `UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`, [
-        ...Object.values(catalog),
-        id,
-      ]),
+      ...(bump ? [statement(this.db, bump.sql, bump.params)] : []),
+      ...(Object.keys(changed).length > 0
+        ? [
+            statement(this.db, `UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`, [
+              ...Object.values(changed),
+              id,
+            ]),
+          ]
+        : []),
       statement(
         this.db,
         `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?

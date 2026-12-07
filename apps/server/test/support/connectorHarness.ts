@@ -17,6 +17,7 @@ import { MetadataCache } from '../../src/metadata/MetadataCache.js';
 import { movieLifecycle } from '../../src/metadata/movieLifecycle.js';
 import { seriesLifecycle } from '../../src/metadata/seriesLifecycle.js';
 import { MemoryContentVersions } from '../../src/site/MemoryContentVersions.js';
+import { SqliteCatalogVersion } from '../../src/storage/sqlite/SqliteCatalogVersion.js';
 import type { ConnectorMaintenance } from '../../src/sync/ConnectorMaintenance.js';
 import { ConnectorService } from '../../src/sync/ConnectorService.js';
 import { SyncApplier } from '../../src/sync/SyncApplier.js';
@@ -55,7 +56,7 @@ export async function connectorHarness(
   const push = await FakePushServices.create(repositories, scope);
   const sessions = new SessionService(repositories.sessions, repositories.users);
   const tokens = new ApiTokenService(repositories.apiTokens, repositories.users);
-  const versions = new MemoryContentVersions();
+  const versions = new MemoryContentVersions(new SqliteCatalogVersion(db));
   const sources = {
     movie: new ScriptedMetadataSource<Movie>({ overview: 'Plot' }),
     series: new ScriptedMetadataSource<Series>({ overview: 'Plot' }),

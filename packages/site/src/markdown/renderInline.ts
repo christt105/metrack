@@ -1,6 +1,7 @@
 import { escapeHtml } from '@metrack/export';
 import { imageSrc, ownImageHash } from '../imageSrc.js';
 import type { MarkdownContext } from './MarkdownContext.js';
+import { wikilinkName } from './wikilinkName.js';
 
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 const YOUTUBE = /https?:\/\/(?:www\.)?youtube\.com\/watch\?v=[\w-]+|https?:\/\/youtu\.be\/[\w-]+/g;
@@ -31,10 +32,8 @@ export function renderInline(source: string, context: MarkdownContext): string {
   );
   text = text.replace(/\[\[(.*?)\]\]/g, (_whole, inner: string) => {
     const pipe = inner.indexOf('|');
-    const target = pipe < 0 ? inner : inner.slice(0, pipe);
     const alias = pipe < 0 ? inner : inner.slice(pipe + 1);
-    const name = (target.split('/').at(-1) ?? target).replace(/\.md$/, '');
-    const href = context.linkFor(name);
+    const href = context.linkFor(wikilinkName(inner));
     return href === null
       ? escapeHtml(alias)
       : keep(`<a href="${escapeHtml(context.origin + href)}">${escapeHtml(alias)}</a>`);

@@ -50,3 +50,15 @@ The suite starts the self-hosted server on `127.0.0.1:18097` with SQLite and sta
 ## Migrations
 
 Migrations are TypeScript modules in `apps/server/src/storage/migrations`, numbered from 1 and registered in `index.ts`; versions only have to increase, so a number can be left free for a branch that has not landed yet. At startup every migration not yet recorded in `schema_migrations` runs, in order and each in its own transaction, even one numbered below the latest already applied.
+
+### Safe schema evolution
+
+The Worker applies D1 migrations before it deploys the code, so for a while the previous code runs on the new schema. Every migration must therefore be additive: new tables, new nullable or defaulted columns, new indexes, data fixes that old code tolerates.
+
+`apps/server/test/MigrationSafety.test.ts` scans `apps/server/d1/migrations/*.sql` and the TypeScript migrations and fails on `DROP TABLE|COLUMN|INDEX|VIEW|TRIGGER`, `ALTER TABLE ... RENAME` (so also table rebuilds), `DELETE FROM` and `TRUNCATE`, after lower-casing, collapsing whitespace and removing comments. A migration that really needs one is a contract migration:
+
+1. Ship the code that stops using the column, table or rows in one release.
+2. Ship the destructive migration (its SQL file and its TypeScript twin) in the next release, once nothing running reads what it removes.
+3. Add both files to `apps/server/test/support/MIGRATION_CONTRACTS.ts` with a one-line reason (`d1/<file>.sql`, `ts/<file>.ts`). The test also fails when a listed file no longer exists or is no longer destructive.
+
+Every destructive migration applied before the check existed is already listed.

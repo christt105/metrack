@@ -102,6 +102,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.metadataStates.get('movie', movie.id);
   await owner.metadataStates.unfetched('movie');
   await owner.movies.getMany([movie.id, handMovie.id]);
+  await owner.movies.findBySlugs(['dune']);
 
   const series = await owner.series.create({ ...emptySeries(), tmdbId: 2, tvdbId: 3, title: 'S' });
   await owner.series.findByTmdbId(2);
@@ -120,6 +121,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.seasons.listAllOrderings();
   await owner.seasons.get(season.id);
   await owner.seasons.getMany([season.id]);
+  await owner.seasons.findBySlugs(['show-s1']);
   await owner.seasons.list();
   await owner.seasonEpisodes.put({
     seasonId: season.id,
@@ -406,7 +408,7 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     why: 'the daily Steam refresh picks the users due, a handful of settings rows, once per tick',
   },
   {
-    sql: /^SELECT e\.user_id, e\.videogame_id, v\.steam_appid, s\.steam_id FROM videogame_entry e/,
+    sql: /^SELECT e\.user_id, e\.videogame_id, v\.steam_appid, s\.steam_id, e\.achievements_unlocked, .* FROM videogame_entry e/,
     scan: /^SCAN e/,
     why: 'the Steam achievements backlog looks at every game entry once per idle tick, one query that reads the games table only',
   },

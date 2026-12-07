@@ -59,8 +59,8 @@ export const es: Messages = {
     settings: 'Ajustes',
   },
   landing: {
-    title: 'Todo lo que ves y juegas, en una sola biblioteca.',
-    lead: 'metrack guarda tus películas, series y juegos con sus carteles, notas y reseñas, sigue las temporadas que están por llegar y, si usas Jellyfin, puede rellenarse solo con lo que reproduces allí (opcional).',
+    title: 'Todo lo que ves, juegas y lees, en una sola biblioteca.',
+    lead: 'metrack guarda tus películas, series, juegos y libros con sus portadas, notas y reseñas, sigue las temporadas que están por llegar y, si usas Jellyfin, puede rellenarse solo con lo que reproduces allí (opcional).',
     googleNote: 'Entras con tu cuenta de Google.',
     access: 'Solo se entra con invitación.',
     facts: [

@@ -10,8 +10,10 @@ import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogame
 import { SqliteSteamLibraryRepository } from '../src/storage/sqlite/SqliteSteamLibraryRepository.js';
 import { createSteamServices } from '../src/steam/createSteamServices.js';
 import { IgdbGameProvider } from '../src/titles/IgdbGameProvider.js';
+import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
 import { png } from './support/sampleImages.js';
+import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 
 const logger = { info: () => {}, error: () => {} };
 const STEAM_ID = '76561198012345678';
@@ -116,6 +118,7 @@ async function build(options: { steam?: boolean } = {}): Promise<void> {
         settings,
         new SqliteSteamLibraryRepository(db),
         scope,
+        new MemoryContentVersions(NO_CATALOG_VERSION),
         logger,
         { client, adder: provider, artwork },
       );

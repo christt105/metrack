@@ -11,6 +11,8 @@ import { migrations } from '../src/storage/migrations/index.js';
 import { createSqliteRepositories } from '../src/storage/sqlite/createSqliteRepositories.js';
 import { openDatabase } from '../src/storage/sqlite/openDatabase.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
+import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
+import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 
 const OWNED = 'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/';
 const ACHIEVEMENTS = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/';
@@ -33,6 +35,7 @@ let ownedStatus: number;
 let clock: Date;
 let refresh: SteamLibraryRefresh;
 let backlog: SteamAchievementsBacklog;
+let versions: MemoryContentVersions;
 let scope: AsyncUserScope;
 let repositories: ReturnType<typeof createSqliteRepositories>;
 
@@ -90,6 +93,7 @@ beforeEach(() => {
   db = openDatabase(':memory:');
   new MigrationRunner(db, migrations).run();
   scope = new AsyncUserScope();
+  versions = new MemoryContentVersions(NO_CATALOG_VERSION);
   repositories = createSqliteRepositories(db, scope);
   clock = new Date(DEC_1);
   owned = {};
@@ -109,6 +113,7 @@ beforeEach(() => {
     repositories.settings,
     repositories.steamLibrary,
     scope,
+    versions,
     logger,
     () => clock,
   );
@@ -116,6 +121,7 @@ beforeEach(() => {
     repositories.steamLibrary,
     achievements,
     scope,
+    versions,
     logger,
     () => clock,
   );
@@ -266,6 +272,7 @@ describe('SteamLibraryRefresh', () => {
       repositories.settings,
       failing,
       scope,
+      versions,
       logger,
       () => clock,
     );
@@ -297,6 +304,17 @@ describe('SteamLibraryRefresh', () => {
     expect(await refresh.runCatchUp()).toEqual({ processed: 0, more: false });
   });
 
+  it("bumps the user's content version after a run that wrote, and not after one that wrote nothing", async () => {
+    addGame(1, 1, '10', 100);
+    owned['111'] = [{ appid: 10, playtime_forever: 500 }];
+    await run();
+    expect(await versions.current(1)).toBe(1);
+    clock = new Date(clock.getTime() + 25 * 3_600_000);
+    expect(await run()).toMatchObject({ users: 1, games: 0 });
+    expect(await versions.current(1)).toBe(1);
+    expect(await versions.current(2)).toBe(0);
+  });
+
   it('is absent without a Steam API key', () => {
     const none = createSteamServices(
       undefined,
@@ -305,6 +323,7 @@ describe('SteamLibraryRefresh', () => {
       repositories.settings,
       repositories.steamLibrary,
       scope,
+      versions,
       logger,
       undefined,
     );
@@ -341,6 +360,19 @@ describe('SteamAchievementsBacklog', () => {
     expect(achievementCalls).toEqual([]);
   });
 
+  it('bumps once each user whose stored achievements changed, and nobody when nothing changed', async () => {
+    db.exec("INSERT INTO user_setting (user_id, steam_id) VALUES (2, '222')");
+    addGame(1, 1, '10', 10);
+    addGame(1, 2, '20', 10);
+    addGame(2, 3, '30', 10);
+    expect(await backlog.run(5)).toBe(3);
+    expect(await versions.current(1)).toBe(1);
+    expect(await versions.current(2)).toBe(1);
+    setLast(1, '2026-12-31T00:00:00.000Z');
+    expect(await backlog.run(5)).toBe(1);
+    expect(await versions.current(1)).toBe(1);
+  });
+
   it('catch-up checks up to the limit and tells whether games remain, at no extra cost', async () => {
     for (const id of [1, 2, 3]) addGame(1, id, `${id}0`, 10);
     expect(await backlog.runCatchUp(2)).toEqual({ processed: 2, more: true });
@@ -363,6 +395,7 @@ describe('SteamAchievementsBacklog', () => {
       repositories.steamLibrary,
       failing,
       scope,
+      versions,
       logger,
       () => clock,
     );

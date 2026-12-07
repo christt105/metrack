@@ -4,8 +4,11 @@
  */
 export const STEAM_LIBRARY_REFRESH_BUDGET = {
   limit: 50,
-  /** Listing the due user, the settings, Steam, the user's games and month snapshots and the stamp of a finished refresh. */
-  overhead: 6,
+  /**
+   * Listing the due user, the settings, Steam, the user's games and month snapshots, the content version bump after
+   * a step that wrote and the stamp of a finished refresh.
+   */
+  overhead: 7,
   /** What the connector route spends before the step: sign-in and the token check. */
   route: 4,
   /** What the scheduled tick spends on the achievements check that follows the refresh and on its earlier steps. */

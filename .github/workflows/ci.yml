@@ -71,7 +71,7 @@ jobs:
 
   docker:
     name: Docker image
-    needs: check
+    needs: [check, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -136,7 +136,7 @@ jobs:
   release:
     name: GitHub release
     if: github.ref_type == 'tag'
-    needs: check
+    needs: [check, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -157,7 +157,7 @@ jobs:
   deploy:
     name: Deploy Worker
     if: github.ref_type == 'tag'
-    needs: check
+    needs: [check, e2e]
     runs-on: ubuntu-latest
     environment: cloudflare
     concurrency:

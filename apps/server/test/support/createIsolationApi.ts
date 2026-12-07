@@ -4,6 +4,7 @@ import { BackupService } from '../../src/backup/BackupService.js';
 import type { Authenticator } from '../../src/auth/Authenticator.js';
 import { SessionService } from '../../src/auth/SessionService.js';
 import { MemoryContentVersions } from '../../src/site/MemoryContentVersions.js';
+import { NO_CATALOG_VERSION } from './NO_CATALOG_VERSION.js';
 import { ConnectorService } from '../../src/sync/ConnectorService.js';
 import { SyncApplier } from '../../src/sync/SyncApplier.js';
 import { createSqliteRepositories } from '../../src/storage/sqlite/createSqliteRepositories.js';
@@ -83,6 +84,7 @@ export async function createIsolationApi(
             repositories.settings,
             repositories.steamLibrary,
             scope,
+            new MemoryContentVersions(NO_CATALOG_VERSION),
             { info: () => {}, error: () => {} },
             undefined,
           ).achievements,
@@ -96,7 +98,7 @@ export async function createIsolationApi(
             settings: repositories.settings,
             targets,
             applier: new SyncApplier(repositories.transactions, targets),
-            versions: new MemoryContentVersions(),
+            versions: new MemoryContentVersions(NO_CATALOG_VERSION),
             alerts: repositories.releaseAlerts,
             movieDates: repositories.movieDates,
             dateAlerts: repositories.releaseDateAlerts,

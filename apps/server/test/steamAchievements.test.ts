@@ -4,7 +4,9 @@ import { SqliteUserSettingsRepository } from '../src/storage/sqlite/SqliteUserSe
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
 import { SqliteSteamLibraryRepository } from '../src/storage/sqlite/SqliteSteamLibraryRepository.js';
 import { createSteamServices } from '../src/steam/createSteamServices.js';
+import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
+import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 
 const STEAM_ID = '76561198012345678';
 const ACHIEVEMENTS = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/';
@@ -60,6 +62,7 @@ beforeEach(async () => {
         new SqliteUserSettingsRepository(db),
         new SqliteSteamLibraryRepository(db),
         scope,
+        new MemoryContentVersions(NO_CATALOG_VERSION),
         { info: () => {}, error: () => {} },
         undefined,
       );
