@@ -1,7 +1,9 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
+import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
 import type { MediaTableSpec } from '../mapping/MediaTableSpec.js';
 import type { Row } from '../mapping/Row.js';
@@ -17,6 +19,7 @@ import {
   selectMedia,
 } from '../mapping/mediaTableSql.js';
 import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
+import { catalogConflicts } from '../mapping/catalogConflicts.js';
 import { pinnedCatalogValues } from '../mapping/pinnedCatalogValues.js';
 import {
   assignments,
@@ -27,6 +30,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
+  unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
 
@@ -112,19 +116,38 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     return this.require(id);
   }
 
-  async updateCatalog(id: number, patch: Partial<Omit<T, 'id'>>): Promise<T> {
+  async updateCatalog(
+    id: number,
+    patch: Partial<Omit<T, 'id'>>,
+    options: CatalogUpdateOptions<T> = {},
+  ): Promise<T> {
     const { base, overrides, row } = this.requireStored(id);
     const before = this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>));
     const after = this.split(this.spec.toRow({ ...withoutId(base), ...patch } as Omit<T, 'id'>));
     const personal = changedColumns(before.entry, after.entry);
     if (personal.length > 0) throw new Error(`Not catalog columns: ${personal.join(', ')}`);
-    this.write(id, { catalog: after.catalog, entry: before.entry }, overrides, row);
+    if (options.expected && this.changedSinceRead(base, overrides, options.expected)) {
+      throw new CatalogConflictError(this.table, id);
+    }
+    const changed = changedValues(row, releasedCatalog(this.spec, after.catalog));
+    if (Object.keys(changed).length === 0) return this.require(id);
+    const guard = options.expected ? unchangedSince(row, Object.keys(changed)) : undefined;
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed, guard);
+    const condition = guard ? `id = ? AND ${guard.sql}` : 'id = ?';
+    this.atomically(() => {
+      if (bump) this.db.prepare(bump.sql).run(...bump.params);
+      const written = this.db
+        .prepare(`UPDATE ${this.table} SET ${assignments(changed)} WHERE ${condition}`)
+        .run(...Object.values(changed), id, ...(guard?.params ?? []));
+      if (guard && Number(written.changes) === 0) throw new CatalogConflictError(this.table, id);
+    });
     return this.require(id);
   }
 
   async pinCatalogValues(id: number, patch: Partial<Omit<T, 'id'>>): Promise<string[]> {
     const rows = this.db.prepare(`${selectEntries(this.spec)} WHERE c.id = ?`).all(id);
     const fields = new Set<string>();
+    let conflicted = false;
     this.atomically(() => {
       for (const row of rows) {
         const overrides = parseOverrides(row.overrides);
@@ -135,13 +158,21 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
         );
         if (Object.keys(pinned).length === 0) continue;
         for (const field of Object.keys(pinned)) fields.add(field);
-        this.db
+        const written = this.db
           .prepare(
-            `UPDATE ${this.entryTable} SET overrides = ? WHERE user_id = ? AND ${this.key} = ?`,
+            `UPDATE ${this.entryTable} SET overrides = ?
+               WHERE user_id = ? AND ${this.key} = ? AND overrides = ?`,
           )
-          .run(JSON.stringify({ ...overrides, ...pinned }), Number(row.entry_user_id), id);
+          .run(
+            JSON.stringify({ ...overrides, ...pinned }),
+            Number(row.entry_user_id),
+            id,
+            String(row.overrides),
+          );
+        if (Number(written.changes) === 0) conflicted = true;
       }
     });
+    if (conflicted) throw new CatalogConflictError(this.table, id);
     return [...fields];
   }
 
@@ -225,6 +256,21 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
       .get(this.scope.userId(), id);
     if (!row) throw new Error(`${this.table} ${id} not found`);
     return { base: this.spec.fromRow(row), overrides: parseOverrides(row.overrides), row };
+  }
+
+  private changedSinceRead(
+    base: T,
+    overrides: Record<string, unknown>,
+    expected: Partial<T>,
+  ): boolean {
+    return (
+      catalogConflicts<T>(
+        (entity) => this.split(this.spec.toRow(entity)).catalog,
+        withoutId(base),
+        withoutId({ ...base, ...overrides }),
+        expected,
+      ).length > 0
+    );
   }
 
   private sharedWithOthers(id: number): boolean {
