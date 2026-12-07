@@ -41,6 +41,7 @@ export class SyncService {
       this.playback.listCompanionPlays?.(),
       this.playback.listArchivedItems?.(),
     ]);
+    const now = this.now();
     const input = withArchivedItems(
       {
         movies: library.movies,
@@ -48,7 +49,8 @@ export class SyncService {
         plays,
         ...(companionPlays ? { companionPlays } : {}),
         state: await loadSyncState(this.targets),
-        today: this.now().toISOString().slice(0, 10),
+        today: now.toISOString().slice(0, 10),
+        now: now.toISOString(),
         timeZone: this.options.timeZone,
       },
       archived,

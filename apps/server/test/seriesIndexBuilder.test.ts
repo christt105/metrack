@@ -125,6 +125,7 @@ function input(
     })),
     state: state(group),
     today,
+    now: `${today}T23:00:00Z`,
     timeZone: 'UTC',
   };
 }

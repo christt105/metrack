@@ -1,9 +1,11 @@
 import { COMPANION_WINDOW_DAYS } from './COMPANION_WINDOW_DAYS.js';
+import { HAND_MARKED_GRACE_HOURS } from './HAND_MARKED_GRACE_HOURS.js';
 import type { HandMarkedCounts } from './HandMarkedCounts.js';
 import type { HandMarkedPlays } from './HandMarkedPlays.js';
 import { WATCHED_FRACTION } from './WATCHED_FRACTION.js';
 
 const DAY_MS = 86_400_000;
+const GRACE_MS = HAND_MARKED_GRACE_HOURS * 3_600_000;
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
@@ -12,7 +14,9 @@ function daysBetween(from: string, to: string): number {
 /**
  * Dates the items marked as played with no playback of the account. An item gets the latest day on which a companion
  * played it completely (`WATCHED_FRACTION` of its runtime in that day; any playback when the runtime is unknown) within the
- * `COMPANION_WINDOW_DAYS` days up to the day of the mark. Otherwise it gets an empty list: watched, on no known day.
+ * `COMPANION_WINDOW_DAYS` days up to the day of the mark. Otherwise it gets an empty list: watched, on no known day. An
+ * item marked less than `HAND_MARKED_GRACE_HOURS` before `now` (or after it) gets no entry and no count, as if it were
+ * not played yet, so the next sync can date it from its own playback once the history records it.
  */
 export function collectHandMarkedDays(
   items: ReadonlyMap<string, number | null>,
@@ -27,10 +31,12 @@ export function collectHandMarkedDays(
     perDay.set(day, (perDay.get(day) ?? 0) + play.watchedSeconds);
     perItem.set(play.itemId, perDay);
   }
+  const now = Date.parse(handMarked.now);
   const days = new Map<string, string[]>();
   const counts: HandMarkedCounts = { dated: 0, undated: 0 };
   for (const [itemId, runtime] of items) {
     const markedAt = handMarked.markedAt.get(itemId);
+    if (markedAt !== undefined && now - Date.parse(markedAt) < GRACE_MS) continue;
     const markDay = markedAt === undefined ? undefined : dateOf(markedAt);
     const found =
       markDay === undefined

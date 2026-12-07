@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collectSyncWatchDays, type LibraryEpisode, type LibraryMovie } from '../src/index.js';
 
 const RUNTIME = 8861.9;
+const NOW = '2026-12-06T12:00:00Z';
 
 function movie(over: Partial<LibraryMovie> = {}): LibraryMovie {
   return {
@@ -46,6 +47,7 @@ describe('playback of alternate versions', () => {
       movies: [movie()],
       series: [],
       plays: [{ itemId: 'alt', playedAt: '2026-12-04T20:00:00Z', watchedSeconds: 8219 }],
+      now: NOW,
       timeZone: 'UTC',
     });
     expect(days.get('primary')).toEqual(['2026-12-04']);
@@ -58,6 +60,7 @@ describe('playback of alternate versions', () => {
       movies: [],
       series: withEpisode(),
       plays: [{ itemId: 'e1-4k', playedAt: '2026-12-04T20:00:00Z', watchedSeconds: 1450 }],
+      now: NOW,
       timeZone: 'UTC',
     });
     expect(days.get('e1')).toEqual(['2026-12-04']);
@@ -72,6 +75,7 @@ describe('playback of alternate versions', () => {
         { itemId: 'primary', playedAt: '2026-12-04T10:00:00Z', watchedSeconds: 4500 },
         { itemId: 'alt', playedAt: '2026-12-04T20:00:00Z', watchedSeconds: 4500 },
       ],
+      now: NOW,
       timeZone: 'UTC',
     });
     expect(days.get('primary')).toEqual(['2026-12-04']);
@@ -83,6 +87,7 @@ describe('playback of alternate versions', () => {
       series: [],
       plays: [],
       companionPlays: [{ itemId: 'alt', playedAt: '2026-12-04T20:00:00Z', watchedSeconds: 8219 }],
+      now: NOW,
       timeZone: 'UTC',
     });
     expect(days.get('primary')).toEqual(['2026-12-04']);
@@ -96,6 +101,7 @@ describe('playback of alternate versions', () => {
       plays: [
         { itemId: 'other', title: 'Gone', playedAt: '2026-12-04T20:00:00Z', watchedSeconds: 9000 },
       ],
+      now: NOW,
       timeZone: 'UTC',
     });
     expect(ignored).toBe(1);

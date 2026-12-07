@@ -16,6 +16,7 @@ import {
 } from '../src/index.js';
 
 const TODAY = '2026-11-17';
+const NOW = '2026-11-17T12:00:00Z';
 
 function series(over: Partial<Series> = {}): Series {
   return {
@@ -190,6 +191,7 @@ function run(options: {
       ...(options.companionPlays ? { companionPlays: options.companionPlays } : {}),
       state: options.state ?? STATE,
       today: TODAY,
+      now: NOW,
       timeZone: 'UTC',
     },
     options.archived ?? { movies: [], series: [archivedSeries()] },

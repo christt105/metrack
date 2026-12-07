@@ -24,6 +24,12 @@ export interface SyncInput {
   settled?: ReadonlySet<string>;
   /** Today as `YYYY-MM-DD`; episodes airing later are not expected to be watched yet. */
   today: string;
+  /**
+   * The time of the sync as an ISO timestamp. An item marked as played with no playback of the account less than
+   * `HAND_MARKED_GRACE_HOURS` before it (or after it) is left out, as if it were not played yet: its playback may still
+   * be on its way.
+   */
+  now: string;
   /** IANA time zone used to turn playback timestamps into dates. */
   timeZone: string;
 }
