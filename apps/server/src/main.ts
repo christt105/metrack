@@ -387,6 +387,7 @@ const app = buildApp({
     profiles: repositories.profiles,
     sources: siteSources,
     publicUrl: config.publicUrl,
+    trustForwardedHeaders: true,
     contactEmail: config.contactEmail,
   },
   wrapped: new WrappedService(
