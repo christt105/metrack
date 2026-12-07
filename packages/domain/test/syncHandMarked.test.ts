@@ -425,7 +425,12 @@ describe('episodes marked as played moments ago with no playback of the account'
       companion('e1', '2026-05-03T19:35:00Z'),
       companion('e2', '2026-05-03T20:35:00Z'),
     ];
-    const first = run({ episodes, plays, companionPlays: [], now: '2026-05-03T22:00:00Z' });
+    const first = run({
+      episodes: [episodes[0]!, episodes[1]!, episode(3)],
+      plays,
+      companionPlays: [],
+      now: '2026-05-03T22:00:00Z',
+    });
     const watches = apply(first, {});
     expect(watches).toEqual({ '101': [view('2026-05-03')], '102': [view('2026-05-03')] });
     const seasons = first.series[0]?.seasons ?? [];
