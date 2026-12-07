@@ -111,6 +111,24 @@ jobs:
             type=ref,event=pr
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
 
+      - name: Build the image for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: metrack-ci:smoke
+          cache-from: type=gha
+
+      - name: Smoke test the runtime dependencies
+        run: |
+          docker run --rm --network none --entrypoint sh metrack-ci:smoke -c 'cd /app/apps/server && node --input-type=module -e "
+            const { readFile } = await import(\"node:fs/promises\");
+            const pkg = JSON.parse(await readFile(\"package.json\", \"utf8\"));
+            for (const name of Object.keys(pkg.dependencies ?? {})) await import(name);
+            console.log(\"runtime dependencies resolve\");
+          "'
+
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
