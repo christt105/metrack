@@ -9,6 +9,7 @@ import {
   UPDATE_SEASON_EPISODE_COUNT_SQL,
 } from '../mapping/seasonCatalogBackfillSql.js';
 import { candidateFromRow } from '../mapping/candidateFromRow.js';
+import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
 import { seasonEpisodesToRow } from '../mapping/seasonEpisodesFromRow.js';
 import type { CatalogCandidate } from '../repositories/CatalogCandidate.js';
 import type { RekeyedWatches } from '../repositories/RekeyedWatches.js';
@@ -38,6 +39,12 @@ export class D1SeasonCatalogBackfillRepository implements SeasonCatalogBackfillR
     rekeyed: readonly RekeyedWatches[],
     episodeCount?: number,
   ): Promise<void> {
+    const bump =
+      episodeCount === undefined
+        ? undefined
+        : bumpCatalogVersionIfRowChanges('season', catalog.seasonId, {
+            episode_count: episodeCount,
+          });
     await this.db.batch([
       statement(this.db, UPSERT_CATALOG_SQL, seasonEpisodesToRow(catalog)),
       ...rekeyed.map((row) =>
@@ -48,6 +55,7 @@ export class D1SeasonCatalogBackfillRepository implements SeasonCatalogBackfillR
           row.seriesId,
         ]),
       ),
+      ...(bump ? [statement(this.db, bump.sql, bump.params)] : []),
       ...(episodeCount === undefined
         ? []
         : [statement(this.db, UPDATE_SEASON_EPISODE_COUNT_SQL, [episodeCount, catalog.seasonId])]),

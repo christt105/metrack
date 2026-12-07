@@ -7,6 +7,7 @@ import {
   LIST_PENDING_ARTWORK_SQL,
   MARK_ARTWORK_PENDING_SQL,
 } from '../mapping/gameArtworkSql.js';
+import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
 import { pendingArtworkFromRow } from '../mapping/pendingArtworkFromRow.js';
 import type { GameArtworkRepository } from '../repositories/GameArtworkRepository.js';
 import type { PendingGameArtwork } from '../repositories/PendingGameArtwork.js';
@@ -38,6 +39,12 @@ export class SqliteGameArtworkRepository implements GameArtworkRepository {
     id: number,
     artwork: { cover: string | null; banner: string | null; steamGridDbId: number | null },
   ): Promise<void> {
+    const bump = bumpCatalogVersionIfRowChanges('videogame', id, {
+      cover: artwork.cover,
+      banner: artwork.banner,
+      steamgriddb_id: artwork.steamGridDbId,
+    });
+    if (bump) this.db.prepare(bump.sql).run(...bump.params);
     this.db
       .prepare(COMPLETE_ARTWORK_SQL)
       .run(artwork.cover, artwork.banner, artwork.steamGridDbId, id);

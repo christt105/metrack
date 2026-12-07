@@ -16,6 +16,7 @@ import {
   selectEntries,
   selectMedia,
 } from '../mapping/mediaTableSql.js';
+import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
 import { pinnedCatalogValues } from '../mapping/pinnedCatalogValues.js';
 import {
   assignments,
@@ -248,7 +249,9 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, catalog);
     this.atomically(() => {
+      if (bump) this.db.prepare(bump.sql).run(...bump.params);
       this.db
         .prepare(`UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`)
         .run(...Object.values(catalog), id);

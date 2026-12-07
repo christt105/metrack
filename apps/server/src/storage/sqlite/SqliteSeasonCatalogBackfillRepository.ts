@@ -10,6 +10,7 @@ import {
   UPDATE_SEASON_EPISODE_COUNT_SQL,
 } from '../mapping/seasonCatalogBackfillSql.js';
 import { candidateFromRow } from '../mapping/candidateFromRow.js';
+import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
 import { seasonEpisodesToRow } from '../mapping/seasonEpisodesFromRow.js';
 import type { CatalogCandidate } from '../repositories/CatalogCandidate.js';
 import type { RekeyedWatches } from '../repositories/RekeyedWatches.js';
@@ -50,6 +51,10 @@ export class SqliteSeasonCatalogBackfillRepository implements SeasonCatalogBackf
           .run(JSON.stringify(row.watched), JSON.stringify(row.skipped), row.userId, row.seriesId);
       }
       if (episodeCount !== undefined) {
+        const bump = bumpCatalogVersionIfRowChanges('season', catalog.seasonId, {
+          episode_count: episodeCount,
+        });
+        if (bump) this.db.prepare(bump.sql).run(...bump.params);
         this.db.prepare(UPDATE_SEASON_EPISODE_COUNT_SQL).run(episodeCount, catalog.seasonId);
       }
       this.db.prepare(CLEAR_CATALOG_ATTEMPT_SQL).run(catalog.seasonId);

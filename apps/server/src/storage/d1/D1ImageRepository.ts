@@ -1,6 +1,7 @@
 import { IMAGE_COLUMNS } from '../../images/imageColumns.js';
 import { imageRef } from '../../images/imageRef.js';
 import type { StoredImage } from '../../images/StoredImage.js';
+import { BUMP_CATALOG_VERSION } from '../mapping/catalogVersionSql.js';
 import { imageFromRow } from '../mapping/imageFromRow.js';
 import {
   REVIEW_TABLES,
@@ -83,7 +84,7 @@ export class D1ImageRepository implements ImageRepository {
    */
   async delete(hash: string): Promise<void> {
     const ref = imageRef(hash);
-    await this.db.batch([
+    const results = await this.db.batch([
       ...IMAGE_COLUMNS.flatMap(({ table, column }) => [
         statement(this.db, `UPDATE ${table} SET ${column} = NULL WHERE ${column} = ?`, [ref]),
         statement(
@@ -97,6 +98,10 @@ export class D1ImageRepository implements ImageRepository {
       statement(this.db, 'DELETE FROM image_source WHERE hash = ?', [hash]),
       statement(this.db, 'DELETE FROM image WHERE hash = ?', [hash]),
     ]);
+    const cleared = results.slice(0, IMAGE_COLUMNS.length * 2);
+    if (cleared.some((result) => result.meta.changes > 0)) {
+      await execute(this.db, BUMP_CATALOG_VERSION.sql);
+    }
   }
 
   /**
