@@ -9,6 +9,7 @@ import type { TestApi } from './support/createTestApi.js';
 import { isolationPath } from './support/isolationPath.js';
 import { readZip } from './support/readZip.js';
 import { seedIsolationWorld } from './support/seedIsolationWorld.js';
+import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { snapshotIsolationWorld } from './support/snapshotIsolationWorld.js';
 
 type Kind = 'allowlisted' | 'admin' | 'selfWrite' | 'byId' | 'list';
@@ -186,3 +187,67 @@ describe.each(routes.filter((route) => route.kind && route.kind !== 'allowlisted
     });
   },
 );
+
+const CATALOG_TABLES = ['movie', 'series', 'season', 'season_episodes', 'season_filler', 'image'];
+
+function snapshotCatalog(): string {
+  return CATALOG_TABLES.map(
+    (table) =>
+      `${table} ${JSON.stringify(api.db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all())}`,
+  ).join('\n');
+}
+
+describe('a normal user on a catalog row shared with the owner', () => {
+  it('cannot change any shared catalog table', async () => {
+    const users = new SqliteUserRepository(api.db);
+    await users.setRole(2, 'normal');
+    api.db
+      .prepare('INSERT INTO series_entry (user_id, series_id) VALUES (2, ?)')
+      .run(world.seriesId);
+    api.db
+      .prepare('INSERT INTO season_entry (user_id, season_id) VALUES (2, ?)')
+      .run(world.seasonId);
+    api.db
+      .prepare(
+        "INSERT INTO season_filler (season_id, slug, categories) VALUES (?, 'owner-list', '{}')",
+      )
+      .run(world.seasonId);
+    const before = snapshotCatalog();
+    const token = { authorization: `Bearer ${world.otherToken}` };
+    const session = { 'x-test-user': '2' };
+    const release = {
+      posterUrl: null,
+      numberOfSeasons: 9,
+      seasons: [{ number: 9, name: 'Injected', overview: null, airDate: null, episodeCount: 99 }],
+      nextEpisode: { seasonNumber: 9, episodeNumber: 1, airDate: '2026-12-31', name: 'Injected' },
+      flatrateEs: false,
+    };
+
+    const reconcile = await api.app.inject({
+      method: 'POST',
+      url: '/api/connector/users/2/seasons',
+      headers: token,
+      payload: { seriesId: world.seriesId, release, today: '2026-12-06' },
+    });
+    expect(reconcile.statusCode, reconcile.body).toBe(403);
+
+    const apply = await api.app.inject({
+      method: 'POST',
+      url: `/api/series/${world.seriesId}/filler`,
+      headers: session,
+      payload: { slug: 'hijack' },
+    });
+    expect(apply.statusCode, apply.body).toBe(403);
+
+    for (const request of [
+      { method: 'GET', url: `/api/series/${world.seriesId}/filler?slug=hijack` },
+      { method: 'DELETE', url: `/api/series/${world.seriesId}/images/cover` },
+      { method: 'DELETE', url: `/api/series/${world.seriesId}/images/banner` },
+      { method: 'PATCH', url: `/api/series/${world.seriesId}`, payload: { title: 'Hijacked' } },
+    ] as const) {
+      await api.app.inject({ ...request, headers: session });
+    }
+
+    expect(snapshotCatalog()).toBe(before);
+  });
+});

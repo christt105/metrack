@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildLibrary, publishedImageHashes } from '../src/index.js';
+import {
+  buildLibrary,
+  chosenImageHashes,
+  mentionedImageHashes,
+  publishedImageHashes,
+} from '../src/index.js';
 import { HASH_A, HASH_B, book, game, input, movie, season, series } from './support.js';
 
 describe('buildLibrary', () => {
@@ -83,5 +88,21 @@ describe('publishedImageHashes', () => {
       }),
     );
     expect([...publishedImageHashes(library)].sort()).toEqual([HASH_A, 'c'.repeat(64)]);
+  });
+
+  it('splits the picked images from the ones a review embeds', () => {
+    const library = buildLibrary(
+      input({
+        movies: [
+          movie({
+            id: 1,
+            cover: `/api/images/${HASH_A}`,
+            review: `![foto](/api/images/${'c'.repeat(64)})`,
+          }),
+        ],
+      }),
+    );
+    expect([...chosenImageHashes(library)]).toEqual([HASH_A]);
+    expect([...mentionedImageHashes(library)]).toEqual(['c'.repeat(64)]);
   });
 });

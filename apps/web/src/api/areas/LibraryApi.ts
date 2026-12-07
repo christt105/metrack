@@ -54,6 +54,10 @@ export class LibraryApi {
     return this.transport.request('GET', `/series/${seriesId}/filler${query}`);
   }
 
+  applyFiller(seriesId: number, slug: string): Promise<FillerPreviewResponse> {
+    return this.transport.request('POST', `/series/${seriesId}/filler`, { slug });
+  }
+
   remove(collection: Collection, id: number): Promise<void> {
     return this.transport.request('DELETE', `/${collection}/${id}`);
   }

@@ -10,6 +10,7 @@ import {
 import { ApiError } from '../api/ApiError.js';
 import type { SeasonEpisodesService } from '../seasons/SeasonEpisodesService.js';
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
+import type { SeasonFiller } from '../storage/repositories/SeasonFiller.js';
 import type { SeasonFillerRepository } from '../storage/repositories/SeasonFillerRepository.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
 import { fillerListUrl, type FillerListClient } from './FillerListClient.js';
@@ -24,9 +25,8 @@ export interface FillerServiceDeps {
 
 /**
  * Classifies the episodes of a series as filler, mixed or canon with the list AnimeFillerList keeps for the show,
- * read on demand. When the match succeeds and the caller may write, the category of every episode and the slug are
- * stored against the seasons, replacing what was there, so the season lists can flag the episodes; a failed
- * preview stores nothing. The show is found by an explicit slug or, without one, by the slug of the
+ * read on demand. `preview` only answers; `apply` also stores the category of every episode and the slug against
+ * the seasons, replacing what was there, so the season lists can flag the episodes; a failed match stores nothing. The show is found by an explicit slug or, without one, by the slug of the
  * series' title and then of its original title. The pairing is by absolute number and is refused unless the
  * series' episodes (seasons from 1, each in catalog order) are as many as the list's; see `matchFillerEpisodes`.
  * It costs one request to AnimeFillerList per slug tried plus the TMDB requests of seasons without a complete
@@ -35,11 +35,34 @@ export interface FillerServiceDeps {
 export class FillerService {
   constructor(private readonly deps: FillerServiceDeps) {}
 
+  /** Classifies the episodes without storing anything. */
   async preview(
     seriesId: number,
     explicitSlug?: string,
-    persist = false,
   ): Promise<{ response: FillerPreviewResponse; episodeCountChanged: boolean }> {
+    const { response, episodeCountChanged } = await this.classify(seriesId, explicitSlug);
+    return { response, episodeCountChanged };
+  }
+
+  /** Classifies the episodes and stores the result in the shared catalog, replacing what the series had. */
+  async apply(
+    seriesId: number,
+    explicitSlug?: string,
+  ): Promise<{ response: FillerPreviewResponse; episodeCountChanged: boolean }> {
+    const classified = await this.classify(seriesId, explicitSlug);
+    await this.deps.stored.replaceForOrdering(seriesId, classified.ordering, classified.stored);
+    return { response: classified.response, episodeCountChanged: classified.episodeCountChanged };
+  }
+
+  private async classify(
+    seriesId: number,
+    explicitSlug?: string,
+  ): Promise<{
+    response: FillerPreviewResponse;
+    episodeCountChanged: boolean;
+    ordering: string | null;
+    stored: SeasonFiller[];
+  }> {
     const series = await this.deps.series.get(seriesId);
     if (!series) throw ApiError.notFound();
     let candidates: string[];
@@ -100,21 +123,6 @@ export class FillerService {
         },
       );
     }
-    if (persist) {
-      await this.deps.stored.replaceForOrdering(
-        seriesId,
-        owned[0]?.episodeGroup ?? series.entryTmdbEpisodeGroup ?? null,
-        seasons.map((season) => ({
-          seasonId: season.seasonId,
-          slug: found.slug,
-          categories: Object.fromEntries(
-            match.episodes
-              .filter((episode) => episode.seasonId === season.seasonId)
-              .map((episode) => [episode.key, episode.category]),
-          ),
-        })),
-      );
-    }
     const counts: FillerCounts = { filler: 0, mixed: 0, mangaCanon: 0, animeCanon: 0 };
     for (const episode of match.episodes) counts[episode.category] += 1;
     return {
@@ -129,6 +137,16 @@ export class FillerService {
         })),
       },
       episodeCountChanged,
+      ordering: owned[0]?.episodeGroup ?? series.entryTmdbEpisodeGroup ?? null,
+      stored: seasons.map((season) => ({
+        seasonId: season.seasonId,
+        slug: found.slug,
+        categories: Object.fromEntries(
+          match.episodes
+            .filter((episode) => episode.seasonId === season.seasonId)
+            .map((episode) => [episode.key, episode.category]),
+        ),
+      })),
     };
   }
 

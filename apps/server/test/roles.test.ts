@@ -51,6 +51,18 @@ function ownerOf(table: string, id: number): unknown {
 }
 
 describe('user roles', () => {
+  it('lets only the owner and trusted users apply the filler to the shared catalog', async () => {
+    for (const [client, status] of [
+      [owner, 404],
+      [trusted, 404],
+      [normal, 403],
+    ] as const) {
+      const response = await client.post('/api/series/999/filler', {});
+      expect(response.statusCode).toBe(status);
+    }
+    expect((await normal.post('/api/series/999/filler', {})).json().code).toBe('trusted_only');
+  });
+
   it('lets only the owner and trusted users add items by hand', async () => {
     for (const [client, status] of [
       [owner, 201],

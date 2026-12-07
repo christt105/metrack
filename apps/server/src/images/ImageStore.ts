@@ -172,6 +172,16 @@ export class ImageStore {
   }
 
   /**
+   * Whether a page of the user may publish an image its texts embed: the user's own images, provider images and
+   * any image a shared catalog row shows, but not an image that belongs only to other users.
+   */
+  async canPublish(hash: string, userId: number): Promise<boolean> {
+    const owners = await this.rows.ownerIds(hash);
+    if (owners.length === 0 || owners.includes(userId)) return true;
+    return this.rows.isShownByCatalog(hash);
+  }
+
+  /**
    * Whether a user may see an image in the app: whatever `canRead` allows, plus an image the user keeps
    * as the cover or banner of one of their titles, or another user does on a title they also track.
    */

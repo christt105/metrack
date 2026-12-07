@@ -4,7 +4,8 @@ import {
   isPublicKind,
   languageFromAcceptLanguage,
   messagesFor,
-  publishedImageHashes,
+  chosenImageHashes,
+  mentionedImageHashes,
   renderAbout,
   renderCollage,
   renderDetail,
@@ -219,9 +220,14 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     if (!found?.enabled) return notFound(context);
     let list = found.cached?.body;
     if (list === undefined) {
-      list = JSON.stringify([
-        ...publishedImageHashes(await libraryOf(found.userId, handle, found.language)),
-      ]);
+      const library = await libraryOf(found.userId, handle, found.language);
+      const hashes = chosenImageHashes(library);
+      for (const mentioned of mentionedImageHashes(library)) {
+        if (!hashes.has(mentioned) && (await deps.images.canPublish(mentioned, found.userId))) {
+          hashes.add(mentioned);
+        }
+      }
+      list = JSON.stringify([...hashes]);
       await keep(found, PUBLISHED_IMAGES, JSON_TYPE, list);
     }
     if (!list.includes(`"${hash}"`)) return notFound(context);

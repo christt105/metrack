@@ -57,6 +57,14 @@ describe('release alert routes: access', () => {
         .statusCode,
     ).toBe(403);
 
+    const ownSeasons = await call('POST', '/api/connector/users/2/seasons', write, {
+      seriesId: 1,
+      release: RELEASE,
+      today: '2026-10-22',
+    });
+    expect(ownSeasons.statusCode).toBe(403);
+    expect(ownSeasons.json()).toMatchObject({ code: 'connector_scope_required' });
+
     const read = (await createToken(2, 'read')).secret;
     expect((await call('GET', '/api/connector/users/2/release-state', read)).statusCode).toBe(200);
     expect(
