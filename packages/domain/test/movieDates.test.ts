@@ -12,6 +12,8 @@ import {
 const T1 = '2026-12-07T09:00:00.000Z';
 const T2 = '2026-12-08T09:00:00.000Z';
 const T3 = '2026-12-09T09:00:00.000Z';
+const T4 = '2026-12-10T09:00:00.000Z';
+const T5 = '2026-12-11T09:00:00.000Z';
 
 const look = (state: MovieDateState, o: Partial<MovieDateObservation>, at: string) =>
   observeMovieDates(state, { officialDate: null, spainDate: null, ...o }, at);
@@ -63,9 +65,50 @@ describe('observeMovieDates', () => {
     const pending = look(first, { officialDate: '2027-06-18', spainDate: '2027-06-19' }, T2);
     const appeared = look(pending, { officialDate: '2027-06-18', spainDate: '2027-06-19' }, T3);
     expect(appeared).toMatchObject({ spainDate: '2027-06-19', spainEventAt: T3 });
-    const again = look(appeared, { officialDate: '2027-06-18', spainDate: '2027-06-26' }, T3);
-    const moved = look(again, { officialDate: '2027-06-18', spainDate: '2027-06-26' }, T3);
+    const again = look(appeared, { officialDate: '2027-06-18', spainDate: '2027-06-26' }, T4);
+    const moved = look(again, { officialDate: '2027-06-18', spainDate: '2027-06-26' }, T5);
     expect(moved).toMatchObject({ spainDate: '2027-06-26', spainEventAt: T3 });
+  });
+});
+
+describe('observeMovieDates confirmation gap', () => {
+  const base = look(emptyMovieDateState(), {}, '2026-12-07T09:00:00.000Z');
+  const at = (hours: number, minutes = 0): string =>
+    new Date(
+      Date.parse('2026-12-07T09:00:00.000Z') + (hours * 60 + minutes) * 60_000,
+    ).toISOString();
+
+  it('does not confirm two looks five minutes apart', () => {
+    const pending = look(base, { officialDate: '2027-06-18' }, at(1));
+    const again = look(pending, { officialDate: '2027-06-18' }, at(1, 5));
+    expect(again).toMatchObject({
+      officialDate: null,
+      pendingOfficialDate: '2027-06-18',
+      pendingOfficialSince: at(1),
+      officialEvent: null,
+    });
+  });
+
+  it('confirms when the second look comes six hours or more after the first sighting', () => {
+    const pending = look(base, { officialDate: '2027-06-18', spainDate: '2027-06-19' }, at(1));
+    const early = look(pending, { officialDate: '2027-06-18', spainDate: '2027-06-19' }, at(5));
+    const late = look(early, { officialDate: '2027-06-18', spainDate: '2027-06-19' }, at(7));
+    expect(late).toMatchObject({
+      officialDate: '2027-06-18',
+      officialEvent: 'announced',
+      spainDate: '2027-06-19',
+      spainEventAt: at(7),
+      pendingOfficialDate: null,
+      pendingOfficialSince: null,
+    });
+  });
+
+  it('restarts the clock when a different value is seen', () => {
+    const pending = look(base, { officialDate: '2027-06-18' }, at(1));
+    const other = look(pending, { officialDate: '2027-07-02' }, at(8));
+    expect(other).toMatchObject({ pendingOfficialDate: '2027-07-02', pendingOfficialSince: at(8) });
+    expect(look(other, { officialDate: '2027-07-02' }, at(9)).officialDate).toBeNull();
+    expect(look(other, { officialDate: '2027-07-02' }, at(14)).officialDate).toBe('2027-07-02');
   });
 });
 

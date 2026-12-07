@@ -234,7 +234,7 @@ export type { MovieDateEventKind } from './alerts/MovieDateEventKind.js';
 export type { MovieDateObservation } from './alerts/MovieDateObservation.js';
 export type { MovieDateState } from './alerts/MovieDateState.js';
 export { emptyMovieDateState } from './alerts/emptyMovieDateState.js';
-export { observeMovieDates } from './alerts/observeMovieDates.js';
+export { observeMovieDates, PENDING_CONFIRMATION_HOURS } from './alerts/observeMovieDates.js';
 export { DATE_ALERT_WINDOW_DAYS, planMovieDateAlerts } from './alerts/planMovieDateAlerts.js';
 export {
   checkIntervalMinutes,

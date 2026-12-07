@@ -48,7 +48,7 @@ The operator's own alerts (failed backups, the connector's runs of failures, Clo
 
 TMDB has no "year only" date: a movie without a confirmed premiere carries a placeholder in its general `release_date`. The watcher therefore reads the `release_dates` of each followed movie and keeps two dates apart: the official date (the earliest theatrical or limited release, types 2 and 3, in any country) and the Spanish date (the same, in Spain only). A movie with neither is estimated, and its general date is only a placeholder: the web app shows its year with an "(estimated)" marker, and the day-before and same-day alerts never fire on it. Otherwise the Spanish date, else the official one, drives those alerts and the header and Following rows of the web app.
 
-What was last confirmed lives in columns of the shared `movie` catalog row (`official_date`, `spain_date`, the pending sightings and the time of the last look). The first look at a movie is recorded silently. After that a new value is confirmed only when two consecutive looks see it, because TMDB is edited by its community:
+What was last confirmed lives in columns of the shared `movie` catalog row (`official_date`, `spain_date`, the pending sightings with when they were first seen, and the time of the last look). The first look at a movie is recorded silently. After that a new value is confirmed only when a later look sees it again at least 6 hours after it was first seen, because TMDB is edited by its community and every follower runs its own looks (a different value restarts the clock):
 
 | Alert            | When                                            | Message                          |
 | ---------------- | ----------------------------------------------- | -------------------------------- |

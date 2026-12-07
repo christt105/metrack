@@ -2,6 +2,8 @@ ALTER TABLE movie ADD COLUMN official_date TEXT;
 ALTER TABLE movie ADD COLUMN spain_date TEXT;
 ALTER TABLE movie ADD COLUMN pending_official_date TEXT;
 ALTER TABLE movie ADD COLUMN pending_spain_date TEXT;
+ALTER TABLE movie ADD COLUMN pending_official_since TEXT;
+ALTER TABLE movie ADD COLUMN pending_spain_since TEXT;
 ALTER TABLE movie ADD COLUMN dates_checked_at TEXT;
 ALTER TABLE movie ADD COLUMN official_event TEXT;
 ALTER TABLE movie ADD COLUMN official_event_at TEXT;

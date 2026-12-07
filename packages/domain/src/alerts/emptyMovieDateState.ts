@@ -7,6 +7,8 @@ export function emptyMovieDateState(): MovieDateState {
     spainDate: null,
     pendingOfficialDate: null,
     pendingSpainDate: null,
+    pendingOfficialSince: null,
+    pendingSpainSince: null,
     checkedAt: null,
     officialEvent: null,
     officialEventAt: null,
