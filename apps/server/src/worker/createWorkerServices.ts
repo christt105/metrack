@@ -13,6 +13,7 @@ import { FakeMovieProvider } from '../providers/FakeMovieProvider.js';
 import { createProviderRegistry } from '../providers/createProviderRegistry.js';
 import { IgdbClient } from '../providers/igdb/IgdbClient.js';
 import { SteamGridDbClient } from '../providers/steamgriddb/SteamGridDbClient.js';
+import { D1ContentVersions } from '../storage/d1/D1ContentVersions.js';
 import { D1ConnectorSilenceRepository } from '../storage/d1/D1ConnectorSilenceRepository.js';
 import { createD1Repositories } from '../storage/d1/createD1Repositories.js';
 import { createSteamServices } from '../steam/createSteamServices.js';
@@ -101,6 +102,7 @@ export function createWorkerServices(
     repositories.settings,
     repositories.steamLibrary,
     scope,
+    new D1ContentVersions(env.DB),
     logger,
     igdbClient &&
       igdbGames &&

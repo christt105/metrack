@@ -21,6 +21,7 @@ import { pinnedCatalogValues } from '../mapping/pinnedCatalogValues.js';
 import {
   assignments,
   changedColumns,
+  changedValues,
   ownedCatalog,
   omitUnchangedOrdering,
   parseOverrides,
@@ -277,13 +278,18 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
-    const bump = bumpCatalogVersionIfRowChanges(this.table, id, catalog);
+    const changed = changedValues(before, catalog);
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
     await this.db.batch([
       ...(bump ? [statement(this.db, bump.sql, bump.params)] : []),
-      statement(this.db, `UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`, [
-        ...Object.values(catalog),
-        id,
-      ]),
+      ...(Object.keys(changed).length > 0
+        ? [
+            statement(this.db, `UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`, [
+              ...Object.values(changed),
+              id,
+            ]),
+          ]
+        : []),
       statement(
         this.db,
         `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?

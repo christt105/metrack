@@ -21,6 +21,7 @@ import { pinnedCatalogValues } from '../mapping/pinnedCatalogValues.js';
 import {
   assignments,
   changedColumns,
+  changedValues,
   ownedCatalog,
   omitUnchangedOrdering,
   parseOverrides,
@@ -249,12 +250,15 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
-    const bump = bumpCatalogVersionIfRowChanges(this.table, id, catalog);
+    const changed = changedValues(before, catalog);
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
     this.atomically(() => {
       if (bump) this.db.prepare(bump.sql).run(...bump.params);
-      this.db
-        .prepare(`UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`)
-        .run(...Object.values(catalog), id);
+      if (Object.keys(changed).length > 0) {
+        this.db
+          .prepare(`UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`)
+          .run(...Object.values(changed), id);
+      }
       this.db
         .prepare(
           `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?

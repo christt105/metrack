@@ -14,6 +14,7 @@ import { summarizeAchievements } from '../providers/steam/summarizeAchievements.
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
 import type { VideogameRepository } from '../storage/repositories/VideogameRepository.js';
 import { STEAM_ACHIEVEMENTS_BUDGET } from './SteamAchievementsBudget.js';
+import type { SteamAchievementsGame } from './SteamAchievementsGame.js';
 import { mergeAchievements } from './mergeAchievements.js';
 
 const MAX_PER_REQUEST = Math.floor(
@@ -75,7 +76,7 @@ export class SteamAchievementsService {
     const batch = pending.slice(0, MAX_PER_REQUEST);
     let failed = 0;
     for (const game of batch) {
-      if (!(await this.check(steamId, game))) failed += 1;
+      if ((await this.check(steamId, game)) === 'unanswered') failed += 1;
     }
     return {
       processed: batch.length,
@@ -134,24 +135,21 @@ export class SteamAchievementsService {
   }
 
   /**
-   * Checks the given games of a user with a Steam id, one Steam request each, and answers how many Steam could not
-   * answer for (those keep their previous data and are stamped as checked).
+   * Checks the given games of a user with a Steam id, one Steam request each, and answers how many of them now store
+   * different achievements. A game Steam could not answer for keeps its previous data and is stamped as checked.
    */
-  async refreshGames(
-    steamId: string,
-    games: readonly Pick<Videogame, 'id' | 'steamAppId'>[],
-  ): Promise<number> {
-    let failed = 0;
+  async refreshGames(steamId: string, games: readonly SteamAchievementsGame[]): Promise<number> {
+    let changed = 0;
     for (const game of games) {
-      if (!(await this.check(steamId, game))) failed += 1;
+      if ((await this.check(steamId, game)) === 'changed') changed += 1;
     }
-    return failed;
+    return changed;
   }
 
   private async check(
     steamId: string,
-    game: Pick<Videogame, 'id' | 'steamAppId'>,
-  ): Promise<boolean> {
+    game: SteamAchievementsGame,
+  ): Promise<'unanswered' | 'unchanged' | 'changed'> {
     const checkedAt = this.now().toISOString();
     let found: SteamPlayerAchievements | undefined;
     try {
@@ -161,26 +159,33 @@ export class SteamAchievementsService {
     }
     if (!found) {
       await this.games.update(game.id, { achievementsCheckedAt: checkedAt });
-      return false;
+      return 'unanswered';
     }
-    await this.store(game, found, checkedAt);
-    return true;
+    return (await this.store(game, found, checkedAt)) ? 'changed' : 'unchanged';
   }
 
+  /** Stores what Steam answered and tells whether it differs from what the game stored before. */
   private async store(
-    game: Pick<Videogame, 'id'>,
+    game: SteamAchievementsGame,
     found: SteamPlayerAchievements,
     checkedAt: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    const lastUnlockedAt =
+      found.lastUnlockTime === null
+        ? null
+        : new Date(found.lastUnlockTime * 1000).toISOString().slice(0, 10);
     await this.games.update(game.id, {
       achievementsUnlocked: found.unlocked,
       achievementsTotal: found.total,
-      achievementsLastUnlockedAt:
-        found.lastUnlockTime === null
-          ? null
-          : new Date(found.lastUnlockTime * 1000).toISOString().slice(0, 10),
+      achievementsLastUnlockedAt: lastUnlockedAt,
       achievementUnlocks: found.unlockDays,
       achievementsCheckedAt: checkedAt,
     });
+    return (
+      found.unlocked !== game.achievementsUnlocked ||
+      found.total !== game.achievementsTotal ||
+      lastUnlockedAt !== game.achievementsLastUnlockedAt ||
+      JSON.stringify(found.unlockDays) !== JSON.stringify(game.achievementUnlocks)
+    );
   }
 }

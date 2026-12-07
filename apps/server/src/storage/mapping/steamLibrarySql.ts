@@ -25,7 +25,8 @@ export const DUE_USERS_SQL = `SELECT s.user_id FROM user_setting s
 export const MARK_REFRESHED_SQL =
   'INSERT OR REPLACE INTO steam_refresh (user_id, refreshed_at) VALUES (?, ?)';
 
-export const ACHIEVEMENTS_BACKLOG_SQL = `SELECT e.user_id, e.videogame_id, v.steam_appid, s.steam_id
+export const ACHIEVEMENTS_BACKLOG_SQL = `SELECT e.user_id, e.videogame_id, v.steam_appid, s.steam_id,
+    e.achievements_unlocked, e.achievements_total, e.achievements_last_unlocked_at, e.achievement_unlocks
   FROM videogame_entry e
   JOIN videogame v ON v.id = e.videogame_id
   JOIN user_setting s ON s.user_id = e.user_id

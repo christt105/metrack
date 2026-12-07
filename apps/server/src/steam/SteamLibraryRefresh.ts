@@ -1,5 +1,6 @@
 import type { Videogame } from '@metrack/domain';
 import type { Logger } from '../notify/Logger.js';
+import type { ContentVersions } from '../site/ContentVersions.js';
 import type { SteamClient } from '../providers/steam/SteamClient.js';
 import type { SteamOwnedGame } from '../providers/steam/SteamOwnedGame.js';
 import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
@@ -22,7 +23,7 @@ export const STEAM_REFRESH_INTERVAL_MS = 24 * 3_600_000;
  * that user's library, raises the stored time to Steam's when greater, stores the last played time and records the
  * month's playtime snapshot. It never adds games and writes only what differs from what is stored, at most
  * `maxStatements` statements per run, so a large library is finished over several runs: the user stays due until
- * nothing is left to write and is stamped then. A failing attempt (Steam failed, answered nothing or a write failed)
+ * nothing is left to write and is stamped then. A step that wrote something bumps the user's content version. A failing attempt (Steam failed, answered nothing or a write failed)
  * is stamped at once, so it is retried the next day and not on every run. It never rejects.
  */
 export class SteamLibraryRefresh {
@@ -32,6 +33,7 @@ export class SteamLibraryRefresh {
     private readonly settings: UserSettingsRepository,
     private readonly library: SteamLibraryRepository,
     private readonly scope: UserScope,
+    private readonly versions: ContentVersions,
     private readonly logger: Logger,
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -126,7 +128,10 @@ export class SteamLibraryRefresh {
       batch.push(update);
       statements += cost;
     }
-    if (batch.length > 0) await this.library.apply(userId, batch, at);
+    if (batch.length > 0) {
+      await this.library.apply(userId, batch, at);
+      await this.versions.bump(userId);
+    }
     return { games: batch.length, statements, complete: batch.length === needed.length };
   }
 

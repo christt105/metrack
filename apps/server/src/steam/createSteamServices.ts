@@ -3,6 +3,7 @@ import type { IgdbClient } from '../providers/igdb/IgdbClient.js';
 import { SteamClient } from '../providers/steam/SteamClient.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { Logger } from '../notify/Logger.js';
+import type { ContentVersions } from '../site/ContentVersions.js';
 import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
 import type { UserScope } from '../users/UserScope.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
@@ -23,6 +24,7 @@ export function createSteamServices(
   settings: UserSettingsRepository,
   library: SteamLibraryRepository,
   scope: UserScope,
+  versions: ContentVersions,
   logger: Logger,
   igdb: { client: IgdbClient; adder: SteamGameAdder; artwork: GameArtworkBackfill } | undefined,
 ): SteamServices {
@@ -33,8 +35,16 @@ export function createSteamServices(
     ...(client && achievements
       ? {
           achievements,
-          backlog: new SteamAchievementsBacklog(library, achievements, scope, logger),
-          refresh: new SteamLibraryRefresh(client, games, settings, library, scope, logger),
+          backlog: new SteamAchievementsBacklog(library, achievements, scope, versions, logger),
+          refresh: new SteamLibraryRefresh(
+            client,
+            games,
+            settings,
+            library,
+            scope,
+            versions,
+            logger,
+          ),
         }
       : {}),
     ...(client && igdb

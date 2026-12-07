@@ -84,6 +84,7 @@ export async function createIsolationApi(
             repositories.settings,
             repositories.steamLibrary,
             scope,
+            new MemoryContentVersions(NO_CATALOG_VERSION),
             { info: () => {}, error: () => {} },
             undefined,
           ).achievements,
