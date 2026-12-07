@@ -24,6 +24,7 @@ import type { ImageStore } from '../images/ImageStore.js';
 import { requestedImageWidth } from '../images/requestedImageWidth.js';
 import type { PublicProfileRepository } from '../storage/repositories/PublicProfileRepository.js';
 import type { UserScope } from '../users/UserScope.js';
+import { loadItemLibrary } from './loadItemLibrary.js';
 import { loadLibrary } from './loadLibrary.js';
 import type { PublicSiteSources } from './PublicSiteSources.js';
 import type { ApiEnv } from '../api/ApiEnv.js';
@@ -110,13 +111,13 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
 
   /**
    * Answers from the stored render when it is current, with 304 when the visitor already holds it, and
-   * otherwise renders from the library and stores the result. A `null` render is a 404 and is never stored.
+   * otherwise produces the page and stores the result. A `null` page is a 404 and is never stored.
    */
-  const cached = async (
+  const answer = async (
     context: Context,
     cacheKey: string,
     contentType: string,
-    render: (library: Library, userId: number) => string | Promise<string | null> | null,
+    produce: (found: PublicRenderLookup, handle: string) => Promise<string | null>,
   ): Promise<Response> => {
     const handle = context.req.param('handle') ?? '';
     const found = await renders.lookup(handle, cacheKey);
@@ -137,11 +138,21 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
       }
       return publicResponse(found.cached.body, found.cached.contentType, 'no-cache', 200, etag);
     }
-    const body = await render(await libraryOf(found.userId, handle, found.language), found.userId);
+    const body = await produce(found, handle);
     if (body === null) return notFound(context);
     const renderedAt = await keep(found, cacheKey, contentType, body);
     return publicResponse(body, contentType, 'no-cache', 200, tagOf(renderedAt));
   };
+
+  const cached = (
+    context: Context,
+    cacheKey: string,
+    contentType: string,
+    render: (library: Library, userId: number) => string | Promise<string | null> | null,
+  ): Promise<Response> =>
+    answer(context, cacheKey, contentType, async (found, handle) =>
+      render(await libraryOf(found.userId, handle, found.language), found.userId),
+    );
 
   const keep = async (
     found: PublicRenderLookup,
@@ -248,9 +259,19 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     const { type, id } = context.req.param();
     if (!isPublicKind(type) || !ID.test(id)) return notFound(context);
     const origin = siteOrigin(context.req.raw, deps.publicUrl, deps.trustForwardedHeaders);
-    return cached(context, `${type}/${Number(id)}@${origin}`, HTML, (library) =>
-      renderDetail(library, type, Number(id), origin),
-    );
+    return answer(context, `${type}/${Number(id)}@${origin}`, HTML, async (found, handle) => {
+      const library = await loadItemLibrary(
+        deps.sources,
+        deps.profiles,
+        deps.scope,
+        found.userId,
+        handle,
+        type,
+        Number(id),
+        found.language,
+      );
+      return library === null ? null : renderDetail(library, type, Number(id), origin);
+    });
   });
 }
 

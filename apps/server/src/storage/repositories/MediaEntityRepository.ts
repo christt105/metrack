@@ -13,6 +13,8 @@ export interface MediaEntityRepository<T extends { id: number }> extends EntityR
   update(id: number, patch: Partial<Omit<T, 'id'>>, options?: UpdateOptions): Promise<T>;
   /** The user's entities among these ids, ordered by id; ids the user does not have are left out. */
   getMany(ids: readonly number[]): Promise<T[]>;
+  /** The user's entities whose slug is one of these, ordered by id; at most 90 slugs per call. */
+  findBySlugs(slugs: readonly string[]): Promise<T[]>;
   override(id: number, fields: Partial<Omit<T, 'id'>>): Promise<T>;
   /** Drops a hand edit so the catalog value shows again. */
   clearOverride(id: number, field: string): Promise<T>;

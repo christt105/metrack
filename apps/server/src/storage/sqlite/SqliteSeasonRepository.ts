@@ -34,6 +34,8 @@ export class SqliteSeasonRepository
       .map((row) => Number(row.series_id));
   }
 
+  protected override readonly slugCondition: string = ` AND ${USER_ORDERING_SQL}`;
+
   override async list(): Promise<Season[]> {
     return this.where(`${USER_ORDERING_SQL} ORDER BY c.id`);
   }
