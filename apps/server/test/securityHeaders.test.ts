@@ -260,4 +260,29 @@ describe('content security policy', () => {
     );
     expect(PUBLIC_CONTENT_SECURITY_POLICY).toContain('frame-src https://giscus.app;');
   });
+
+  it('lets the image picker show the art of every provider it offers', () => {
+    const directive =
+      APP_CONTENT_SECURITY_POLICY.split('; ').find((d) => d.startsWith('img-src ')) ?? '';
+    const imgSrc = directive.split(' ').slice(1);
+    const allowed = (url: string): boolean => {
+      const { origin, hostname } = new URL(url);
+      return imgSrc.some((source) =>
+        source.startsWith('https://*.')
+          ? hostname.endsWith(source.slice('https://*'.length))
+          : source === origin,
+      );
+    };
+    for (const url of [
+      'https://image.tmdb.org/t/p/w500/a.jpg',
+      'https://images.igdb.com/igdb/image/upload/t_cover_big/a.jpg',
+      'https://shared.steamstatic.com/store_item_assets/steam/apps/1/header.jpg',
+      'https://cdn2.steamgriddb.com/grid/a.png',
+      'https://covers.openlibrary.org/b/id/1-L.jpg',
+      'https://artworks.thetvdb.com/banners/series/1/posters/a.jpg',
+      'https://assets.hardcover.app/editions/1/a.jpg',
+    ]) {
+      expect(allowed(url), url).toBe(true);
+    }
+  });
 });
