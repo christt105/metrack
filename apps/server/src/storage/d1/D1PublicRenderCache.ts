@@ -75,10 +75,10 @@ export class D1PublicRenderCache implements PublicRenderCache {
     );
     await execute(
       this.db,
-      'DELETE FROM public_render WHERE user_id = ? AND substr(cache_key, 1, ?) = ? AND cache_key <> ?',
+      'DELETE FROM public_render WHERE user_id = ? AND cache_key >= ? AND cache_key < ? AND cache_key <> ?',
       userId,
-      prefix.length,
       prefix,
+      `${cacheKey}$`,
       key,
     );
     return renderedAt;
