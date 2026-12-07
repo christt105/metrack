@@ -1,6 +1,6 @@
 # Screenshots
 
-Taken from a local copy of a real library (Cloudflare Worker build run with `wrangler dev`), in Spanish and the dark theme, on a 1440 px wide desktop window and a 390 px wide phone. The sign-in page is the production one, with Google sign-in.
+Taken from a local copy of a real library (Cloudflare Worker build run with `wrangler dev`), in Spanish and the dark theme, on a 1440 px wide desktop window and a 390 px wide phone. The sign-in page is taken with Google sign-in turned on, as in production.
 
 ## Web app
 
