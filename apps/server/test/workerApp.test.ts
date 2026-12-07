@@ -146,7 +146,15 @@ describe('Worker robots.txt', () => {
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
-    expect(await response.text()).toBe('User-agent: *\nDisallow: /u/\nDisallow: /api/\n');
+    const groups = (await response.text()).trim().split('\n\n');
+    const preview = groups.find((group) => group.includes('User-agent: Twitterbot'))!;
+    expect(preview).toContain('Allow: /u/');
+    expect(preview).toContain('Disallow: /api/');
+    expect(preview).not.toContain('Disallow: /u/');
+    expect(groups.find((group) => group.includes('User-agent: Slackbot-LinkExpanding'))).toBe(
+      preview,
+    );
+    expect(groups.at(-1)).toBe('User-agent: *\nDisallow: /u/\nDisallow: /api/');
   });
 
   it('ignores X-Forwarded-Host when linking the public feed', async () => {
