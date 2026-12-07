@@ -26,6 +26,7 @@ import {
   type Series,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
+import { CatalogConflictError } from '../storage/CatalogConflictError.js';
 import type { SeasonEpisodesDeps } from './SeasonEpisodesDeps.js';
 import type { SeasonEpisodesResult } from './SeasonEpisodesResult.js';
 import type { ResolvedSeason } from './ResolvedSeason.js';
@@ -332,13 +333,9 @@ export class SeasonEpisodesService {
         if (
           fetched.complete &&
           fetched.refill === undefined &&
-          season.episodeCount !== fetched.episodes.length
+          season.episodeCount !== fetched.episodes.length &&
+          (await this.storeEpisodeCount(season, fetched.episodes.length))
         ) {
-          await this.deps.seasons.updateCatalog(
-            seasonId,
-            { episodeCount: fetched.episodes.length },
-            { expected: season },
-          );
           episodeCountChanged = true;
         }
       }
@@ -348,6 +345,29 @@ export class SeasonEpisodesService {
         ? catalog.episodes
         : numberedEpisodes(season.episodeCount);
     return { season, catalog, episodes, episodeCountChanged };
+  }
+
+  /**
+   * Gives the shared season row the episode count of its complete catalog. When the row changed since it was read,
+   * it is read again and the write is tried once more; a second conflict leaves the count for the next fetch of the
+   * catalog. Returns whether the count was written.
+   */
+  private async storeEpisodeCount(read: Season, count: number): Promise<boolean> {
+    let season: Season | undefined = read;
+    for (let attempt = 0; attempt < 2 && season && season.episodeCount !== count; attempt += 1) {
+      try {
+        await this.deps.seasons.updateCatalog(
+          season.id,
+          { episodeCount: count },
+          { expected: season },
+        );
+        return true;
+      } catch (error) {
+        if (!(error instanceof CatalogConflictError)) throw error;
+        season = await this.deps.seasons.get(read.id);
+      }
+    }
+    return false;
   }
 
   private needsFetch(season: Season, series: Series, stored: SeasonEpisodes | undefined): boolean {

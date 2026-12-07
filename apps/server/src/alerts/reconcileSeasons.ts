@@ -6,6 +6,7 @@ import {
   type SeasonSource,
 } from '@metrack/domain';
 import { emptySeason } from '../media/emptyEntities.js';
+import { CatalogConflictError } from '../storage/CatalogConflictError.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
 import type { ReconcileOrdering } from './ReconcileOrdering.js';
@@ -27,7 +28,9 @@ function addDays(date: string, days: number): string {
  * Seasons without a date are not announced yet and are ignored. When `ordering` says so, the next episode the
  * source announces is stored on the series, numbered by the local season it belongs to when there is one, and
  * cleared when the source announces none. The result says whether a season was created or linked, a premiere date
- * filled in or the next episode changed; storing when the next episode was checked does not count.
+ * filled in or the next episode changed; storing when the next episode was checked does not count. A season whose
+ * row changed since it was read is neither linked nor filled in, and that does not count as a change: the next
+ * check does it.
  */
 export async function reconcileSeasons(
   seriesId: number,
@@ -71,12 +74,9 @@ export async function reconcileSeasons(
   for (const [index, s] of announced.entries()) {
     const match = local.find((l) => l.tmdbSeasonNumber === s.number);
     if (match) {
-      if (match.firstAirDate === null) changed = true;
-      result.push({
-        season: await fillDate(seasons, match, s.airDate),
-        airDate: s.airDate,
-        created: false,
-      });
+      const { season, filled } = await fillDate(seasons, match, s.airDate);
+      if (filled) changed = true;
+      result.push({ season, airDate: s.airDate, created: false });
       linked.add(match.id);
     } else {
       pending.push(index);
@@ -105,16 +105,12 @@ export async function reconcileSeasons(
     const provider = announced[fallback.number];
     if (!season || !provider) continue;
     matchedPending.add(fallback.number);
+    const linkedSeason = await unlessConflicting(() =>
+      seasons.updateCatalog(season.id, { tmdbSeasonNumber: provider.number }, { expected: season }),
+    );
+    if (!linkedSeason) continue;
     changed = true;
-    result.push({
-      season: await seasons.updateCatalog(
-        season.id,
-        { tmdbSeasonNumber: provider.number },
-        { expected: season },
-      ),
-      airDate: provider.airDate,
-      created: false,
-    });
+    result.push({ season: linkedSeason, airDate: provider.airDate, created: false });
   }
 
   const cutoff = addDays(today, -availabilityWindowDays('season'));
@@ -174,8 +170,19 @@ async function fillDate(
   seasons: SeasonRepository,
   season: Season,
   airDate: string,
-): Promise<Season> {
-  return season.firstAirDate === null
-    ? await seasons.updateCatalog(season.id, { firstAirDate: airDate }, { expected: season })
-    : season;
+): Promise<{ season: Season; filled: boolean }> {
+  if (season.firstAirDate !== null) return { season, filled: false };
+  const filled = await unlessConflicting(() =>
+    seasons.updateCatalog(season.id, { firstAirDate: airDate }, { expected: season }),
+  );
+  return filled ? { season: filled, filled: true } : { season, filled: false };
+}
+
+async function unlessConflicting<T>(write: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof CatalogConflictError) return undefined;
+    throw error;
+  }
 }

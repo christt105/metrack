@@ -887,6 +887,48 @@ describe('GET /api/seasons/:id/episodes', () => {
       );
     });
 
+    function renamingFirst(times: number): Partial<SeasonRepository> {
+      let renames = 0;
+      return {
+        updateCatalog: (id, patch, options) => {
+          if (renames < times) {
+            renames += 1;
+            api.db
+              .prepare('UPDATE season SET title = ? WHERE id = ?')
+              .run(`Renamed ${renames}`, id);
+          }
+          return api.seasons.updateCatalog(id, patch, options);
+        },
+      };
+    }
+
+    it('stores the episode count after reading again a season renamed while it was written', async () => {
+      const season = addSeason({ episodeCount: 5 });
+      handlers.set(`/3/tv/${SERIES_TMDB_ID}/season/1`, seasonHandler([tmdbEpisode(11, 1, 'A')]));
+      const service = serviceWith({ seasons: renamingFirst(1) });
+
+      const opened = await scope.run(1, () => service.get(season.id));
+      expect(opened.episodeCountChanged).toBe(true);
+      expect(countOf(season.id)).toEqual({ episode_count: 1 });
+      expect(api.db.prepare('SELECT title FROM season WHERE id = ?').get(season.id)).toEqual({
+        title: 'Renamed 1',
+      });
+    });
+
+    it('still opens the season when its row keeps changing while the episode count is written', async () => {
+      const season = addSeason({ episodeCount: 5 });
+      handlers.set(`/3/tv/${SERIES_TMDB_ID}/season/1`, seasonHandler([tmdbEpisode(11, 1, 'A')]));
+      const service = serviceWith({ seasons: renamingFirst(2) });
+
+      const opened = await scope.run(1, () => service.get(season.id));
+      expect(opened.episodeCountChanged).toBe(false);
+      expect(opened.response.episodes).toHaveLength(1);
+      expect(countOf(season.id)).toEqual({ episode_count: 5 });
+      expect(api.db.prepare('SELECT title FROM season WHERE id = ?').get(season.id)).toEqual({
+        title: 'Renamed 2',
+      });
+    });
+
     it('goes on with the other seasons when the provider fails for one', async () => {
       const first = addSeason({ episodeCount: 1 });
       const second = secondSeason(first.seriesId);
