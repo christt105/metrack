@@ -44,6 +44,20 @@ Every user turns notifications on per device under Settings, Connections, "Relea
 
 The operator's own alerts (failed backups, the connector's runs of failures, Cloudflare usage) also go as Web Push, to the owner only and straight from the process that raises them, not through the Worker ([connector.md](connector.md#operator-alerts)). Users no longer have an ntfy topic: the failures of a user's own sync or vault mirror at home reach them as push notifications too, or are only logged when they have no device.
 
+## Movie premiere dates
+
+TMDB has no "year only" date: a movie without a confirmed premiere carries a placeholder in its general `release_date`. The watcher therefore reads the `release_dates` of each followed movie and keeps two dates apart: the official date (the earliest theatrical or limited release, types 2 and 3, in any country) and the Spanish date (the same, in Spain only). A movie with neither is estimated, and its general date is only a placeholder: the web app shows its year with an "(estimated)" marker, and the day-before and same-day alerts never fire on it. Otherwise the Spanish date, else the official one, drives those alerts and the header and Following rows of the web app.
+
+What was last confirmed lives in columns of the shared `movie` catalog row (`official_date`, `spain_date`, the pending sightings and the time of the last look). The first look at a movie is recorded silently. After that a new value is confirmed only when two consecutive looks see it, because TMDB is edited by its community:
+
+| Alert            | When                                            | Message                          |
+| ---------------- | ----------------------------------------------- | -------------------------------- |
+| `date_announced` | the official date appears on an estimated movie | `Official release date: <date>`  |
+| `date_changed`   | a confirmed official date moves                 | `Release date changed to <date>` |
+| `date_es`        | the Spanish date appears                        | `Release date in Spain: <date>`  |
+
+These are recorded per user in `release_date_alert`, unique per user, movie, kind and date, so a date that moves again alerts again. A change counts for 7 days after it was confirmed, so a user who follows the movie later is not alerted about an old change, and each one is recorded only after it was delivered. The connector reads and writes them through `POST /api/connector/users/{id}/movie-dates` and `POST /api/connector/users/{id}/release-date-alerts`.
+
 ## Cloudflare usage alerts
 
 The home server and the home connector also watch the Cloudflare account usage and alert before a free-plan quota runs out; that is described in [connector.md](connector.md#10-cloudflare-usage-alerts).

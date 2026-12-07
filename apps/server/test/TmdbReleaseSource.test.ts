@@ -108,13 +108,63 @@ describe('TmdbReleaseSource', () => {
       [`${BASE}/movie/2`]: { release_date: '2026-11-05', poster_path: null },
       [`${BASE}/movie/3`]: {},
     });
-    expect((await source.movie(1)).releaseDate).toBe('2026-10-20');
+    expect(await source.movie(1)).toMatchObject({
+      releaseDate: '2026-10-20',
+      officialDate: '2026-09-01',
+      spainDate: '2026-10-20',
+    });
     expect(await source.movie(2)).toEqual({
       posterUrl: null,
       releaseDate: '2026-11-05',
+      officialDate: null,
+      spainDate: null,
       flatrateEs: false,
     });
     expect((await source.movie(3)).releaseDate).toBeNull();
+  });
+
+  it('takes the earliest theatrical date of any country as the official date and ignores other release types', async () => {
+    const { source } = sourceFor({
+      [`${BASE}/movie/911916`]: {
+        release_date: '2027-06-16',
+        release_dates: {
+          results: [
+            {
+              iso_3166_1: 'US',
+              release_dates: [
+                { type: 1, release_date: '2027-05-01T00:00:00.000Z' },
+                { type: 3, release_date: '2027-06-18T00:00:00.000Z' },
+              ],
+            },
+            {
+              iso_3166_1: 'GB',
+              release_dates: [{ type: 2, release_date: '2027-06-17T00:00:00.000Z' }],
+            },
+          ],
+        },
+      },
+      [`${BASE}/movie/2`]: {
+        release_date: '2027-06-16',
+        release_dates: {
+          results: [
+            {
+              iso_3166_1: 'US',
+              release_dates: [{ type: 4, release_date: '2027-08-01T00:00:00.000Z' }],
+            },
+          ],
+        },
+      },
+    });
+    expect(await source.movie(911916)).toMatchObject({
+      releaseDate: '2027-06-17',
+      officialDate: '2027-06-17',
+      spainDate: null,
+    });
+    expect(await source.movie(2)).toMatchObject({
+      releaseDate: '2027-06-16',
+      officialDate: null,
+      spainDate: null,
+    });
   });
 
   it('rejects when TMDB fails', async () => {

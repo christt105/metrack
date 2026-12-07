@@ -7,6 +7,7 @@ import {
   type ConnectorUser,
   type EntityRef,
   type MediaType,
+  type MovieDateState,
   type RefreshResult,
   type SyncPlan,
   readViewings,
@@ -21,6 +22,9 @@ import type { ReconcileSeasonsRequest } from '../alerts/ReconcileSeasonsRequest.
 import type { ReconcileSeasonsResponse } from '../alerts/ReconcileSeasonsResponse.js';
 import { followedSeriesTitles } from '../alerts/followedSeriesTitles.js';
 import { reconcileSeasons } from '../alerts/reconcileSeasons.js';
+import type { ObserveMovieDatesRequest } from '../alerts/ObserveMovieDatesRequest.js';
+import { observeStoredMovieDates } from '../alerts/observeStoredMovieDates.js';
+import type { RecordDateAlertsRequest } from '../alerts/RecordDateAlertsRequest.js';
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
 import type { ReleaseState } from '../alerts/ReleaseState.js';
@@ -111,6 +115,7 @@ export class ConnectorService {
         series: followed(followedSeriesTitles(await series.listFollowed())),
         movies: followed(await movies.listFollowed()),
         alerts: await this.deps.alerts.allKeys(),
+        dateAlerts: await this.deps.dateAlerts.allKeys(),
       };
     });
   }
@@ -135,6 +140,24 @@ export class ConnectorService {
     });
   }
 
+  /**
+   * Applies one look at a movie's premiere dates to its shared catalog entry. The user's content version moves only
+   * when the stored state changed.
+   */
+  observeMovieDates(userId: number, request: ObserveMovieDatesRequest): Promise<MovieDateState> {
+    return this.deps.scope.run(userId, async () => {
+      const result = await observeStoredMovieDates(
+        this.deps.movieDates,
+        request.movieId,
+        request.observed,
+        request.observedAt,
+      );
+      if (!result) throw ApiError.notFound();
+      if (result.changed) await this.deps.versions.bump(userId);
+      return result.state;
+    });
+  }
+
   /** Sends a notification to every device of the user and says whether any push service accepted it. */
   async deliverAlert(userId: number, request: DeliverAlertRequest): Promise<DeliverAlertResponse> {
     const { title, message, imageUrl, url, tag } = request;
@@ -152,6 +175,20 @@ export class ConnectorService {
       let recorded = 0;
       for (const alert of request.alerts) {
         if (await this.deps.alerts.record(alert)) recorded += 1;
+      }
+      return { recorded };
+    });
+  }
+
+  /** Records date alerts the connector delivered. Keys that were recorded before are ignored. */
+  recordDateAlerts(
+    userId: number,
+    request: RecordDateAlertsRequest,
+  ): Promise<RecordAlertsResponse> {
+    return this.deps.scope.run(userId, async () => {
+      let recorded = 0;
+      for (const alert of request.alerts) {
+        if (await this.deps.dateAlerts.record(alert)) recorded += 1;
       }
       return { recorded };
     });

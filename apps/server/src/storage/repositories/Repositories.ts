@@ -9,6 +9,8 @@ import type { MetadataStateRepository } from './MetadataStateRepository.js';
 import type { MovieRuntimeRepository } from './MovieRuntimeRepository.js';
 import type { MovieRepository } from './MovieRepository.js';
 import type { PushSubscriptionRepository } from './PushSubscriptionRepository.js';
+import type { MovieDateRepository } from './MovieDateRepository.js';
+import type { ReleaseDateAlertRepository } from './ReleaseDateAlertRepository.js';
 import type { ReleaseAlertRepository } from './ReleaseAlertRepository.js';
 import type { EpisodeWatchRepository } from './EpisodeWatchRepository.js';
 import type { SeasonCatalogBackfillRepository } from './SeasonCatalogBackfillRepository.js';
@@ -34,6 +36,8 @@ export interface Repositories {
   gameArtwork: GameArtworkRepository;
   steamLibrary: SteamLibraryRepository;
   movieRuntimes: MovieRuntimeRepository;
+  movieDates: MovieDateRepository;
+  releaseDateAlerts: ReleaseDateAlertRepository;
   seasonEpisodes: SeasonEpisodesRepository;
   seasonCatalogBackfill: SeasonCatalogBackfillRepository;
   seasonFiller: SeasonFillerRepository;

@@ -227,6 +227,15 @@ export type { NextEpisode } from './alerts/NextEpisode.js';
 export type { WatchlistEntry } from './alerts/WatchlistEntry.js';
 export { availabilityWindowDays } from './alerts/availabilityWindowDays.js';
 export { planReleaseAlerts } from './alerts/planReleaseAlerts.js';
+export { DATE_ALERT_KINDS } from './alerts/DateAlertKind.js';
+export type { DateAlertKind } from './alerts/DateAlertKind.js';
+export type { DateAlertKey } from './alerts/DateAlertKey.js';
+export type { MovieDateEventKind } from './alerts/MovieDateEventKind.js';
+export type { MovieDateObservation } from './alerts/MovieDateObservation.js';
+export type { MovieDateState } from './alerts/MovieDateState.js';
+export { emptyMovieDateState } from './alerts/emptyMovieDateState.js';
+export { observeMovieDates } from './alerts/observeMovieDates.js';
+export { DATE_ALERT_WINDOW_DAYS, planMovieDateAlerts } from './alerts/planMovieDateAlerts.js';
 export {
   checkIntervalMinutes,
   FREQUENT_CHECK_MINUTES,

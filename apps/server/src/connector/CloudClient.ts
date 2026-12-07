@@ -4,11 +4,14 @@ import type {
   ConnectorSyncState,
   ConnectorUser,
   EntityRef,
+  MovieDateState,
   RefreshResult,
 } from '@metrack/domain';
 import type { AlertUser } from '../alerts/AlertUser.js';
 import type { DeliverAlertRequest } from '../alerts/DeliverAlertRequest.js';
 import type { DeliverAlertResponse } from '../alerts/DeliverAlertResponse.js';
+import type { ObserveMovieDatesRequest } from '../alerts/ObserveMovieDatesRequest.js';
+import type { RecordDateAlertsRequest } from '../alerts/RecordDateAlertsRequest.js';
 import type { ReconcileSeasonsRequest } from '../alerts/ReconcileSeasonsRequest.js';
 import type { ReconcileSeasonsResponse } from '../alerts/ReconcileSeasonsResponse.js';
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
@@ -72,6 +75,14 @@ export class CloudClient {
 
   recordAlerts(userId: number, body: RecordAlertsRequest): Promise<RecordAlertsResponse> {
     return this.request('POST', `/users/${userId}/release-alerts`, body);
+  }
+
+  observeMovieDates(userId: number, body: ObserveMovieDatesRequest): Promise<MovieDateState> {
+    return this.request('POST', `/users/${userId}/movie-dates`, body);
+  }
+
+  recordDateAlerts(userId: number, body: RecordDateAlertsRequest): Promise<RecordAlertsResponse> {
+    return this.request('POST', `/users/${userId}/release-date-alerts`, body);
   }
 
   catchUpSeasonCatalogs(): Promise<CatchUpBatch> {

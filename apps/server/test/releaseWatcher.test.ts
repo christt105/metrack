@@ -5,6 +5,8 @@ import { ReleaseWatcher } from '../src/alerts/ReleaseWatcher.js';
 import { ReleaseWatchScheduler } from '../src/alerts/ReleaseWatchScheduler.js';
 import type { SeriesRelease } from '../src/alerts/SeriesRelease.js';
 import { emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
+import { SqliteMovieDateRepository } from '../src/storage/sqlite/SqliteMovieDateRepository.js';
+import { SqliteReleaseDateAlertRepository } from '../src/storage/sqlite/SqliteReleaseDateAlertRepository.js';
 import { SqliteMovieRepository } from '../src/storage/sqlite/SqliteMovieRepository.js';
 import type { MovieRepository } from '../src/storage/repositories/MovieRepository.js';
 import { SqliteReleaseAlertRepository } from '../src/storage/sqlite/SqliteReleaseAlertRepository.js';
@@ -61,7 +63,15 @@ describe('ReleaseWatcher', () => {
     notifier = new RecordingNotifier();
     clock = new Date('2026-10-22T09:00:00Z');
     watcher = new ReleaseWatcher({
-      store: new HomeReleaseStore({ movies, series, seasons, alerts, now: () => clock }),
+      store: new HomeReleaseStore({
+        movies,
+        series,
+        seasons,
+        alerts,
+        movieDates: new SqliteMovieDateRepository(db),
+        dateAlerts: new SqliteReleaseDateAlertRepository(db, OWNER_SCOPE),
+        now: () => clock,
+      }),
       source,
       notifier,
       logger,
@@ -353,6 +363,8 @@ describe('ReleaseWatcher', () => {
     source.moviesById.set(5, {
       posterUrl: null,
       releaseDate: '2026-10-23',
+      officialDate: '2026-10-23',
+      spainDate: '2026-10-23',
       flatrateEs: false,
     });
     source.seriesById.clear();
@@ -399,7 +411,13 @@ describe('ReleaseWatcher', () => {
 
   it('does not resend delivered alerts while another one keeps failing', async () => {
     await movies.create({ ...emptyMovie(), tmdbId: 5, title: 'Heat 2', follow: true });
-    source.moviesById.set(5, { posterUrl: null, releaseDate: '2026-10-23', flatrateEs: false });
+    source.moviesById.set(5, {
+      posterUrl: null,
+      releaseDate: '2026-10-23',
+      officialDate: '2026-10-23',
+      spainDate: '2026-10-23',
+      flatrateEs: false,
+    });
     notifier.fails = (n) => n.title === 'Heat 2';
     expect(await watcher.tick()).toMatchObject({ alertsSent: 1, failures: 1 });
     at('2026-10-22T09:31:00Z');

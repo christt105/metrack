@@ -54,7 +54,16 @@ function payloadFor(method: string, path: string): unknown {
       },
     };
   }
-  if (path.endsWith('/release-alerts')) return { alerts: [] };
+  if (path.endsWith('/release-alerts') || path.endsWith('/release-date-alerts')) {
+    return { alerts: [] };
+  }
+  if (path.endsWith('/movie-dates')) {
+    return {
+      movieId: 1,
+      observed: { officialDate: null, spainDate: null },
+      observedAt: '2026-12-07T09:00:00Z',
+    };
+  }
   if (path === '/api/connector/users/:id/push') return { title: 'Hijack', message: 'x' };
   if (path === '/api/series/:id') return { title: 'Hijacked' };
   if (method === 'PATCH') return { rating: 1 };

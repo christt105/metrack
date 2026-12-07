@@ -49,6 +49,12 @@ function movieFromRow(row: Row): Movie {
     title: String(row.title),
     originalTitle: text(row.original_title),
     releaseDate: text(row.release_date),
+    officialReleaseDate: text(row.official_date),
+    spainReleaseDate: text(row.spain_date),
+    releaseDateEstimated:
+      row.dates_checked_at !== null &&
+      row.dates_checked_at !== undefined &&
+      row.official_date === null,
     overview: text(row.overview),
     genres: parseList(row.genres),
     cast: parseList(row.cast_members),

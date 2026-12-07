@@ -102,6 +102,8 @@ export async function connectorHarness(
       applier: new SyncApplier(repositories.transactions, targets),
       versions,
       alerts: repositories.releaseAlerts,
+      movieDates: repositories.movieDates,
+      dateAlerts: repositories.releaseDateAlerts,
       subscriptions: repositories.pushSubscriptions,
       notifierFor: push.notifierFor,
       scope,

@@ -1,4 +1,5 @@
-import type { AlertKey } from '@metrack/domain';
+import type { AlertKey, DateAlertKey, MovieDateObservation, MovieDateState } from '@metrack/domain';
+import type { NewReleaseDateAlert } from '../storage/repositories/NewReleaseDateAlert.js';
 import type { NewReleaseAlert } from '../storage/repositories/NewReleaseAlert.js';
 import type { AlertSubject } from './AlertSubject.js';
 import type { FollowedTitle } from './FollowedTitle.js';
@@ -29,4 +30,14 @@ export interface ReleaseStore {
   sentAlerts(subjects: readonly AlertSubject[]): Promise<AlertKey[]>;
   /** Records an alert that was delivered. Recording the same key twice is harmless. */
   recordAlert(alert: NewReleaseAlert): Promise<void>;
+  /** Applies one look at a movie to what was confirmed about its dates and returns the new state. */
+  observeMovieDates(
+    movieId: number,
+    observed: MovieDateObservation,
+    at: string,
+  ): Promise<MovieDateState>;
+  /** The date alert keys already recorded for this movie. */
+  sentDateAlerts(movieId: number): Promise<DateAlertKey[]>;
+  /** Records a date alert that was delivered. Recording the same key twice is harmless. */
+  recordDateAlert(alert: NewReleaseDateAlert): Promise<void>;
 }

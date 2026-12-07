@@ -1,4 +1,6 @@
-import type { AlertKey } from '@metrack/domain';
+import type { AlertKey, DateAlertKey, MovieDateObservation, MovieDateState } from '@metrack/domain';
+import type { NewReleaseDateAlert } from '../storage/repositories/NewReleaseDateAlert.js';
+import { observeStoredMovieDates } from './observeStoredMovieDates.js';
 import type { NewReleaseAlert } from '../storage/repositories/NewReleaseAlert.js';
 import type { AlertSubject } from './AlertSubject.js';
 import type { FollowedTitle } from './FollowedTitle.js';
@@ -54,5 +56,25 @@ export class HomeReleaseStore implements ReleaseStore {
 
   async recordAlert(alert: NewReleaseAlert): Promise<void> {
     await this.deps.alerts.record(alert);
+  }
+
+  async observeMovieDates(
+    movieId: number,
+    observed: MovieDateObservation,
+    at: string,
+  ): Promise<MovieDateState> {
+    const result = await observeStoredMovieDates(this.deps.movieDates, movieId, observed, at);
+    if (!result) throw new Error(`movie ${movieId} not found`);
+    return result.state;
+  }
+
+  async sentDateAlerts(movieId: number): Promise<DateAlertKey[]> {
+    return (await this.deps.dateAlerts.allKeys()).filter(
+      (key) => key.subjectType === 'movie' && key.subjectId === movieId,
+    );
+  }
+
+  async recordDateAlert(alert: NewReleaseDateAlert): Promise<void> {
+    await this.deps.dateAlerts.record(alert);
   }
 }

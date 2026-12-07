@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { imageRef } from '../src/images/imageRef.js';
 import { emptyBook, emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
+import { emptyMovieDateState } from '@metrack/domain';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
 import { FixedUserScope } from '../src/users/FixedUserScope.js';
 import { createD1Backend } from './support/d1Backend.js';
@@ -219,6 +220,18 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.releaseAlerts.keysFor('movie', movie.id);
   await owner.releaseAlerts.allKeys();
   await owner.releaseAlerts.list();
+  await owner.movieDates.get(movie.id);
+  await owner.movieDates.save(movie.id, emptyMovieDateState());
+  await owner.releaseDateAlerts.record({
+    subjectType: 'movie',
+    subjectId: movie.id,
+    kind: 'date_announced',
+    releaseDate: '2027-06-18',
+    title: 't',
+    message: 'm',
+    sentAt: 'now',
+  });
+  await owner.releaseDateAlerts.allKeys();
 
   await owner.pushSubscriptions.save({
     endpoint: 'https://push.example/a',

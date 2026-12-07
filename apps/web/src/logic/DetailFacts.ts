@@ -1,6 +1,10 @@
 /** The read-only facts the header of a detail page shows. */
 export interface DetailFacts {
   year: string | null;
+  /** The full premiere date of a movie that is not out yet and has a Spanish or official date. */
+  premiere: string | null;
+  /** A movie that is not out yet whose only date is a provider's placeholder, so only its year is certain. */
+  dateEstimated: boolean;
   originalTitle: string | null;
   overview: string | null;
   genres: string[];

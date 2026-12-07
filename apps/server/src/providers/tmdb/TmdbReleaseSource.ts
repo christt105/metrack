@@ -1,7 +1,12 @@
 import type { MovieRelease } from '../../alerts/MovieRelease.js';
 import type { ReleaseSource } from '../../alerts/ReleaseSource.js';
 import type { SeriesRelease } from '../../alerts/SeriesRelease.js';
-import { hasFlatrateInSpain, movieReleaseDate } from './mapRelease.js';
+import {
+  hasFlatrateInSpain,
+  movieOfficialDate,
+  movieReleaseDate,
+  movieSpainDate,
+} from './mapRelease.js';
 import { groupEpisodePosition } from './groupEpisodePosition.js';
 import { mapGroupSeasons } from './mapGroupSeasons.js';
 import { emptyToNull } from './mapTitle.js';
@@ -94,6 +99,8 @@ export class TmdbReleaseSource implements ReleaseSource {
     return {
       posterUrl: posterUrl(response.poster_path),
       releaseDate: movieReleaseDate(response),
+      officialDate: movieOfficialDate(response),
+      spainDate: movieSpainDate(response),
       flatrateEs: hasFlatrateInSpain(response),
     };
   }

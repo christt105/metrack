@@ -328,7 +328,12 @@ describe('per-user release alerts', () => {
         const notifier = new RecordingNotifier();
         notifiers.set(userId, notifier);
         return new ReleaseWatcher({
-          store: new HomeReleaseStore({ ...repos, alerts: repos.releaseAlerts }),
+          store: new HomeReleaseStore({
+            ...repos,
+            alerts: repos.releaseAlerts,
+            movieDates: repos.movieDates,
+            dateAlerts: repos.releaseDateAlerts,
+          }),
           source,
           notifier,
           logger: jobs.logger(userId),

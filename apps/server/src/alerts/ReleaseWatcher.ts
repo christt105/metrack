@@ -1,12 +1,15 @@
 import {
   checkIntervalMinutes,
+  planMovieDateAlerts,
   planReleaseAlerts,
   type AlertCandidate,
   type AlertKey,
+  type MovieDateState,
   type AlertSubjectType,
 } from '@metrack/domain';
 import { readClock } from './readClock.js';
-import { releaseAlertText } from './releaseAlertText.js';
+import { releaseAlertText, releaseDateAlertText } from './releaseAlertText.js';
+import type { FollowedTitle } from './FollowedTitle.js';
 import type { ReleaseWatcherDeps } from './ReleaseWatcherDeps.js';
 import type { WatchSummary } from './WatchSummary.js';
 
@@ -80,6 +83,12 @@ export class ReleaseWatcher {
       if (movie.tmdbId === null) continue;
       await this.check(`movie:${movie.id}`, now, summary, async () => {
         const release = await this.deps.source.movie(movie.tmdbId as number);
+        const dates = await this.deps.store.observeMovieDates(
+          movie.id,
+          { officialDate: release.officialDate, spainDate: release.spainDate },
+          now.toISOString(),
+        );
+        await this.dispatchDates(movie, dates, release.posterUrl, now, summary);
         const subjects: Subject[] = [
           {
             title: movie.title,
@@ -88,6 +97,7 @@ export class ReleaseWatcher {
               subjectId: movie.id,
               releaseDate: release.releaseDate,
               flatrateEs: release.flatrateEs,
+              estimated: release.officialDate === null,
             },
           },
         ];
@@ -164,6 +174,45 @@ export class ReleaseWatcher {
     }
     if (undelivered > 0) {
       throw new Error(`${undelivered} alert(s) could not be delivered`);
+    }
+  }
+
+  private async dispatchDates(
+    movie: FollowedTitle,
+    dates: MovieDateState,
+    posterUrl: string | null,
+    now: Date,
+    summary: WatchSummary,
+  ): Promise<void> {
+    const due = planMovieDateAlerts(
+      movie.id,
+      dates,
+      await this.deps.store.sentDateAlerts(movie.id),
+      now.toISOString(),
+    );
+    let undelivered = 0;
+    for (const key of due) {
+      const message = releaseDateAlertText(key.kind, key.releaseDate);
+      const delivered = await this.deps.notifier.notify(movie.title, message, {
+        priority: 'default',
+        url: `/movies/${movie.id}`,
+        tag: `movie-${movie.id}-${key.kind}-${key.releaseDate}`,
+        ...(posterUrl === null ? {} : { imageUrl: posterUrl }),
+      });
+      if (!delivered) {
+        undelivered += 1;
+        continue;
+      }
+      await this.deps.store.recordDateAlert({
+        ...key,
+        title: movie.title,
+        message,
+        sentAt: now.toISOString(),
+      });
+      summary.alertsSent += 1;
+    }
+    if (undelivered > 0) {
+      throw new Error(`${undelivered} date alert(s) could not be delivered`);
     }
   }
 
