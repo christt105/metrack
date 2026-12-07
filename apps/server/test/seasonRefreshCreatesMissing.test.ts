@@ -192,7 +192,7 @@ describe.each(backends)('$name refresh creates the missing seasons', (backend) =
       a,
     );
 
-    expect(result.map((r) => [r.season.number, r.created])).toEqual([[2, false]]);
+    expect(result.seasons.map((r) => [r.season.number, r.created])).toEqual([[2, false]]);
     expect(await count('season')).toBe(before);
   });
 });

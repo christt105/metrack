@@ -34,13 +34,14 @@ export class HomeReleaseStore implements ReleaseStore {
     return this.deps.movies.listFollowed();
   }
 
-  reconcileSeasons(
+  async reconcileSeasons(
     seriesId: number,
     release: SeriesRelease,
     today: string,
     ordering: ReconcileOrdering,
   ): Promise<ReconciledSeason[]> {
-    return reconcileSeasons(seriesId, release, today, ordering, this.deps, this.deps.now);
+    return (await reconcileSeasons(seriesId, release, today, ordering, this.deps, this.deps.now))
+      .seasons;
   }
 
   async sentAlerts(subjects: readonly AlertSubject[]): Promise<AlertKey[]> {

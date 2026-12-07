@@ -115,23 +115,23 @@ export class ConnectorService {
     });
   }
 
-  /** Links and creates the seasons a series' release data announces, as `reconcileSeasons` does at home. */
+  /**
+   * Links and creates the seasons a series' release data announces, as `reconcileSeasons` does at home. The user's
+   * content version moves only when a stored row changed.
+   */
   reconcile(userId: number, request: ReconcileSeasonsRequest): Promise<ReconcileSeasonsResponse> {
     return this.deps.scope.run(userId, async () => {
       const stored = await this.deps.targets.series.get(request.seriesId);
       if (!stored) throw ApiError.notFound();
-      try {
-        const seasons = await reconcileSeasons(
-          request.seriesId,
-          request.release,
-          request.today,
-          { episodeGroup: stored.entryTmdbEpisodeGroup ?? null, updatesNextEpisode: true },
-          this.deps.targets,
-        );
-        return { seasons };
-      } finally {
-        await this.deps.versions.bump(userId);
-      }
+      const { seasons, changed } = await reconcileSeasons(
+        request.seriesId,
+        request.release,
+        request.today,
+        { episodeGroup: stored.entryTmdbEpisodeGroup ?? null, updatesNextEpisode: true },
+        this.deps.targets,
+      );
+      if (changed) await this.deps.versions.bump(userId);
+      return { seasons };
     });
   }
 
@@ -202,6 +202,7 @@ export class ConnectorService {
     return job.runCatchUp(CATCH_UP_LIMITS.steamAchievements);
   }
 
+  /** Fetches the metadata of one title. The user's content version moves only when a stored field changed. */
   refresh(userId: number, type: MediaType, id: number, pinStored = true): Promise<RefreshResult> {
     const { metadata, editor, versions, scope } = this.deps;
     if (!metadata?.supports(type)) {
@@ -213,13 +214,14 @@ export class ConnectorService {
     return scope.run(userId, async () => {
       const collection = COLLECTIONS.find((c) => MEDIA_TYPE_OF_COLLECTION[c] === type);
       if (editor && collection) await editor.require(collection, id);
+      let result: RefreshResult;
       try {
-        return await metadata.refresh(type, id, true, { pinStored });
+        result = await metadata.refresh(type, id, true, { pinStored });
       } catch {
         throw ApiError.notFound();
-      } finally {
-        await versions.bump(userId);
       }
+      if (result.outcome === 'updated' && result.fields.length > 0) await versions.bump(userId);
+      return result;
     });
   }
 }
