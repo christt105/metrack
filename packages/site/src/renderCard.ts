@@ -14,7 +14,7 @@ const pipe = (values: string[]): string => escapeHtml(values.join('|').toLowerCa
 
 /**
  * A cover card. `date` is the day shown under a finished title, which for a rewatch is the rewatch's;
- * without one the release date is shown.
+ * without one the release date is shown. A series with seasons, which has no status of its own, shows how many it has.
  */
 export function renderCard(library: Library, entry: PublicEntry, date: string | null): string {
   const { handle, messages } = library;
@@ -40,11 +40,17 @@ export function renderCard(library: Library, entry: PublicEntry, date: string | 
       : `<span class="card-rating ${ratingClass(entry.rating)}" title="${escapeHtml(rating.label)}">${icon(rating.icon, 16)}</span>`,
     marks === '' ? '' : `<span class="card-marks">${marks}</span>`,
   ].join('');
+  const seasons =
+    entry.kind === 'series'
+      ? library.seasons.filter((season) => season.seriesId === entry.id).length
+      : 0;
   const caption =
-    status === 'finished'
-      ? shownDate === null
-        ? ''
-        : formatDate(shownDate, messages)
-      : (messages.statusLabels[status] ?? '');
+    seasons > 0
+      ? messages.card.seasonCount(seasons)
+      : status === 'finished'
+        ? shownDate === null
+          ? ''
+          : formatDate(shownDate, messages)
+        : (messages.statusLabels[status] ?? '');
   return `<article class="card" data-title="${escapeHtml(entry.title.toLowerCase())}" data-year="${year}" data-type="${type}" data-status="${status}" data-rating="${entry.rating ?? ''}" data-genres="${pipe(entry.genres)}" data-tags="${pipe(entry.tags)}" data-platforms="${pipe(entry.platforms)}"><a class="card-link" href="${href}"><div class="card-poster"><img src="${escapeHtml(coverSrc(entry.cover, handle, 'thumb'))}" alt="" loading="lazy" decoding="async" width="300" height="450">${badges}</div><h3 class="card-title">${escapeHtml(entry.title)}</h3><p class="card-caption">${escapeHtml(caption)}</p></a></article>`;
 }
