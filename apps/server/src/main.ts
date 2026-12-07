@@ -64,6 +64,7 @@ import { SyncApplier } from './sync/SyncApplier.js';
 import { WebhookSecret } from './api/WebhookSecret.js';
 import { openDatabase } from './storage/sqlite/openDatabase.js';
 import { createSqliteRepositories } from './storage/sqlite/createSqliteRepositories.js';
+import { SqliteCatalogVersion } from './storage/sqlite/SqliteCatalogVersion.js';
 import { WrappedService } from './wrapped/WrappedService.js';
 
 const config = loadConfig(process.env);
@@ -196,7 +197,7 @@ const siteSources = {
   episodeWatches: repositories.episodeWatches,
 };
 
-const contentVersions = new MemoryContentVersions();
+const contentVersions = new MemoryContentVersions(new SqliteCatalogVersion(db));
 
 const { config: syncConfig, missing: syncMissing } = loadSyncConfig(process.env);
 const jellystatPool = syncConfig ? openJellystatPool(syncConfig.jellystat, logger) : undefined;

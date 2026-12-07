@@ -68,7 +68,7 @@ export function registerMediaRoutes(
       const etag = await mediaListEtag(
         list.appVersion,
         request.user.id,
-        await list.versions.global(),
+        await list.versions.library(request.user.id),
         request.query,
       );
       const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };

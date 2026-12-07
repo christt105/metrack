@@ -6,6 +6,7 @@ import { SeasonCacheChecker } from '../src/seasons/SeasonCacheChecker.js';
 import { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
 import { SeriesWatchTracker } from '../src/seasons/SeriesWatchTracker.js';
 import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
+import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 import { createSqliteRepositories } from '../src/storage/sqlite/createSqliteRepositories.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
@@ -23,7 +24,7 @@ const byHeader: Authenticator = {
 const fetchFn = (async () => new Response('missing', { status: 404 })) as FetchFn;
 
 beforeEach(async () => {
-  versions = new MemoryContentVersions();
+  versions = new MemoryContentVersions(NO_CATALOG_VERSION);
   scope = new AsyncUserScope();
   api = await createTestApi(fetchFn, { scope, authenticator: byHeader, contentVersions: versions });
   users = new SqliteUserRepository(api.db);
