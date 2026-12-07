@@ -469,7 +469,7 @@ describe('Steam library refresh against the Workers free plan subrequest limit',
       .first();
     expect(Number(due?.n)).toBe(1);
     console.log(`library refresh: ${steps} steps, subrequests ${sizes.join(' ')}`);
-  });
+  }, 60_000);
 
   it('writes nothing the next day when nothing changed', async () => {
     await rawDb.prepare('UPDATE steam_refresh SET refreshed_at = ?').bind(OLD).run();

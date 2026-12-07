@@ -17,6 +17,7 @@ import type { JellyfinItem } from '../src/sync/jellyfin/JellyfinItem.js';
 import { JellyfinLibrarySource } from '../src/sync/jellyfin/JellyfinLibrarySource.js';
 import { PostgresPlaybackSource } from '../src/sync/jellystat/PostgresPlaybackSource.js';
 import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
+import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 import { createSyncQueue } from '../src/sync/createSyncQueue.js';
 import { loadSyncConfig } from '../src/sync/loadSyncConfig.js';
 import { JobQueue } from '../src/jobs/JobQueue.js';
@@ -706,7 +707,7 @@ describe('SyncService', () => {
     };
     const notifier = { notify: async () => true };
     const published = new JobQueue(async () => 'published', notifier, logger, scheduler);
-    const versions = new MemoryContentVersions();
+    const versions = new MemoryContentVersions(NO_CATALOG_VERSION);
     const queue = createSyncQueue({
       services: t.services,
       userId: OWNER_ID,

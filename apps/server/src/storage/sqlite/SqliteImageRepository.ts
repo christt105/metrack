@@ -3,6 +3,7 @@ import { IMAGE_COLUMNS } from '../../images/imageColumns.js';
 import { imageRef } from '../../images/imageRef.js';
 import type { StoredImage } from '../../images/StoredImage.js';
 import type { ImageRepository } from '../repositories/ImageRepository.js';
+import { BUMP_CATALOG_VERSION } from '../mapping/catalogVersionSql.js';
 import { imageFromRow } from '../mapping/imageFromRow.js';
 import {
   catalogShowsSql,
@@ -76,15 +77,22 @@ export class SqliteImageRepository implements ImageRepository {
 
   async delete(hash: string): Promise<void> {
     const ref = imageRef(hash);
+    let changes = 0;
     for (const { table, column } of IMAGE_COLUMNS) {
-      this.db.prepare(`UPDATE ${table} SET ${column} = NULL WHERE ${column} = ?`).run(ref);
-      this.db
-        .prepare(
-          `UPDATE ${table}_entry SET overrides = json_set(overrides, '$.${column}', NULL)
+      changes += Number(
+        this.db.prepare(`UPDATE ${table} SET ${column} = NULL WHERE ${column} = ?`).run(ref)
+          .changes,
+      );
+      changes += Number(
+        this.db
+          .prepare(
+            `UPDATE ${table}_entry SET overrides = json_set(overrides, '$.${column}', NULL)
            WHERE json_extract(overrides, '$.${column}') = ?`,
-        )
-        .run(ref);
+          )
+          .run(ref).changes,
+      );
     }
+    if (changes > 0) this.db.prepare(BUMP_CATALOG_VERSION.sql).run();
     this.db.prepare('DELETE FROM image_owner WHERE hash = ?').run(hash);
     this.db.prepare('DELETE FROM image_source WHERE hash = ?').run(hash);
     this.db.prepare('DELETE FROM image WHERE hash = ?').run(hash);

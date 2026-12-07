@@ -3,6 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import { createWorkerApp } from '../src/worker/createWorkerApp.js';
+import type { D1Database } from '../src/storage/d1/D1Database.js';
+import { D1VideogameRepository } from '../src/storage/d1/D1VideogameRepository.js';
+import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
 
 const BASE = 'http://localhost';
@@ -75,6 +78,20 @@ const list = (secret: string, query = '', headers: Record<string, string> = {}) 
   });
 const etagOf = async (secret: string, query = ''): Promise<string> =>
   (await list(secret, query)).headers.get('etag') ?? '';
+const firstItemOf = async (secret: string): Promise<{ id: number }> => {
+  const { items } = (await (await list(secret)).json()) as { items: { id: number }[] };
+  const [first] = items;
+  if (!first) throw new Error('The list is empty');
+  return first;
+};
+const catalogVersion = async (): Promise<number> =>
+  Number(
+    (
+      await DB.prepare('SELECT version FROM catalog_version WHERE id = 1').first<{
+        version: number;
+      }>()
+    )?.version ?? 0,
+  );
 const write = (secret: string, method: string, path: string, body?: unknown) =>
   app.request(`${BASE}${path}`, {
     method,
@@ -99,17 +116,49 @@ describe('GET /api/media validator', () => {
     expect(await etagOf(OWNER)).toBe(after);
   });
 
-  it('changes when another user writes', async () => {
+  it('stays the same when another user writes their own data', async () => {
     const before = await etagOf(OWNER);
     expect((await write(OTHER, 'POST', '/api/games', { title: 'Theirs' })).status).toBe(201);
-    expect(await etagOf(OWNER)).not.toBe(before);
+    const { id } = await firstItemOf(OTHER);
+    expect((await write(OTHER, 'PATCH', `/api/games/${id}`, { status: 'completed' })).status).toBe(
+      200,
+    );
+    expect(await etagOf(OWNER)).toBe(before);
   });
 
-  it('changes when a user is deleted', async () => {
+  it('stays the same when another user is deleted', async () => {
     const before = await etagOf(OWNER);
     await DB.prepare('DELETE FROM api_token WHERE user_id = 2').run();
     await DB.prepare('DELETE FROM user WHERE id = 2').run();
-    expect(await etagOf(OWNER)).not.toBe(before);
+    expect(await etagOf(OWNER)).toBe(before);
+  });
+
+  it('changes when a catalog row the user holds changes, and only then', async () => {
+    const scope = new AsyncUserScope();
+    const games = new D1VideogameRepository(DB as unknown as D1Database, scope);
+    expect((await write(OWNER, 'POST', '/api/games', { title: 'Shared', igdbId: 77 })).status).toBe(
+      201,
+    );
+    expect((await write(OTHER, 'POST', '/api/games', { title: 'Shared', igdbId: 77 })).status).toBe(
+      201,
+    );
+    const { id } = await firstItemOf(OTHER);
+    const before = await etagOf(OTHER);
+    const catalogBefore = await catalogVersion();
+
+    await scope.run(1, () => games.updateCatalog(id, { title: 'Shared' }));
+    expect(await catalogVersion()).toBe(catalogBefore);
+    expect(await etagOf(OTHER)).toBe(before);
+
+    await scope.run(1, () => games.updateCatalog(id, { title: 'Renamed' }));
+    expect(await catalogVersion()).toBe(catalogBefore + 1);
+    const after = await etagOf(OTHER);
+    expect(after).not.toBe(before);
+    const fresh = await list(OTHER, '', { 'if-none-match': before });
+    expect(fresh.status).toBe(200);
+    expect(((await fresh.json()) as { items: { title: string }[] }).items[0]?.title).toBe(
+      'Renamed',
+    );
   });
 
   it('differs per user and per filter, but not per parameter order', async () => {
@@ -185,6 +234,6 @@ describe('GET /api/media conditional requests', () => {
     queries = [];
     expect((await list(OWNER, '', { 'if-none-match': etag })).status).toBe(304);
     expect(queries.filter((sql) => /\b(movie|series|season|game|book)\b/.test(sql))).toEqual([]);
-    expect(queries.some((sql) => sql.includes('SUM(content_version)'))).toBe(true);
+    expect(queries.some((sql) => sql.includes('catalog_version'))).toBe(true);
   });
 });

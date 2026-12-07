@@ -6,11 +6,12 @@ import {
   LIST_PENDING_ARTWORK_SQL,
   MARK_ARTWORK_PENDING_SQL,
 } from '../mapping/gameArtworkSql.js';
+import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
 import { pendingArtworkFromRow } from '../mapping/pendingArtworkFromRow.js';
 import type { GameArtworkRepository } from '../repositories/GameArtworkRepository.js';
 import type { PendingGameArtwork } from '../repositories/PendingGameArtwork.js';
 import type { D1Database } from './D1Database.js';
-import { execute, queryAll } from './d1Query.js';
+import { execute, queryAll, statement } from './d1Query.js';
 
 export class D1GameArtworkRepository implements GameArtworkRepository {
   constructor(private readonly db: D1Database) {}
@@ -39,13 +40,19 @@ export class D1GameArtworkRepository implements GameArtworkRepository {
     id: number,
     artwork: { cover: string | null; banner: string | null; steamGridDbId: number | null },
   ): Promise<void> {
-    await execute(
-      this.db,
-      COMPLETE_ARTWORK_SQL,
-      artwork.cover,
-      artwork.banner,
-      artwork.steamGridDbId,
-      id,
-    );
+    const bump = bumpCatalogVersionIfRowChanges('videogame', id, {
+      cover: artwork.cover,
+      banner: artwork.banner,
+      steamgriddb_id: artwork.steamGridDbId,
+    });
+    await this.db.batch([
+      ...(bump ? [statement(this.db, bump.sql, bump.params)] : []),
+      statement(this.db, COMPLETE_ARTWORK_SQL, [
+        artwork.cover,
+        artwork.banner,
+        artwork.steamGridDbId,
+        id,
+      ]),
+    ]);
   }
 }

@@ -16,10 +16,12 @@ import {
   selectEntries,
   selectMedia,
 } from '../mapping/mediaTableSql.js';
+import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
 import { pinnedCatalogValues } from '../mapping/pinnedCatalogValues.js';
 import {
   assignments,
   changedColumns,
+  changedValues,
   ownedCatalog,
   omitUnchangedOrdering,
   parseOverrides,
@@ -259,10 +261,15 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
+    const changed = changedValues(before, catalog);
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
     this.atomically(() => {
-      this.db
-        .prepare(`UPDATE ${this.table} SET ${assignments(catalog)} WHERE id = ?`)
-        .run(...Object.values(catalog), id);
+      if (bump) this.db.prepare(bump.sql).run(...bump.params);
+      if (Object.keys(changed).length > 0) {
+        this.db
+          .prepare(`UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`)
+          .run(...Object.values(changed), id);
+      }
       this.db
         .prepare(
           `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?

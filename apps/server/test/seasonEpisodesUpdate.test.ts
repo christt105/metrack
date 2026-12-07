@@ -3,6 +3,7 @@ import type { EpisodeOperation, SeasonEpisodesUpdateResponse } from '@metrack/do
 import type { Authenticator } from '../src/auth/Authenticator.js';
 import type { FetchFn } from '../src/http/FetchFn.js';
 import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
+import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
@@ -18,7 +19,7 @@ const byHeader: Authenticator = {
 const fetchFn = (async () => new Response('missing', { status: 404 })) as FetchFn;
 
 beforeEach(async () => {
-  versions = new MemoryContentVersions();
+  versions = new MemoryContentVersions(NO_CATALOG_VERSION);
   api = await createTestApi(fetchFn, {
     scope: new AsyncUserScope(),
     authenticator: byHeader,

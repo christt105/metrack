@@ -3,6 +3,7 @@ import type { SeasonEpisodesResponse } from '@metrack/domain';
 import type { Authenticator } from '../src/auth/Authenticator.js';
 import type { FetchFn } from '../src/http/FetchFn.js';
 import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
+import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { SeasonEpisodesService } from '../src/seasons/SeasonEpisodesService.js';
@@ -62,7 +63,7 @@ function tooLarge(): Handler {
 beforeEach(async () => {
   handlers = new Map();
   calls = [];
-  versions = new MemoryContentVersions();
+  versions = new MemoryContentVersions(NO_CATALOG_VERSION);
   scope = new AsyncUserScope();
   api = await createTestApi(fetchFn, {
     scope,
@@ -292,13 +293,13 @@ describe('GET /api/seasons/:id/episodes', () => {
       `/3/tv/${SERIES_TMDB_ID}/season/1`,
       seasonHandler([tmdbEpisode(11, 1, 'A'), tmdbEpisode(12, 2, 'B')]),
     );
-    const before = await versions.global();
+    const before = await versions.current(1);
     await episodes(owner, season.id);
     expect(countOf(season.id)).toEqual({ episode_count: 2 });
-    const changed = await versions.global();
-    expect(changed.total).toBe(before.total + 1);
+    const changed = await versions.current(1);
+    expect(changed).toBe(before + 1);
     await episodes(owner, season.id);
-    expect(await versions.global()).toEqual(changed);
+    expect(await versions.current(1)).toEqual(changed);
 
     const same = addSeason({ tmdbId: 555, episodeCount: 2 });
     handlers.set(
@@ -306,7 +307,7 @@ describe('GET /api/seasons/:id/episodes', () => {
       seasonHandler([tmdbEpisode(21, 1, 'A'), tmdbEpisode(22, 2, 'B')]),
     );
     await episodes(owner, same.id);
-    expect(await versions.global()).toEqual(changed);
+    expect(await versions.current(1)).toEqual(changed);
   });
 
   it('refreshes a catalog that went stale: after a day when airing, after 30 days otherwise', async () => {
@@ -563,7 +564,7 @@ describe('GET /api/seasons/:id/episodes', () => {
         episodeCount: 59,
       });
       handlers.set('/3/tv/episode_group/grp', groupHandler());
-      const before = await versions.global();
+      const before = await versions.current(1);
       const { body } = await episodes(owner, season.id);
       expect(body.complete).toBe(true);
       expect(body.episodes.map((e) => [e.key, e.number, e.title, e.stillPath])).toEqual([
@@ -573,7 +574,7 @@ describe('GET /api/seasons/:id/episodes', () => {
       ]);
       expect(calls).toEqual(['/3/tv/episode_group/grp']);
       expect(countOf(season.id)).toEqual({ episode_count: 3 });
-      expect((await versions.global()).total).toBe(before.total + 1);
+      expect(await versions.current(1)).toBe(before + 1);
     });
 
     it('answers numbers when the group has no season of that order', async () => {
@@ -654,9 +655,9 @@ describe('GET /api/seasons/:id/episodes', () => {
     it('does not bump the content version while the catalog is partial', async () => {
       const season = addSeason({ episodeCount: 20 });
       setUpChunks(20);
-      const before = await versions.global();
+      const before = await versions.current(1);
       await episodes(owner, season.id);
-      expect(await versions.global()).toEqual(before);
+      expect(await versions.current(1)).toEqual(before);
     });
 
     it('keeps what it has and tries again when a chunk fails', async () => {

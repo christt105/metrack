@@ -27,6 +27,13 @@ export function changedColumns(before: Row, after: RowValues): string[] {
   );
 }
 
+/** The values that differ from the stored row. */
+export function changedValues(before: Row, after: RowValues): RowValues {
+  return Object.fromEntries(
+    changedColumns(before, after).map((column) => [column, after[column] ?? null]),
+  );
+}
+
 export function assignments(values: RowValues): string {
   return Object.keys(values)
     .map((column) => `${column} = ?`)

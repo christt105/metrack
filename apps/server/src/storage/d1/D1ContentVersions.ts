@@ -1,5 +1,5 @@
 import type { ContentVersions } from '../../site/ContentVersions.js';
-import type { GlobalContentVersion } from '../../site/GlobalContentVersion.js';
+import type { LibraryVersion } from '../../site/LibraryVersion.js';
 import type { D1Database } from './D1Database.js';
 import { execute, queryFirst } from './d1Query.js';
 
@@ -19,11 +19,16 @@ export class D1ContentVersions implements ContentVersions {
     return Number(row?.content_version ?? 0);
   }
 
-  async global(): Promise<GlobalContentVersion> {
+  async library(userId: number): Promise<LibraryVersion> {
     const row = await queryFirst(
       this.db,
-      'SELECT SUM(content_version) AS total, COUNT(*) AS users FROM user',
+      `SELECT (SELECT content_version FROM user WHERE id = ?) AS user_version,
+         (SELECT version FROM catalog_version WHERE id = 1) AS catalog_version`,
+      userId,
     );
-    return { total: Number(row?.total ?? 0), users: Number(row?.users ?? 0) };
+    return {
+      user: Number(row?.user_version ?? 0),
+      catalog: Number(row?.catalog_version ?? 0),
+    };
   }
 }

@@ -395,7 +395,7 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     why: 'the daily Steam refresh picks the users due, a handful of settings rows, once per tick',
   },
   {
-    sql: /^SELECT e\.user_id, e\.videogame_id, v\.steam_appid, s\.steam_id FROM videogame_entry e/,
+    sql: /^SELECT e\.user_id, e\.videogame_id, v\.steam_appid, s\.steam_id, e\.achievements_unlocked, .* FROM videogame_entry e/,
     scan: /^SCAN e/,
     why: 'the Steam achievements backlog looks at every game entry once per idle tick, one query that reads the games table only',
   },

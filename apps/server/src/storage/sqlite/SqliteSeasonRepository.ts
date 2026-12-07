@@ -2,7 +2,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Season, SeasonOrderingNotice } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { completedEntryFromRow } from '../mapping/completedEntryFromRow.js';
-import { COMPLETED_ENTRIES_SQL, REOPEN_ENTRY_SQL } from '../mapping/completedEntriesSql.js';
+import { bumpCatalogVersionWhen } from '../mapping/catalogVersionSql.js';
+import {
+  COMPLETED_ENTRIES_SQL,
+  COMPLETED_ENTRY_CONDITION,
+  REOPEN_ENTRY_SQL,
+} from '../mapping/completedEntriesSql.js';
 import { countOrderings, noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
 import {
   ORDERINGS_IN_USE_SQL,
@@ -78,6 +83,10 @@ export class SqliteSeasonRepository
   }
 
   async reopenEntries(seasonId: number, userIds: readonly number[]): Promise<void> {
-    for (const userId of userIds) this.db.prepare(REOPEN_ENTRY_SQL).run(seasonId, userId);
+    for (const userId of userIds) {
+      const bump = bumpCatalogVersionWhen(COMPLETED_ENTRY_CONDITION, [seasonId, userId]);
+      this.db.prepare(bump.sql).run(...bump.params);
+      this.db.prepare(REOPEN_ENTRY_SQL).run(seasonId, userId);
+    }
   }
 }

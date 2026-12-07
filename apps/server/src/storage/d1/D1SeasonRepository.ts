@@ -1,7 +1,12 @@
 import type { Season, SeasonOrderingNotice } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { completedEntryFromRow } from '../mapping/completedEntryFromRow.js';
-import { COMPLETED_ENTRIES_SQL, REOPEN_ENTRY_SQL } from '../mapping/completedEntriesSql.js';
+import { bumpCatalogVersionWhen } from '../mapping/catalogVersionSql.js';
+import {
+  COMPLETED_ENTRIES_SQL,
+  COMPLETED_ENTRY_CONDITION,
+  REOPEN_ENTRY_SQL,
+} from '../mapping/completedEntriesSql.js';
 import { countOrderings, noticeFromRow, orderingsFromRows } from '../mapping/orderingsFromRows.js';
 import {
   ORDERINGS_IN_USE_SQL,
@@ -76,7 +81,13 @@ export class D1SeasonRepository extends D1TableRepository<Season> implements Sea
   async reopenEntries(seasonId: number, userIds: readonly number[]): Promise<void> {
     if (userIds.length === 0) return;
     await this.db.batch(
-      userIds.map((userId) => statement(this.db, REOPEN_ENTRY_SQL, [seasonId, userId])),
+      userIds.flatMap((userId) => {
+        const bump = bumpCatalogVersionWhen(COMPLETED_ENTRY_CONDITION, [seasonId, userId]);
+        return [
+          statement(this.db, bump.sql, bump.params),
+          statement(this.db, REOPEN_ENTRY_SQL, [seasonId, userId]),
+        ];
+      }),
     );
   }
 }

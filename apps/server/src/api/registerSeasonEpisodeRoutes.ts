@@ -29,7 +29,8 @@ const passParams = {
 /**
  * `GET /api/seasons/{id}/episodes` answers with the episodes of a season and the user's watches of them. It is a
  * read, so it does not bump the content version, except when opening the season changed its shared episode count:
- * the library list shows that number, so the signed-in user's version is bumped and every list revalidates.
+ * the signed-in user's version is bumped for their public pages, and the catalog version, which the season repository
+ * raises with the write, makes every library list revalidate.
  * `PATCH` marks, unmarks or edits the viewings of episodes and answers with the episodes and the season's tracking
  * after the change; it is a write, so the content version is bumped by the usual write path. `PUT` on
  * `/api/seasons/{id}/rewatch-intent` sets or clears the intention to watch the season again and answers the same.
