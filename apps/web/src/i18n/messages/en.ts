@@ -643,6 +643,8 @@ export const en = {
     version: 'Version',
     source: 'Source code',
     sourceLink: 'github.com/christt105/metrack',
+    support: 'Support',
+    supportLink: 'ko-fi.com/christt105',
     dataTitle: 'Data providers',
     tmdbNotice:
       'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',

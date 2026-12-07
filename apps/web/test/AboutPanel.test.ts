@@ -5,10 +5,13 @@ import { localeKey } from '../src/i18n/localeKey';
 import { mountWithApi } from './mountWithApi';
 
 describe('AboutPanel', () => {
-  it('shows the version, the repository, the TMDB notice with its logo and the other providers', async () => {
+  it('shows the version, the repository, the Ko-fi link, the TMDB notice with its logo and the other providers', async () => {
     const { wrapper } = await mountWithApi(AboutPanel, {}, { version: '1.2.3' });
     expect(wrapper.get('[data-test="about-version"]').text()).toBe('1.2.3');
     expect(wrapper.find('a[href="https://github.com/christt105/metrack"]').exists()).toBe(true);
+    expect(wrapper.get('[data-test="about-support"]').attributes('href')).toBe(
+      'https://ko-fi.com/christt105',
+    );
     expect(wrapper.get('[data-test="tmdb-notice"]').text()).toBe(
       'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
     );

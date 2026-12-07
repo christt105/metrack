@@ -6,6 +6,7 @@ defineProps<{ version: string | null }>();
 
 const messages = useMessages();
 const REPOSITORY = 'https://github.com/christt105/metrack';
+const KOFI = 'https://ko-fi.com/christt105';
 </script>
 
 <template>
@@ -18,6 +19,12 @@ const REPOSITORY = 'https://github.com/christt105/metrack';
       <dd>
         <a :href="REPOSITORY" target="_blank" rel="noopener noreferrer">{{
           messages.about.sourceLink
+        }}</a>
+      </dd>
+      <dt class="muted">{{ messages.about.support }}</dt>
+      <dd>
+        <a :href="KOFI" target="_blank" rel="noopener noreferrer" data-test="about-support">{{
+          messages.about.supportLink
         }}</a>
       </dd>
     </dl>

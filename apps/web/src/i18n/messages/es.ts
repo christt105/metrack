@@ -650,6 +650,8 @@ export const es: Messages = {
     version: 'Versión',
     source: 'Código fuente',
     sourceLink: 'github.com/christt105/metrack',
+    support: 'Apoyar el proyecto',
+    supportLink: 'ko-fi.com/christt105',
     dataTitle: 'Proveedores de datos',
     tmdbNotice:
       'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
