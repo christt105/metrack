@@ -84,6 +84,17 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     return this.where('1 = 1 ORDER BY c.id');
   }
 
+  /** An extra condition `findBySlugs` adds, starting with ` AND `; none by default. */
+  protected readonly slugCondition: string = '';
+
+  async findBySlugs(slugs: readonly string[]): Promise<T[]> {
+    if (slugs.length === 0) return [];
+    return this.where(
+      `${qualifyColumn(this.spec, 'slug')} IN (${placeholders(slugs.length)})${this.slugCondition} ORDER BY c.id`,
+      ...slugs,
+    );
+  }
+
   async update(id: number, patch: Partial<Omit<T, 'id'>>, options: UpdateOptions = {}): Promise<T> {
     const { base, overrides, row } = this.requireStored(id);
     const rest: Record<string, unknown> = {};

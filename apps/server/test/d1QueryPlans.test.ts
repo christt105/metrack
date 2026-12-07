@@ -101,6 +101,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.metadataStates.get('movie', movie.id);
   await owner.metadataStates.unfetched('movie');
   await owner.movies.getMany([movie.id, handMovie.id]);
+  await owner.movies.findBySlugs(['dune']);
 
   const series = await owner.series.create({ ...emptySeries(), tmdbId: 2, tvdbId: 3, title: 'S' });
   await owner.series.findByTmdbId(2);
@@ -119,6 +120,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.seasons.listAllOrderings();
   await owner.seasons.get(season.id);
   await owner.seasons.getMany([season.id]);
+  await owner.seasons.findBySlugs(['show-s1']);
   await owner.seasons.list();
   await owner.seasonEpisodes.put({
     seasonId: season.id,

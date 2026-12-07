@@ -87,6 +87,17 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     return found.sort((a, b) => a.id - b.id);
   }
 
+  /** An extra condition `findBySlugs` adds, starting with ` AND `; none by default. */
+  protected readonly slugCondition: string = '';
+
+  async findBySlugs(slugs: readonly string[]): Promise<T[]> {
+    if (slugs.length === 0) return [];
+    return this.where(
+      `${qualifyColumn(this.spec, 'slug')} IN (${placeholders(slugs.length)})${this.slugCondition} ORDER BY c.id`,
+      ...slugs,
+    );
+  }
+
   /** Reads the user's whole library; cache it (nr8fn1). */
   async list(): Promise<T[]> {
     return this.where('1 = 1 ORDER BY c.id');

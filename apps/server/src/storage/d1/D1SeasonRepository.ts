@@ -36,6 +36,8 @@ export class D1SeasonRepository extends D1TableRepository<Season> implements Sea
     );
   }
 
+  protected override readonly slugCondition: string = ` AND ${USER_ORDERING_SQL}`;
+
   override async list(): Promise<Season[]> {
     return this.where(`${USER_ORDERING_SQL} ORDER BY c.id`);
   }
