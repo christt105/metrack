@@ -29,19 +29,22 @@ export const BUMP_CATALOG_VERSION: SqlStatement = bumpCatalogVersionWhen('1 = 1'
 
 /**
  * The bump to run right before writing `values` to the catalog row `id` of `table`, in the same atomic write: it
- * raises the version only when a column other than the bookkeeping ones would get a different value. Undefined when
- * the values hold no such column. The table and column names must be trusted constants.
+ * raises the version only when a column other than the bookkeeping ones would get a different value, and, with a
+ * `guard`, only when the row also matches the guard the write is conditioned on. Undefined when the values hold no
+ * such column. The table and column names must be trusted constants.
  */
 export function bumpCatalogVersionIfRowChanges(
   table: string,
   id: number,
   values: RowValues,
+  guard?: SqlStatement,
 ): SqlStatement | undefined {
   const shown = Object.keys(values).filter((column) => !CATALOG_BOOKKEEPING_COLUMNS.has(column));
   if (shown.length === 0) return undefined;
   const differs = shown.map((column) => `${column} IS NOT ?`).join(' OR ');
-  return bumpCatalogVersionWhen(`EXISTS (SELECT 1 FROM ${table} WHERE id = ? AND (${differs}))`, [
-    id,
-    ...shown.map((column) => values[column] ?? null),
-  ]);
+  const guarded = guard ? ` AND ${guard.sql}` : '';
+  return bumpCatalogVersionWhen(
+    `EXISTS (SELECT 1 FROM ${table} WHERE id = ?${guarded} AND (${differs}))`,
+    [id, ...(guard?.params ?? []), ...shown.map((column) => values[column] ?? null)],
+  );
 }

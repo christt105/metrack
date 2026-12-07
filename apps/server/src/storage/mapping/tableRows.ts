@@ -1,6 +1,8 @@
 import type { MediaTableSpec } from './MediaTableSpec.js';
 import type { Row } from './Row.js';
 import type { RowValues } from './RowValues.js';
+import type { SqlStatement } from './SqlStatement.js';
+import type { SqlValue } from './SqlValue.js';
 
 /** Splits mapped columns into those of the catalog row and those of the user's entry. */
 export function splitRow(
@@ -32,6 +34,14 @@ export function changedValues(before: Row, after: RowValues): RowValues {
   return Object.fromEntries(
     changedColumns(before, after).map((column) => [column, after[column] ?? null]),
   );
+}
+
+/** A condition that holds while the columns still have the values they had in the stored row. */
+export function unchangedSince(before: Row, columns: readonly string[]): SqlStatement {
+  return {
+    sql: columns.map((column) => `${column} IS ?`).join(' AND '),
+    params: columns.map((column) => (before[column] ?? null) as SqlValue),
+  };
 }
 
 export function assignments(values: RowValues): string {

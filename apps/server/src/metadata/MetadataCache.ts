@@ -1,5 +1,6 @@
 import type { MediaType } from '@metrack/domain';
 import type { ImageStore } from '../images/ImageStore.js';
+import { CatalogConflictError } from '../storage/CatalogConflictError.js';
 import { defaultExpiryPolicy } from './defaultExpiryPolicy.js';
 import type { ExpiryPolicy } from './ExpiryPolicy.js';
 import { hashContent } from './hashContent.js';
@@ -14,7 +15,9 @@ type Refresher = (id: number, force: boolean, pinStored: boolean) => Promise<Ref
  * Keeps provider metadata fresh without asking for what has not expired and without
  * writing what has not changed. Fields marked as edited are never overwritten, and a
  * provider failure leaves the stored data untouched. The first refresh of a catalog row moves the values it
- * would replace, such as the ones an import stored, into the overrides of every entry first.
+ * would replace, such as the ones an import stored, into the overrides of every entry first. The catalog is written
+ * only if it has not changed since it was read before asking the provider; when it has, nothing is written and the
+ * refresh fails without recording a fetch, so the row stays due and is refreshed again later.
  */
 export class MetadataCache {
   private readonly refreshers = new Map<MediaType, Refresher>();
@@ -101,10 +104,17 @@ export class MetadataCache {
         hashContent(patch[field]) !== hashContent((entity as Record<string, unknown>)[field]),
     );
     if (changed.length > 0) {
-      if (pinStored && state.fetchedAt === null) {
-        await target.repository.pinCatalogValues(id, patch as Partial<Omit<T, 'id'>>);
+      try {
+        if (pinStored && state.fetchedAt === null) {
+          await target.repository.pinCatalogValues(id, patch as Partial<Omit<T, 'id'>>);
+        }
+        await target.repository.updateCatalog(id, patch as Partial<Omit<T, 'id'>>, {
+          expected: entity,
+        });
+      } catch (error) {
+        if (!(error instanceof CatalogConflictError)) throw error;
+        return { outcome: 'failed', error: error.message };
       }
-      await target.repository.updateCatalog(id, patch as Partial<Omit<T, 'id'>>);
     }
     await this.states.markFetched(type, id, fetchedAt, imageFailed ? undefined : hash);
     return { outcome: 'updated', fields: changed };

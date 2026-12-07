@@ -1,6 +1,8 @@
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
+import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
 import type { MediaTableSpec } from '../mapping/MediaTableSpec.js';
 import type { Row } from '../mapping/Row.js';
@@ -17,6 +19,7 @@ import {
   selectMedia,
 } from '../mapping/mediaTableSql.js';
 import { bumpCatalogVersionIfRowChanges } from '../mapping/catalogVersionSql.js';
+import { catalogConflicts } from '../mapping/catalogConflicts.js';
 import { pinnedCatalogValues } from '../mapping/pinnedCatalogValues.js';
 import {
   assignments,
@@ -27,6 +30,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
+  unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
 import type { D1Database } from './D1Database.js';
@@ -120,13 +124,35 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     return this.require(id);
   }
 
-  async updateCatalog(id: number, patch: Partial<Omit<T, 'id'>>): Promise<T> {
+  async updateCatalog(
+    id: number,
+    patch: Partial<Omit<T, 'id'>>,
+    options: CatalogUpdateOptions<T> = {},
+  ): Promise<T> {
     const { base, overrides, row } = await this.requireStored(id);
     const before = this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>));
     const after = this.split(this.spec.toRow({ ...withoutId(base), ...patch } as Omit<T, 'id'>));
     const personal = changedColumns(before.entry, after.entry);
     if (personal.length > 0) throw new Error(`Not catalog columns: ${personal.join(', ')}`);
-    await this.write(id, { catalog: after.catalog, entry: before.entry }, overrides, row);
+    if (options.expected && this.changedSinceRead(base, overrides, options.expected)) {
+      throw new CatalogConflictError(this.table, id);
+    }
+    const changed = changedValues(row, releasedCatalog(this.spec, after.catalog));
+    if (Object.keys(changed).length === 0) return this.require(id);
+    const guard = options.expected ? unchangedSince(row, Object.keys(changed)) : undefined;
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed, guard);
+    const condition = guard ? `id = ? AND ${guard.sql}` : 'id = ?';
+    const results = await this.db.batch([
+      ...(bump ? [statement(this.db, bump.sql, bump.params)] : []),
+      statement(this.db, `UPDATE ${this.table} SET ${assignments(changed)} WHERE ${condition}`, [
+        ...Object.values(changed),
+        id,
+        ...(guard?.params ?? []),
+      ]),
+    ]);
+    if (guard && results[results.length - 1]?.meta.changes === 0) {
+      throw new CatalogConflictError(this.table, id);
+    }
     return this.require(id);
   }
 
@@ -146,12 +172,22 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
       writes.push(
         statement(
           this.db,
-          `UPDATE ${this.entryTable} SET overrides = ? WHERE user_id = ? AND ${this.key} = ?`,
-          [JSON.stringify({ ...overrides, ...pinned }), Number(row.entry_user_id), id],
+          `UPDATE ${this.entryTable} SET overrides = ?
+             WHERE user_id = ? AND ${this.key} = ? AND overrides = ?`,
+          [
+            JSON.stringify({ ...overrides, ...pinned }),
+            Number(row.entry_user_id),
+            id,
+            String(row.overrides),
+          ],
         ),
       );
     }
-    if (writes.length > 0) await this.db.batch(writes);
+    if (writes.length === 0) return [...fields];
+    const results = await this.db.batch(writes);
+    if (results.some((result) => result.meta.changes === 0)) {
+      throw new CatalogConflictError(this.table, id);
+    }
     return [...fields];
   }
 
@@ -256,6 +292,21 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
       overrides: parseOverrides(row.overrides),
       row,
     };
+  }
+
+  private changedSinceRead(
+    base: T,
+    overrides: Record<string, unknown>,
+    expected: Partial<T>,
+  ): boolean {
+    return (
+      catalogConflicts<T>(
+        (entity) => this.split(this.spec.toRow(entity)).catalog,
+        withoutId(base),
+        withoutId({ ...base, ...overrides }),
+        expected,
+      ).length > 0
+    );
   }
 
   private async sharedWithOthers(id: number): Promise<boolean> {

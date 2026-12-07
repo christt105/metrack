@@ -28,7 +28,8 @@ const COVER_DOWNLOADS = 4;
  * refreshed, and an ordering without any is not fetched, so a refresh costs one TMDB request per ordering the
  * user holds rows in. When the regular seasons have seasons TMDB does not know, the only
  * "Seasons" group that has them is returned as the series' suggestion; it moves nobody. Provider failures leave
- * the seasons as they were. No row and no entry is ever deleted or moved to another ordering.
+ * the seasons as they were. A season written since it was read is left as it is and the refresh throws
+ * `CatalogConflictError`. No row and no entry is ever deleted or moved to another ordering.
  */
 export class SeasonRefresher {
   constructor(
@@ -86,7 +87,7 @@ export class SeasonRefresher {
     provider: readonly ProviderSeason[],
   ): Promise<void> {
     const plan = planSeasonRefresh(stored, provider);
-    await this.applyUpdates(plan.updates);
+    await this.applyUpdates(stored, plan.updates);
     const covers = new Map(
       await mapConcurrent(
         [...new Set(plan.unmatched.flatMap((s) => (s.posterUrl === null ? [] : [s.posterUrl])))],
@@ -140,14 +141,19 @@ export class SeasonRefresher {
     return groups?.find((g) => g.id === chosen)?.id ?? null;
   }
 
-  private async applyUpdates(updates: SeasonRefreshPlan['updates']): Promise<void> {
+  private async applyUpdates(
+    stored: readonly Season[],
+    updates: SeasonRefreshPlan['updates'],
+  ): Promise<void> {
     for (const update of updates) {
       const patch: Record<string, unknown> = { ...update.fields };
       if (update.coverUrl !== null) {
         const cover = await this.download(update.coverUrl);
         if (cover !== null) patch.cover = cover;
       }
-      if (Object.keys(patch).length > 0) await this.seasons.updateCatalog(update.seasonId, patch);
+      if (Object.keys(patch).length === 0) continue;
+      const expected = stored.find((season) => season.id === update.seasonId);
+      await this.seasons.updateCatalog(update.seasonId, patch, expected ? { expected } : {});
     }
   }
 

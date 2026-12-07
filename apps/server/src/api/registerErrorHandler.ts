@@ -7,6 +7,7 @@ import { ApiError } from './ApiError.js';
 import type { ApiEnv } from './ApiEnv.js';
 import { jsonResponse } from './jsonResponse.js';
 import { SharedCatalogError } from '../storage/SharedCatalogError.js';
+import { CatalogConflictError } from '../storage/CatalogConflictError.js';
 import { ImageRejectedError } from '../images/ImageRejectedError.js';
 
 interface Failure {
@@ -25,6 +26,9 @@ function describe(error: unknown): Failure {
       status: 409,
       body: { error: error.message, code: 'catalog_shared', details: { fields: error.fields } },
     };
+  }
+  if (error instanceof CatalogConflictError) {
+    return { status: 409, body: { error: error.message, code: 'catalog_conflict' } };
   }
   if (error instanceof ImageRejectedError) {
     return { status: error.status, body: { error: error.message, code: error.code } };

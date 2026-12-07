@@ -1,4 +1,5 @@
 import type { EntityRepository } from './EntityRepository.js';
+import type { CatalogUpdateOptions } from './CatalogUpdateOptions.js';
 import type { UpdateOptions } from './UpdateOptions.js';
 
 /**
@@ -19,12 +20,20 @@ export interface MediaEntityRepository<T extends { id: number }> extends EntityR
   /** Drops a hand edit so the catalog value shows again. */
   clearOverride(id: number, field: string): Promise<T>;
   overriddenFields(id: number): Promise<string[]>;
-  /** Writes provider data to the shared catalog row, whoever else has it. Entry fields are not allowed. */
   /**
    * Keeps the stored catalog values a patch is about to replace: for every entry of the row, in every user's
    * library, copies each non-empty value that differs from the patch into the entry's overrides unless the
-   * entry already overrides the field. Returns the fields that were pinned for at least one entry.
+   * entry already overrides the field. Returns the fields that were pinned for at least one entry. Throws
+   * `CatalogConflictError` when an entry's overrides changed while it ran; the other entries keep their pins.
    */
   pinCatalogValues(id: number, patch: Partial<Omit<T, 'id'>>): Promise<string[]>;
-  updateCatalog(id: number, patch: Partial<Omit<T, 'id'>>): Promise<T>;
+  /**
+   * Writes provider data to the shared catalog row, whoever else has it, and nothing else: only the columns whose
+   * value changes, never the entry. Entry fields are not allowed. With `expected`, it is a compare-and-set.
+   */
+  updateCatalog(
+    id: number,
+    patch: Partial<Omit<T, 'id'>>,
+    options?: CatalogUpdateOptions<T>,
+  ): Promise<T>;
 }
