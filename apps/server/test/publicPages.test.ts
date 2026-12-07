@@ -361,6 +361,48 @@ describe('the public routes', () => {
   });
 });
 
+describe('the address the public pages link to', () => {
+  const feed = (headers: Record<string, string>) =>
+    api.app.inject({ method: 'GET', url: '/u/christian/feed.xml', headers });
+
+  it.each([
+    [true, 'https://evil.example'],
+    [false, 'http://evil.example'],
+  ])(
+    'with trustForwardedHeaders=%s links the feed to the right origin',
+    async (trust, forwardedHost) => {
+      await api.app.close();
+      api = await createTestApi(pathFetch({}).fetch, {
+        scope,
+        authenticator: byHeader,
+        trustForwardedHeaders: trust,
+      });
+      await publish(OWNER, 'christian');
+      const id = await addMovie(OWNER, {
+        title: 'Recent',
+        status: 'completed',
+        finishedAt: '2026-05-01',
+      });
+      const plain = await feed({ host: 'metrack.example' });
+      const forged = await feed({
+        host: 'metrack.example',
+        'x-forwarded-host': new URL(forwardedHost).host,
+        'x-forwarded-proto': 'https',
+      });
+      const link = (body: string) =>
+        /<item>\s*<title>.*?<\/title>\s*<link>(.*?)<\/link>/.exec(body)![1];
+      if (trust) {
+        expect(link(forged.body)).toBe(
+          `https://${new URL(forwardedHost).host}/u/christian/movie/${id}`,
+        );
+      } else {
+        expect(link(forged.body)).toBe(link(plain.body));
+        expect(forged.body).not.toContain(new URL(forwardedHost).host);
+      }
+    },
+  );
+});
+
 describe('the language of the public pages', () => {
   const setLanguage = async (language: 'en' | 'es' | null) =>
     expect((await owner.patch('/api/settings', { language })).statusCode).toBe(200);

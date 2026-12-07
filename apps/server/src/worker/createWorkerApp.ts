@@ -103,6 +103,7 @@ export function createWorkerApp(
       profiles: repositories.profiles,
       sources: siteSources,
       publicUrl: config.publicUrl,
+      trustForwardedHeaders: false,
       contactEmail: config.contactEmail,
       renderCache: new D1PublicRenderCache(env.DB, config.appVersion, now),
     },

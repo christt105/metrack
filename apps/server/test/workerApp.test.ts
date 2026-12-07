@@ -132,6 +132,42 @@ describe('Worker assets and image limits', () => {
   });
 });
 
+describe('Worker robots.txt', () => {
+  it('answers /robots.txt itself, as plain text, ahead of the assets binding', async () => {
+    const env = {
+      DB: await miniflare.getD1Database('DB'),
+      IMAGES: await miniflare.getR2Bucket('IMAGES'),
+      ASSETS: { fetch: async () => new Response('<!doctype html>') },
+    } as unknown as WorkerEnv;
+    const response = await createWorkerHandler().fetch(
+      new Request('https://worker.example/robots.txt'),
+      env,
+      {} as never,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(await response.text()).toBe('User-agent: *\nDisallow: /u/\nDisallow: /api/\n');
+  });
+
+  it('ignores X-Forwarded-Host when linking the public feed', async () => {
+    const env = {
+      DB: await miniflare.getD1Database('DB'),
+      IMAGES: await miniflare.getR2Bucket('IMAGES'),
+    } as unknown as WorkerEnv;
+    const worker = createWorkerHandler();
+    const answer = (headers: Record<string, string>) =>
+      worker.fetch(
+        new Request('https://worker.example/u/nobody/feed.xml', { headers }),
+        env,
+        {} as never,
+      );
+    const plain = await answer({});
+    const forged = await answer({ 'x-forwarded-host': 'evil.example' });
+    expect(forged.status).toBe(plain.status);
+    expect(await forged.text()).toBe(await plain.text());
+  });
+});
+
 const auth = { authorization: `Bearer ${SECRET}` };
 
 describe('Worker app over D1 and R2', () => {

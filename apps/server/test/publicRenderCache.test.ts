@@ -230,8 +230,20 @@ describe('a public page', () => {
 
   it('keeps the feed of each address apart', async () => {
     await get('/u/test/feed.xml');
-    const other = await get('/u/test/feed.xml', { host: 'other.example' });
+    const other = await app.request('http://other.example/u/test/feed.xml');
     expect(await other.text()).toContain('http://other.example');
+  });
+
+  it('does not let X-Forwarded-Host change the feed or its cache key', async () => {
+    const plain = await (await get('/u/test/feed.xml')).text();
+    const stored1 = await stored();
+    const forged = await get('/u/test/feed.xml', {
+      'x-forwarded-host': 'evil.example',
+      'x-forwarded-proto': 'https',
+    });
+    expect(await forged.text()).toBe(plain);
+    expect(plain).not.toContain('evil.example');
+    expect(await stored()).toBe(stored1);
   });
 
   it('is rendered again in the new language as soon as the owner changes it, and each language has its own ETag', async () => {
