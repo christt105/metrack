@@ -334,9 +334,11 @@ export class SeasonEpisodesService {
           fetched.refill === undefined &&
           season.episodeCount !== fetched.episodes.length
         ) {
-          await this.deps.seasons.updateCatalog(seasonId, {
-            episodeCount: fetched.episodes.length,
-          });
+          await this.deps.seasons.updateCatalog(
+            seasonId,
+            { episodeCount: fetched.episodes.length },
+            { expected: season },
+          );
           episodeCountChanged = true;
         }
       }

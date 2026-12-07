@@ -107,7 +107,11 @@ export async function reconcileSeasons(
     matchedPending.add(fallback.number);
     changed = true;
     result.push({
-      season: await seasons.updateCatalog(season.id, { tmdbSeasonNumber: provider.number }),
+      season: await seasons.updateCatalog(
+        season.id,
+        { tmdbSeasonNumber: provider.number },
+        { expected: season },
+      ),
       airDate: provider.airDate,
       created: false,
     });
@@ -172,6 +176,6 @@ async function fillDate(
   airDate: string,
 ): Promise<Season> {
   return season.firstAirDate === null
-    ? await seasons.updateCatalog(season.id, { firstAirDate: airDate })
+    ? await seasons.updateCatalog(season.id, { firstAirDate: airDate }, { expected: season })
     : season;
 }
