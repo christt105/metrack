@@ -8,7 +8,7 @@ import type { SyncInput } from './SyncInput.js';
  * alternate version of an item (`alternateIds`) is attributed to the item itself, for the account and the companions.
  */
 export function collectSyncWatchDays(
-  input: Pick<SyncInput, 'movies' | 'series' | 'plays' | 'timeZone' | 'companionPlays'>,
+  input: Pick<SyncInput, 'movies' | 'series' | 'plays' | 'timeZone' | 'companionPlays' | 'now'>,
 ): ReturnType<typeof collectWatchDays> {
   const runtimes = new Map<string, number | null>();
   const played = new Set<string>();
@@ -45,6 +45,10 @@ export function collectSyncWatchDays(
     runtimes,
     makeDateOf(input.timeZone),
     played,
-    input.companionPlays && { companionPlays: primary(input.companionPlays), markedAt },
+    input.companionPlays && {
+      companionPlays: primary(input.companionPlays),
+      markedAt,
+      now: input.now,
+    },
   );
 }

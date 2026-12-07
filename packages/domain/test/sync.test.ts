@@ -115,7 +115,7 @@ function play(itemId: string, day: string, seconds = 1500): PlayRecord {
 }
 
 const EMPTY: SyncState = { movies: [], series: [], seasons: [], unlinked: [] };
-const BASE = { today: '2026-10-25', timeZone: 'Europe/Madrid' };
+const BASE = { today: '2026-10-25', now: '2026-10-25T12:00:00Z', timeZone: 'Europe/Madrid' };
 
 const libraryMovie: LibraryMovie = {
   jellyfinId: 'm1',

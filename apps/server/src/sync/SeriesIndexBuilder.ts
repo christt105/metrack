@@ -18,7 +18,7 @@ const LOOKUP_BATCH = 10;
 
 type Input = Pick<
   SyncInput,
-  'movies' | 'series' | 'plays' | 'companionPlays' | 'timeZone' | 'state' | 'today'
+  'movies' | 'series' | 'plays' | 'companionPlays' | 'timeZone' | 'state' | 'today' | 'now'
 >;
 
 /**

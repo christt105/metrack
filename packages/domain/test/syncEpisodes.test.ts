@@ -10,6 +10,7 @@ import {
 } from '../src/index.js';
 
 const TODAY = '2026-11-17';
+const NOW = '2026-11-17T12:00:00Z';
 
 const view = (day: string): Viewing => ({ startedAt: day, finishedAt: day });
 const plain = (finishedAt: string): Viewing => ({ startedAt: null, finishedAt });
@@ -138,6 +139,7 @@ function run(input: Run) {
     },
     ...(input.index ? { indexes: new Map([['js', input.index]]) } : {}),
     today: TODAY,
+    now: NOW,
     timeZone: 'UTC',
   });
 }

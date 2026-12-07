@@ -43,6 +43,7 @@ export class UserSync {
     ]);
     for (let attempt = 1; ; attempt += 1) {
       const { contentVersion, state, unfetched } = await this.cloud.syncState(user.id);
+      const now = this.now();
       const input = withArchivedItems(
         {
           movies: live.movies,
@@ -50,7 +51,8 @@ export class UserSync {
           plays,
           ...(companionPlays ? { companionPlays } : {}),
           state: fromWireSyncState(state),
-          today: this.now().toISOString().slice(0, 10),
+          today: now.toISOString().slice(0, 10),
+          now: now.toISOString(),
           timeZone: this.timeZone,
         },
         archived,
