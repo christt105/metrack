@@ -55,6 +55,12 @@ The full index is [docs/README.md](docs/README.md).
 - [docs/api.md](docs/api.md): the HTTP API.
 - [docs/development.md](docs/development.md): layout, development, dependencies and migrations.
 
+## Support
+
+metrack is free and open source. If it is useful to you, you can support its development on Ko-fi:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/christt105)
+
 ## License
 
 [MIT](LICENSE)
