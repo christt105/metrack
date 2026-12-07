@@ -100,6 +100,8 @@ export interface TestApiOptions {
   images?: ImageStoreOptions;
   /** The configured `PUBLIC_URL`; defaults to none. */
   publicUrl?: string;
+  /** Whether the forwarding headers are believed; defaults to true, as on the home server. */
+  trustForwardedHeaders?: boolean;
   /** Counted when set; the library list and the public pages revalidate by it. */
   contentVersions?: ContentVersions;
   /** Adds or replaces app dependencies once the database exists, to register routes the default app leaves out. */
@@ -247,6 +249,7 @@ export async function createTestApi(
         episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
       },
       publicUrl: options.publicUrl ?? null,
+      trustForwardedHeaders: options.trustForwardedHeaders ?? true,
       contactEmail: 'privacy@example.test',
     },
     ...options.extend?.({ db, scope, dir, store }),

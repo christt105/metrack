@@ -120,6 +120,8 @@ export interface AppDeps {
     sources: PublicSiteSources;
     /** Address the feeds link to; the visitor's own address when null. */
     publicUrl: string | null;
+    /** Whether the forwarding headers of a reverse proxy in front of the server are believed. */
+    trustForwardedHeaders: boolean;
     /** Where the privacy page says to write about one's data; none when unset. */
     contactEmail: string | null;
     /** Stores rendered pages; every page is rendered per request when unset. */
