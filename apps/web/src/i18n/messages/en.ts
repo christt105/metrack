@@ -39,8 +39,8 @@ export const en = {
     settings: 'Settings',
   },
   landing: {
-    title: 'Everything you watch and play, in one library.',
-    lead: 'metrack keeps your films, series and games with their posters, ratings and reviews, follows the seasons still to come and, if you use Jellyfin, can fill itself in from what you play there (optional).',
+    title: 'Everything you watch, play and read, in one library.',
+    lead: 'metrack keeps your films, series, games and books with their covers, ratings and reviews, follows the seasons still to come and, if you use Jellyfin, can fill itself in from what you play there (optional).',
     googleNote: 'You sign in with your Google account.',
     access: 'Sign-in is by invitation.',
     facts: ['Films', 'Series', 'Games', 'Books', 'Jellyfin sync', 'Release alerts'],
