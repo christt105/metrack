@@ -221,6 +221,13 @@ describe('renderDetail', () => {
     expect(renderDetail(library, 'season', 1)).toContain('href="/u/ana/series/1"');
   });
 
+  it('captions the series card of a season with its season count, never a status', () => {
+    const page = renderDetail(library, 'season', 2) as string;
+    const card = page.slice(page.indexOf('href="/u/ana/series/1"'));
+    expect(card).toContain('<p class="card-caption">2 temporadas</p>');
+    expect(card).not.toContain('Pendiente');
+  });
+
   it('shows game and book fields', () => {
     expect(renderDetail(library, 'videogame', 1)).toContain('Maddy');
     expect(renderDetail(library, 'book', 1)).toContain('William Gibson');
