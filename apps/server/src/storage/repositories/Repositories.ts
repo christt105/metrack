@@ -9,6 +9,7 @@ import type { MetadataStateRepository } from './MetadataStateRepository.js';
 import type { MovieRuntimeRepository } from './MovieRuntimeRepository.js';
 import type { MovieRepository } from './MovieRepository.js';
 import type { PushSubscriptionRepository } from './PushSubscriptionRepository.js';
+import type { ReviewReminderRepository } from './ReviewReminderRepository.js';
 import type { MovieDateRepository } from './MovieDateRepository.js';
 import type { ReleaseDateAlertRepository } from './ReleaseDateAlertRepository.js';
 import type { ReleaseAlertRepository } from './ReleaseAlertRepository.js';
@@ -45,6 +46,7 @@ export interface Repositories {
   unlinked: UnlinkedTitleRepository;
   releaseAlerts: ReleaseAlertRepository;
   pushSubscriptions: PushSubscriptionRepository;
+  reviewReminders: ReviewReminderRepository;
   metadataStates: MetadataStateRepository;
   images: ImageRepository;
   users: UserRepository;

@@ -7,6 +7,7 @@ const empty: UserSettings = {
   mirrorLinkPrefix: null,
   language: null,
   steamId: null,
+  reviewAlerts: true,
 };
 
 describe('settingProblem', () => {

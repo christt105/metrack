@@ -12,4 +12,6 @@ export interface UserSettings {
   language: Language | null;
   /** SteamID64 of the Steam account whose library is imported, `null` when none is linked. */
   steamId: string | null;
+  /** Whether a push notification says when a title is left pending review. */
+  reviewAlerts: boolean;
 }

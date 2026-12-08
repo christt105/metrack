@@ -2,7 +2,7 @@ import type { UserSettings } from '@metrack/domain';
 
 /** The environment variable each owner setting starts from. */
 export const SETTING_VARIABLES: Record<
-  Exclude<keyof UserSettings, 'language' | 'steamId'>,
+  Exclude<keyof UserSettings, 'language' | 'steamId' | 'reviewAlerts'>,
   string
 > = {
   jellyfinUser: 'JELLYFIN_USER',

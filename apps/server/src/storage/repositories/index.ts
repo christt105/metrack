@@ -34,4 +34,7 @@ export type { HandAddedCatalogRepository } from './HandAddedCatalogRepository.js
 export type { PushSubscriptionRepository } from './PushSubscriptionRepository.js';
 export type { StoredPushSubscription } from './StoredPushSubscription.js';
 export type { NewPushSubscription } from './NewPushSubscription.js';
+export type { ReviewReminderRepository } from './ReviewReminderRepository.js';
+export type { ReviewSubject } from './ReviewSubject.js';
+export type { DueReviewReminders } from './DueReviewReminders.js';
 export type { Repositories } from './Repositories.js';

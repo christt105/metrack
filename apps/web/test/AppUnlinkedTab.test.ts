@@ -28,6 +28,7 @@ async function mountApp(jellyfinUser: string | null) {
           language: null,
           jellyfinUser,
           steamId: null,
+          reviewAlerts: true,
           mirrorDir: null,
           mirrorLinkPrefix: null,
         },

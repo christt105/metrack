@@ -10,5 +10,6 @@ export function ownerSettingsFromEnv(env: Record<string, string | undefined>): U
     mirrorLinkPrefix: env.VAULT_MIRROR_LINK_PREFIX || null,
     language: null,
     steamId: null,
+    reviewAlerts: true,
   };
 }

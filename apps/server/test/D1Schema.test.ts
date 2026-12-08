@@ -78,6 +78,24 @@ describe('D1 schema file', () => {
     }
   });
 
+  it('has the review_alerts switch, on by default, and one review reminder per title', () => {
+    for (const db of [fromMigrations(), fromSql()]) {
+      db.exec('PRAGMA foreign_keys = OFF');
+      db.exec('INSERT INTO user_setting (user_id) VALUES (1)');
+      expect(db.prepare('SELECT review_alerts FROM user_setting').get()?.review_alerts).toBe(1);
+      expect(() => db.exec('UPDATE user_setting SET review_alerts = 2')).toThrow();
+      const insert =
+        "INSERT INTO review_reminder (user_id, subject_type, subject_id, due_at) VALUES (1, 'movie', 4, 'x')";
+      db.exec(insert);
+      expect(() => db.exec(insert)).toThrow();
+      expect(() =>
+        db.exec(
+          "INSERT INTO review_reminder (user_id, subject_type, subject_id, due_at) VALUES (1, 'series', 4, 'x')",
+        ),
+      ).toThrow();
+    }
+  });
+
   it('has the artwork_pending flag that defaults to 0 and only accepts 0 and 1', () => {
     for (const db of [fromMigrations(), fromSql()]) {
       db.exec("INSERT INTO videogame (id, title) VALUES (1, 'G')");

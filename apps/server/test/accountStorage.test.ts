@@ -78,6 +78,7 @@ describe.each(backends)('$name: accounts and settings', (backend) => {
       mirrorLinkPrefix: null,
       language: null,
       steamId: null,
+      reviewAlerts: true,
     };
     await repos.settings.save(2, settings);
     await repos.settings.save(2, { ...settings, mirrorDir: '/other' });
