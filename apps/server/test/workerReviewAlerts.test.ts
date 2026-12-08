@@ -5,9 +5,18 @@ import { hashSecret } from '../src/auth/hashSecret.js';
 import { generateVapidKeys } from '../src/push/generateVapidKeys.js';
 import { createWorkerApp } from '../src/worker/createWorkerApp.js';
 import { createWorkerServices } from '../src/worker/createWorkerServices.js';
+import { TICK_REMINDER_USERS } from '../src/worker/ScheduledTick.js';
+import { reviewReminderSubrequests } from '../src/review-alerts/reviewReminderSubrequests.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import type { WorkerServices } from '../src/worker/WorkerServices.js';
+import { PushNotifier } from '../src/push/PushNotifier.js';
+import { WebPushSender } from '../src/push/WebPushSender.js';
+import { PendingReviewNotifier } from '../src/review-alerts/PendingReviewNotifier.js';
+import { ReviewReminderJob } from '../src/review-alerts/ReviewReminderJob.js';
+import { createD1Repositories } from '../src/storage/d1/createD1Repositories.js';
+import type { D1Database } from '../src/storage/d1/D1Database.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { SubrequestCounter } from './support/SubrequestCounter.js';
 import { EMPTY_PLAN } from './support/connectorHarness.js';
 import { PushSubscriber } from './support/PushSubscriber.js';
 
@@ -210,5 +219,70 @@ describe('review notifications on the Worker over D1', () => {
     expect(
       ((await own.json()) as { settings: { reviewAlerts: boolean } }).settings.reviewAlerts,
     ).toBe(false);
+  });
+
+  it('spends a bounded number of subrequests on one user’s reminders, however many are due', async () => {
+    const cookie = await signIn();
+    const counter = new SubrequestCounter();
+    const repositories = createD1Repositories(
+      counter.database(DB as unknown as D1Database),
+      services.scope,
+    );
+    const { movies, series, seasons, videogames, books } = repositories;
+    const sender = new WebPushSender(services.config.vapid!, services.logger, (input, init) => {
+      counter.fetch += 1;
+      return fetch(input, init);
+    });
+    const job = new ReviewReminderJob(
+      repositories.reviewReminders,
+      new PendingReviewNotifier({
+        settings: repositories.settings,
+        titles: { movies, series, seasons, videogames, books },
+        scope: services.scope,
+        notifierFor: (userId) =>
+          new PushNotifier(
+            userId,
+            repositories.pushSubscriptions,
+            services.scope,
+            sender,
+            services.logger,
+          ),
+        logger: services.logger,
+      }),
+    );
+    const mark = (path: string) =>
+      app.request(`http://localhost/api/${path}`, {
+        method: 'PATCH',
+        headers: json({ cookie }),
+        body: JSON.stringify({ pendingReview: true }),
+      });
+    await DB.prepare('UPDATE user_setting SET review_alerts = 1').run();
+    await DB.prepare('DELETE FROM review_reminder').run();
+    for (const path of ['movies/1', 'seasons/1', 'games/1'])
+      expect((await mark(path)).status).toBe(200);
+    const at = new Date(MARKED_AT + 2 * HOUR_MS);
+
+    counter.reset();
+    expect(await job.run(at, TICK_REMINDER_USERS)).toBe(3);
+    expect(counter.fetch).toBe(3);
+    expect(counter.billed).toBeLessThanOrEqual(reviewReminderSubrequests(1));
+    const titles = counter.billed;
+
+    const rows = Array.from(
+      { length: 70 },
+      (_, index) => `(1, 'videogame', ${index + 100}, '2026-12-08T11:00:00.000Z')`,
+    );
+    await DB.prepare(
+      `INSERT INTO review_reminder (user_id, subject_type, subject_id, due_at) VALUES ${rows.join(', ')}`,
+    ).run();
+    pushed.length = 0;
+    counter.reset();
+    expect(await job.run(at, TICK_REMINDER_USERS)).toBe(1);
+    expect(reviewPushes()).toEqual([
+      expect.objectContaining({ title: '70 títulos por reseñar', url: '/' }),
+    ]);
+    expect(counter.billed).toBeLessThan(titles);
+    expect(counter.billed).toBeLessThanOrEqual(3 + 1 + 2);
+    expect(await reminders()).toEqual([]);
   });
 });

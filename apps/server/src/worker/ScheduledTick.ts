@@ -7,7 +7,10 @@ export const ERASE_ACCOUNTS_PER_TICK = 1;
 /** The subrequests the tick may spend on game artwork, kept below the invocation limit for what runs before it. */
 export const TICK_ARTWORK_BUDGET = 30;
 
-/** The users one tick sends due review reminders to: at most three notifications, or one summary, each. */
+/**
+ * The users one tick sends due review reminders to: at most three notifications, or one summary, each, for at most
+ * `reviewReminderSubrequests(devices)` subrequests (24 with two devices), however many reminders are due.
+ */
 export const TICK_REMINDER_USERS = 1;
 
 /** The most Steam libraries one tick refreshes, and the games, across users, whose achievements it checks. */
@@ -18,7 +21,7 @@ export const TICK_STEAM_REFRESH = {
 } as const;
 
 /**
- * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, one push subrequest per notification and device otherwise), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed and no reminder was sent, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, at most `reviewReminderSubrequests(devices)` otherwise, and when it sent any, every later job but the account erasing waits for the next tick), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
@@ -48,7 +51,7 @@ export class ScheduledTick {
     }
     let runtimes: number | undefined;
     try {
-      runtimes = await this.deps.runtimes?.runBatch();
+      if (!reminded) runtimes = await this.deps.runtimes?.runBatch();
     } catch (error) {
       idle = false;
       logger.error(

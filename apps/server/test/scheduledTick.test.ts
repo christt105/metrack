@@ -13,6 +13,7 @@ import type { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
 import { ScheduledTick, TICK_STEAM_REFRESH } from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import type { ReviewReminderJob } from '../src/review-alerts/ReviewReminderJob.js';
+import type { MovieRuntimeBackfill } from '../src/backfill/MovieRuntimeBackfill.js';
 
 const HOUR_MS = 3_600_000;
 const DAY = '2026-11-20T';
@@ -147,10 +148,17 @@ describe('ScheduledTick', () => {
       },
     } as unknown as SeasonCatalogBackfill;
     const watch = { run: async () => void order.push('watch') } as unknown as ConnectorSilenceWatch;
+    const runtimes = {
+      runBatch: async () => {
+        order.push('runtimes');
+        return 0;
+      },
+    } as unknown as MovieRuntimeBackfill;
     const tick = new ScheduledTick({
       accounts: service,
       connectorWatch: watch,
       reviewReminders,
+      runtimes,
       seasonCatalogs,
       logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
     });
@@ -163,7 +171,7 @@ describe('ScheduledTick', () => {
     sent = 0;
     order.length = 0;
     await tick.run(at(4));
-    expect(order).toEqual(['watch', 'reminders', 'catalogs']);
+    expect(order).toEqual(['watch', 'reminders', 'runtimes', 'catalogs']);
   });
 
   it('logs a failing reminder run and goes on with the tick', async () => {

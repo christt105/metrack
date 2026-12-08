@@ -250,20 +250,56 @@ describe('PendingReviewNotifier', () => {
     ]);
   });
 
-  it('counts only the titles still pending review, each once', async () => {
+  it('notifies each title once and leaves out those no longer pending or gone', async () => {
     const ids = await as(1, async () => [
       (await movie('A', true)).id,
-      (await movie('B', true)).id,
-      (await movie('C', true)).id,
       (await movie('Done', false)).id,
     ]);
     const subjects = [...ids, ids[0]!, 999].map((id) => ({ type: 'movie' as const, id }));
-    expect(await reviewNotifier().notify(1, subjects)).toBe(3);
+    expect(await reviewNotifier().notify(1, subjects)).toBe(1);
+    expect(sentTo(1).sent.map((n) => n.title)).toEqual(['Por reseñar: A']);
+  });
+
+  it('never reads the titles one by one for a summary, however many there are', async () => {
+    const { movies, series, seasons, videogames, books } = repositories;
+    const reads: string[] = [];
+    const counted = <T extends { get: (id: number) => Promise<unknown> }>(
+      name: string,
+      repo: T,
+    ): T =>
+      ({
+        ...repo,
+        get: (id: number) => {
+          reads.push(`${name} ${id}`);
+          return repo.get(id);
+        },
+      }) as T;
+    const notifier = new PendingReviewNotifier({
+      settings: repositories.settings,
+      titles: {
+        movies: counted('movie', movies),
+        series: counted('series', series),
+        seasons: counted('season', seasons),
+        videogames: counted('game', videogames),
+        books: counted('book', books),
+      },
+      scope,
+      notifierFor: sentTo,
+      logger: { info: () => {}, error: (message) => void errors.push(message) },
+    });
+    const many = Array.from({ length: 70 }, (_, index) => ({
+      type: index % 2 === 0 ? ('videogame' as const) : ('season' as const),
+      id: index + 1,
+    }));
+    expect(await notifier.notify(1, many)).toBe(1);
+    expect(await notifier.notify(1, many.slice(0, 2), 70)).toBe(1);
+    expect(reads).toEqual([]);
     expect(sentTo(1).sent.map((n) => n.title)).toEqual([
-      'Por reseñar: A',
-      'Por reseñar: B',
-      'Por reseñar: C',
+      '70 títulos por reseñar',
+      '70 títulos por reseñar',
     ]);
+    await notifier.notify(1, many.slice(0, 3));
+    expect(reads).toEqual(['game 1', 'season 2', 'game 3']);
   });
 
   it('sends nothing to a user who turned review notifications off', async () => {
@@ -305,7 +341,7 @@ describe('review reminders', () => {
       `/movies/${heat.id}/edit?focus=review`,
     ]);
     expect(await job().run(later(3), 1)).toBe(0);
-    expect(await repositories.reviewReminders.nextDue(later(100).toISOString())).toBeUndefined();
+    expect(await repositories.reviewReminders.nextDue(later(100).toISOString(), 3)).toBeUndefined();
   });
 
   it('drops the reminder when the title stops being pending, and skips one published meanwhile', async () => {
@@ -321,7 +357,7 @@ describe('review reminders', () => {
     });
     expect(await job().run(later(2), 1)).toBe(0);
     expect(notifiers.size).toBe(0);
-    expect(await repositories.reviewReminders.nextDue(later(100).toISOString())).toBeUndefined();
+    expect(await repositories.reviewReminders.nextDue(later(100).toISOString(), 3)).toBeUndefined();
   });
 
   it('schedules nothing when the title was already pending or its state before is unknown', async () => {
@@ -329,7 +365,7 @@ describe('review reminders', () => {
       await reminders().edited({ type: 'movie', id: 1 }, true, true);
       await reminders().edited({ type: 'movie', id: 2 }, undefined, true);
     });
-    expect(await repositories.reviewReminders.nextDue(later(100).toISOString())).toBeUndefined();
+    expect(await repositories.reviewReminders.nextDue(later(100).toISOString(), 3)).toBeUndefined();
   });
 
   it('marking again moves the reminder instead of adding a second one', async () => {
@@ -337,9 +373,10 @@ describe('review reminders', () => {
     await as(1, () => reminders().edited({ type: 'movie', id: heat.id }, false, true));
     now = later(1);
     await as(1, () => reminders().edited({ type: 'movie', id: heat.id }, false, true));
-    expect(await repositories.reviewReminders.nextDue(later(2).toISOString())).toBeUndefined();
-    expect(await repositories.reviewReminders.nextDue(later(3).toISOString())).toEqual({
+    expect(await repositories.reviewReminders.nextDue(later(2).toISOString(), 3)).toBeUndefined();
+    expect(await repositories.reviewReminders.nextDue(later(3).toISOString(), 3)).toEqual({
       userId: 1,
+      total: 1,
       subjects: [{ type: 'movie', id: heat.id }],
     });
   });
@@ -368,13 +405,27 @@ describe('review reminders', () => {
     expect(sentTo(1).sent.map((n) => n.title)).toEqual(['4 títulos por reseñar']);
   });
 
+  it('counts every due reminder of the user in the summary, far beyond what it reads, and clears them all', async () => {
+    await as(1, async () => {
+      for (let index = 0; index < 70; index += 1) {
+        await reminders().edited({ type: 'videogame', id: index + 1 }, false, true);
+      }
+    });
+    const due = await repositories.reviewReminders.nextDue(later(2).toISOString(), 3);
+    expect(due).toMatchObject({ userId: 1, total: 70 });
+    expect(due?.subjects).toHaveLength(3);
+    expect(await job().run(later(2), 1)).toBe(1);
+    expect(sentTo(1).sent.map((n) => n.title)).toEqual(['70 títulos por reseñar']);
+    expect(await repositories.reviewReminders.nextDue(later(100).toISOString(), 3)).toBeUndefined();
+  });
+
   it('sends no reminder to a user who turned review notifications off, and still clears it', async () => {
     await repositories.settings.save(1, { ...NO_SETTINGS, reviewAlerts: false });
     const heat = await as(1, () => movie('Heat', true));
     await as(1, () => reminders().edited({ type: 'movie', id: heat.id }, false, true));
     expect(await job().run(later(2), 1)).toBe(0);
     expect(notifiers.size).toBe(0);
-    expect(await repositories.reviewReminders.nextDue(later(100).toISOString())).toBeUndefined();
+    expect(await repositories.reviewReminders.nextDue(later(100).toISOString(), 3)).toBeUndefined();
   });
 
   it('logs a failing reminder write without failing the edit', async () => {

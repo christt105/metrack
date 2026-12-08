@@ -11,10 +11,10 @@ export interface ReviewReminderRepository {
   /** Drops the reminder of a title of the user in scope, if there is one. */
   cancel(subject: ReviewSubject): Promise<void>;
   /**
-   * The reminders due at `at` of the user whose earliest one is due first, earliest first and at most
-   * `REVIEW_REMINDERS_READ_LIMIT`; undefined when nothing is due.
+   * The user whose earliest reminder due at `at` is due first, with how many of theirs are due and the first `limit`
+   * of them, earliest first, in one statement; undefined when nothing is due.
    */
-  nextDue(at: string): Promise<DueReviewReminders | undefined>;
+  nextDue(at: string, limit: number): Promise<DueReviewReminders | undefined>;
   /** Removes every reminder of the user due at `at`. */
   clearDue(userId: number, at: string): Promise<void>;
 }

@@ -1,7 +1,8 @@
 import type { ReviewSubject } from './ReviewSubject.js';
 
-/** The titles of one user whose review reminder is due. */
+/** One user's due review reminders: how many there are, and the first ones that were read. */
 export interface DueReviewReminders {
   userId: number;
+  total: number;
   subjects: ReviewSubject[];
 }

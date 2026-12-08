@@ -27,8 +27,10 @@ export class SqliteReviewReminderRepository implements ReviewReminderRepository 
     this.db.prepare(CANCEL_REVIEW_REMINDER).run(this.scope.userId(), subject.type, subject.id);
   }
 
-  async nextDue(at: string): Promise<DueReviewReminders | undefined> {
-    return dueReviewRemindersFromRows(this.db.prepare(NEXT_DUE_REVIEW_REMINDERS).all(at, at));
+  async nextDue(at: string, limit: number): Promise<DueReviewReminders | undefined> {
+    return dueReviewRemindersFromRows(
+      this.db.prepare(NEXT_DUE_REVIEW_REMINDERS).all(at, at, at, limit),
+    );
   }
 
   async clearDue(userId: number, at: string): Promise<void> {

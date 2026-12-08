@@ -33,8 +33,10 @@ export class D1ReviewReminderRepository implements ReviewReminderRepository {
     await execute(this.db, CANCEL_REVIEW_REMINDER, this.scope.userId(), subject.type, subject.id);
   }
 
-  async nextDue(at: string): Promise<DueReviewReminders | undefined> {
-    return dueReviewRemindersFromRows(await queryAll(this.db, NEXT_DUE_REVIEW_REMINDERS, at, at));
+  async nextDue(at: string, limit: number): Promise<DueReviewReminders | undefined> {
+    return dueReviewRemindersFromRows(
+      await queryAll(this.db, NEXT_DUE_REVIEW_REMINDERS, at, at, at, limit),
+    );
   }
 
   async clearDue(userId: number, at: string): Promise<void> {
