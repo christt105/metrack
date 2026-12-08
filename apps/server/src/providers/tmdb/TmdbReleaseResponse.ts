@@ -8,6 +8,7 @@ interface TmdbProviderEntry {
 export interface TmdbReleaseResponse {
   poster_path?: string | null;
   release_date?: string;
+  status?: string;
   number_of_seasons?: number;
   seasons?: TmdbSeasonSummary[];
   next_episode_to_air?: {

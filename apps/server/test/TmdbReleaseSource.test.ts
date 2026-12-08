@@ -5,10 +5,11 @@ import { pathFetch } from './support/pathFetch.js';
 
 const BASE = 'https://api.themoviedb.org/3';
 
-function sourceFor(routes: Record<string, object>) {
+function sourceFor(routes: Record<string, object>, now = new Date('2026-12-08T10:00:00Z')) {
   const net = pathFetch(routes);
   const source = new TmdbReleaseSource(
     new TmdbClient(net.fetch, { apiKey: 'key', language: 'es-ES' }),
+    () => now,
   );
   return { source, net };
 }
@@ -164,6 +165,66 @@ describe('TmdbReleaseSource', () => {
       releaseDate: '2027-06-16',
       officialDate: null,
       spainDate: null,
+    });
+  });
+
+  describe('with past theatrical dates', () => {
+    const releases = (status: string | undefined) => ({
+      ...(status === undefined ? {} : { status }),
+      release_date: '2027-06-16',
+      release_dates: {
+        results: [
+          {
+            iso_3166_1: 'PL',
+            release_dates: [{ type: 3, release_date: '2026-06-18T00:00:00.000Z' }],
+          },
+          {
+            iso_3166_1: 'US',
+            release_dates: [{ type: 3, release_date: '2027-06-16T00:00:00.000Z' }],
+          },
+          {
+            iso_3166_1: 'GB',
+            release_dates: [{ type: 3, release_date: '2027-06-17T00:00:00.000Z' }],
+          },
+          {
+            iso_3166_1: 'ES',
+            release_dates: [{ type: 3, release_date: '2026-06-19T00:00:00.000Z' }],
+          },
+        ],
+      },
+    });
+
+    it('drops past dates of an unreleased movie, as in the Beyond the Spider-Verse typo', async () => {
+      const { source } = sourceFor({ [`${BASE}/movie/911916`]: releases('Post Production') });
+      expect(await source.movie(911916)).toMatchObject({
+        releaseDate: '2027-06-16',
+        officialDate: '2027-06-16',
+        spainDate: null,
+      });
+    });
+
+    it('keeps past dates of a released movie', async () => {
+      const { source } = sourceFor({ [`${BASE}/movie/1`]: releases('Released') });
+      expect(await source.movie(1)).toMatchObject({
+        officialDate: '2026-06-18',
+        spainDate: '2026-06-19',
+      });
+    });
+
+    it('keeps past dates when TMDB gives no status', async () => {
+      const { source } = sourceFor({ [`${BASE}/movie/1`]: releases(undefined) });
+      expect(await source.movie(1)).toMatchObject({
+        officialDate: '2026-06-18',
+        spainDate: '2026-06-19',
+      });
+    });
+
+    it('keeps a date that is today for an unreleased movie, in Madrid time', async () => {
+      const { source } = sourceFor(
+        { [`${BASE}/movie/1`]: releases('Post Production') },
+        new Date('2027-06-15T23:30:00Z'),
+      );
+      expect(await source.movie(1)).toMatchObject({ officialDate: '2027-06-16' });
     });
   });
 

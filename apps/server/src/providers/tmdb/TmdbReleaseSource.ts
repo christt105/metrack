@@ -1,3 +1,4 @@
+import { readClock } from '../../alerts/readClock.js';
 import type { MovieRelease } from '../../alerts/MovieRelease.js';
 import type { ReleaseSource } from '../../alerts/ReleaseSource.js';
 import type { SeriesRelease } from '../../alerts/SeriesRelease.js';
@@ -12,6 +13,7 @@ import { mapGroupSeasons } from './mapGroupSeasons.js';
 import { emptyToNull } from './mapTitle.js';
 import type { TmdbClient } from './TmdbClient.js';
 
+const TIME_ZONE = 'Europe/Madrid';
 const POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 
 function posterUrl(path: string | null | undefined): string | null {
@@ -20,7 +22,10 @@ function posterUrl(path: string | null | undefined): string | null {
 
 /** Reads release dates and Spanish providers from TMDB. */
 export class TmdbReleaseSource implements ReleaseSource {
-  constructor(private readonly client: TmdbClient) {}
+  constructor(
+    private readonly client: TmdbClient,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
   /**
    * With an episode group the seasons and the next episode are those of that ordering. A next episode the
@@ -96,11 +101,12 @@ export class TmdbReleaseSource implements ReleaseSource {
 
   async movie(tmdbId: number): Promise<MovieRelease> {
     const response = await this.client.movieReleases(tmdbId);
+    const today = readClock(this.now(), TIME_ZONE).date;
     return {
       posterUrl: posterUrl(response.poster_path),
-      releaseDate: movieReleaseDate(response),
-      officialDate: movieOfficialDate(response),
-      spainDate: movieSpainDate(response),
+      releaseDate: movieReleaseDate(response, today),
+      officialDate: movieOfficialDate(response, today),
+      spainDate: movieSpainDate(response, today),
       flatrateEs: hasFlatrateInSpain(response),
     };
   }
