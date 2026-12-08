@@ -7,4 +7,5 @@ export const NO_SETTINGS: UserSettings = {
   mirrorLinkPrefix: null,
   language: null,
   steamId: null,
+  reviewAlerts: true,
 };

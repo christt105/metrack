@@ -5,6 +5,7 @@ import {
   type SyncApplyResult,
   type SyncPlan,
 } from '@metrack/domain';
+import type { ReviewSubject } from '../storage/repositories/ReviewSubject.js';
 import type { LibrarySource } from './LibrarySource.js';
 import type { PlaybackSource } from './PlaybackSource.js';
 import type { SeriesIndexBuilder } from './SeriesIndexBuilder.js';
@@ -17,6 +18,8 @@ export interface SyncServiceOptions {
   now?: () => Date;
   /** Fetches provider metadata and artwork for a title the sync created. A failure does not undo the sync. */
   refreshCreated?: (ref: EntityRef) => Promise<unknown>;
+  /** Tells the user in scope about the titles the sync left pending review. A failure does not undo the sync. */
+  notifyPending?: (subjects: ReviewSubject[]) => Promise<unknown>;
 }
 
 /** Compares Jellyfin playback with the stored tracking. `report` never writes; `apply` always recomputes the plan first. */
@@ -60,11 +63,12 @@ export class SyncService {
 
   async apply(): Promise<{ plan: SyncPlan; result: SyncApplyResult }> {
     const plan = await this.report();
-    const { result, created } = await this.applier.apply(plan);
+    const { result, created, pending } = await this.applier.apply(plan);
     const refresh = this.options.refreshCreated;
     if (refresh) {
       for (const ref of created) await refresh(ref).catch(() => undefined);
     }
+    if (pending.length > 0) await this.options.notifyPending?.(pending).catch(() => undefined);
     return { plan, result };
   }
 }

@@ -10,6 +10,8 @@ import type { Repositories } from '../storage/repositories/Repositories.js';
 import type { SteamServices } from '../steam/SteamServices.js';
 import type { UserScope } from '../users/UserScope.js';
 import type { ConnectorMaintenance } from '../sync/ConnectorMaintenance.js';
+import type { PendingReviewNotifier } from '../review-alerts/PendingReviewNotifier.js';
+import type { ReviewReminders } from '../review-alerts/ReviewReminders.js';
 import type { ScheduledTick } from './ScheduledTick.js';
 
 /** What the Worker's `fetch` and `scheduled` handlers are built from, created once per isolate. */
@@ -26,6 +28,10 @@ export interface WorkerServices {
   accountDeletion: AccountDeletionService;
   /** Sends to one user's devices. */
   pushNotifierFor: (userId: number) => PushNotifier;
+  /** Tells users about titles left pending review. */
+  reviewAlerts: PendingReviewNotifier;
+  /** Keeps the review reminders of hand edits. */
+  reviewReminders: ReviewReminders;
   /** The jobs the home connector drives through `/api/connector/maintenance`. */
   maintenance: ConnectorMaintenance;
   scheduled: ScheduledTick;

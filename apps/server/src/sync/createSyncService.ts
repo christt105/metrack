@@ -6,13 +6,13 @@ import type { TransactionRunner } from '../storage/repositories/TransactionRunne
 import { createSyncSources } from './createSyncSources.js';
 import { SyncApplier } from './SyncApplier.js';
 import type { SyncConfig } from './SyncConfig.js';
-import { SyncService } from './SyncService.js';
+import { SyncService, type SyncServiceOptions } from './SyncService.js';
 import type { SyncTargets } from './SyncTargets.js';
 
 /**
  * Wires the real Jellyfin API and the Jellystat database (`pool`, see `openJellystatPool`) for one Jellyfin account.
  * With TMDB, series Jellyfin only knows by their TheTVDB id are paired through TMDB, and created titles get their
- * metadata and artwork.
+ * metadata and artwork. `notifyPending` tells the user in scope which titles the sync left pending review.
  */
 export function createSyncService(
   config: SyncConfig,
@@ -23,6 +23,7 @@ export function createSyncService(
   tmdb?: { client: TmdbClient; metadata: MetadataCache },
   fetchFn: FetchFn = fetch,
   dataDir?: string,
+  notifyPending?: SyncServiceOptions['notifyPending'],
 ): SyncService {
   const { library, playback, indexes } = createSyncSources(
     config,
@@ -42,6 +43,7 @@ export function createSyncService(
       timeZone: config.timeZone,
       refreshCreated:
         tmdb && ((ref) => tmdb.metadata.refresh(ref.type, ref.id, true, { pinStored: false })),
+      ...(notifyPending ? { notifyPending } : {}),
     },
   );
 }

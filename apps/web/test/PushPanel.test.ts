@@ -214,4 +214,40 @@ describe('PushPanel', () => {
     await flushPromises();
     expect(wrapper.find('[data-test="push-test"]').attributes('disabled')).toBeDefined();
   });
+
+  it('turns the review notifications off and on, and keeps the box as stored when saving fails', async () => {
+    const fake = fakeBrowser({});
+    const updateReviewAlerts = vi
+      .fn()
+      .mockResolvedValueOnce({ reviewAlerts: false })
+      .mockRejectedValueOnce(new Error('offline'));
+    const { wrapper } = await mountWithApi(
+      PushPanel,
+      { ...api(), settings: { updateReviewAlerts } },
+      { browser: fake.browser, reviewAlerts: true },
+    );
+    await flushPromises();
+    const box = wrapper.get('[data-test="review-alerts"]');
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    expect(wrapper.text()).toContain('left to review');
+    await box.setValue(false);
+    await flushPromises();
+    expect(updateReviewAlerts).toHaveBeenCalledWith(false);
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    await box.setValue(true);
+    await flushPromises();
+    expect(updateReviewAlerts).toHaveBeenLastCalledWith(true);
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('hides the review switch while the server cannot send notifications', async () => {
+    const fake = fakeBrowser({});
+    const { wrapper } = await mountWithApi(
+      PushPanel,
+      api({ status: vi.fn().mockResolvedValue({ configured: false, publicKey: null }) }),
+      { browser: fake.browser },
+    );
+    await flushPromises();
+    expect(wrapper.find('[data-test="review-alerts"]').exists()).toBe(false);
+  });
 });

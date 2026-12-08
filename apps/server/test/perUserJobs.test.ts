@@ -441,6 +441,7 @@ describe('owner settings from the environment', () => {
       mirrorLinkPrefix: 'Media',
       language: null,
       steamId: null,
+      reviewAlerts: true,
     });
     expect(await repos.settings.get(FRIEND_ID)).toBeUndefined();
   });

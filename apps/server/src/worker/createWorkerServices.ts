@@ -27,6 +27,9 @@ import { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
 import { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
 import { UnusedOrderingsCleanup } from '../seasons/UnusedOrderingsCleanup.js';
 import { ScheduledTick } from './ScheduledTick.js';
+import { PendingReviewNotifier } from '../review-alerts/PendingReviewNotifier.js';
+import { ReviewReminderJob } from '../review-alerts/ReviewReminderJob.js';
+import { ReviewReminders } from '../review-alerts/ReviewReminders.js';
 import { stringsOf } from './stringsOf.js';
 import type { WorkerEnv } from './WorkerEnv.js';
 import type { WorkerServices } from './WorkerServices.js';
@@ -150,6 +153,13 @@ export function createWorkerServices(
       undefined,
       now,
     );
+  const reviewAlerts = new PendingReviewNotifier({
+    settings: repositories.settings,
+    titles: { movies, series, seasons, videogames, books },
+    scope,
+    notifierFor: pushNotifierFor,
+    logger,
+  });
   const seasonCatalogs = tmdb
     ? new SeasonCatalogBackfill(
         repositories.seasonCatalogBackfill,
@@ -176,6 +186,8 @@ export function createWorkerServices(
     steam,
     accountDeletion,
     pushNotifierFor,
+    reviewAlerts,
+    reviewReminders: new ReviewReminders(repositories.reviewReminders, logger, now),
     scheduled: new ScheduledTick({
       accounts: accountDeletion,
       connectorWatch: new ConnectorSilenceWatch(
@@ -184,6 +196,7 @@ export function createWorkerServices(
         pushNotifierFor(OWNER_ID),
         logger,
       ),
+      reviewReminders: new ReviewReminderJob(repositories.reviewReminders, reviewAlerts),
       ...(tmdb
         ? { runtimes: new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger) }
         : {}),

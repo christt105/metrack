@@ -13,5 +13,6 @@ export function settingsFromRow(row: Row): UserSettings {
     mirrorLinkPrefix: text(row.mirror_link_prefix),
     language: language(row.language),
     steamId: text(row.steam_id),
+    reviewAlerts: row.review_alerts === undefined || Number(row.review_alerts) !== 0,
   };
 }

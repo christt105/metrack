@@ -66,6 +66,10 @@ import { openDatabase } from './storage/sqlite/openDatabase.js';
 import { createSqliteRepositories } from './storage/sqlite/createSqliteRepositories.js';
 import { SqliteCatalogVersion } from './storage/sqlite/SqliteCatalogVersion.js';
 import { WrappedService } from './wrapped/WrappedService.js';
+import { PendingReviewNotifier } from './review-alerts/PendingReviewNotifier.js';
+import { ReviewReminderJob } from './review-alerts/ReviewReminderJob.js';
+import { ReviewReminderScheduler } from './review-alerts/ReviewReminderScheduler.js';
+import { ReviewReminders } from './review-alerts/ReviewReminders.js';
 
 const config = loadConfig(process.env);
 const fakeProviders = process.env.METRACK_FAKE_PROVIDERS === 'true';
@@ -95,6 +99,17 @@ const jobs = new UserJobContext({
 });
 const { movies, series, seasons, videogames, books, unlinked, releaseAlerts, metadataStates } =
   repositories;
+const reviewAlerts = new PendingReviewNotifier({
+  settings: repositories.settings,
+  titles: { movies, series, seasons, videogames, books },
+  scope,
+  notifierFor: pushNotifierFor,
+  logger,
+});
+const reviewReminderScheduler = new ReviewReminderScheduler(
+  new ReviewReminderJob(repositories.reviewReminders, reviewAlerts),
+  logger,
+);
 
 const imageStore = createImageStore(
   db,
@@ -221,6 +236,7 @@ const syncServices =
           tmdb && { client: tmdb, metadata: metadataCache },
           fetchForServer,
           config.dataDir,
+          (pending) => reviewAlerts.notify(scope.userId(), pending),
         ),
       )
     : undefined;
@@ -334,6 +350,7 @@ const connector = new ConnectorService({
     ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
     ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
   },
+  reviewAlerts,
 });
 
 const sessions = new SessionService(repositories.sessions, repositories.users);
@@ -357,6 +374,7 @@ const app = buildApp({
   metadataCache,
   mirrorQueues,
   edit,
+  reviewReminders: new ReviewReminders(repositories.reviewReminders, logger),
   backup: { service: backupService, job: backupJob },
   sync: syncServices,
   steam: steam.importer,
@@ -416,6 +434,7 @@ const shutdown = async (): Promise<void> => {
   steamRefreshScheduler?.stop();
   cloudflareUsageScheduler?.stop();
   releaseScheduler?.stop();
+  reviewReminderScheduler.stop();
   server.close();
   if ('closeIdleConnections' in server) server.closeIdleConnections();
   await jellystatPool?.end();
@@ -437,6 +456,7 @@ seasonCatalogScheduler?.start();
 gameArtworkScheduler?.start();
 steamRefreshScheduler?.start();
 cloudflareUsageScheduler?.start();
+reviewReminderScheduler.start();
 if (!releaseScheduler)
   console.log(
     'Release alerts are disabled, they need TMDB_API_KEY, the VAPID_* variables and ALERTS_ENABLED not set to false',

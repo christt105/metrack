@@ -8,7 +8,7 @@ import { BrowserPush } from '../pwa/BrowserPush';
 import ErrorNotice from './ErrorNotice.vue';
 
 const messages = useMessages();
-const props = defineProps<{ browser?: BrowserPush }>();
+const props = defineProps<{ browser?: BrowserPush; reviewAlerts?: boolean }>();
 const browser =
   props.browser ??
   new BrowserPush({
@@ -24,6 +24,8 @@ const busy = ref(false);
 const error = ref<unknown>(null);
 const reason = ref<string | null>(null);
 const notice = ref<string | null>(null);
+const reviewOn = ref(props.reviewAlerts ?? true);
+const savingReview = ref(false);
 
 async function load() {
   const [status, devices, subscription] = await Promise.all([
@@ -94,6 +96,20 @@ const remove = (device: PushDevice) =>
     await api.push.removeDevice(device.id);
   });
 
+async function toggleReview(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  savingReview.value = true;
+  error.value = null;
+  try {
+    reviewOn.value = (await api.settings.updateReviewAlerts(input.checked)).reviewAlerts;
+  } catch (cause) {
+    error.value = cause;
+  } finally {
+    input.checked = reviewOn.value;
+    savingReview.value = false;
+  }
+}
+
 const test = () =>
   act(async () => {
     const result = await api.push.test({
@@ -135,6 +151,20 @@ const test = () =>
         </template>
       </template>
       <template v-if="configured">
+        <div class="review">
+          <label class="check">
+            <input
+              type="checkbox"
+              name="reviewAlerts"
+              data-test="review-alerts"
+              :checked="reviewOn"
+              :disabled="savingReview"
+              @change="toggleReview"
+            />
+            <span>{{ messages.pushAlerts.reviewAlerts }}</span>
+          </label>
+          <small class="muted">{{ messages.pushAlerts.reviewAlertsHint }}</small>
+        </div>
         <h3>{{ messages.pushAlerts.devices }}</h3>
         <p v-if="state.devices.length === 0" class="muted" data-test="push-empty">
           {{ messages.pushAlerts.noDevices }}
@@ -174,6 +204,18 @@ const test = () =>
 </template>
 
 <style scoped>
+.review {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .devices {
   list-style: none;
   padding: 0;

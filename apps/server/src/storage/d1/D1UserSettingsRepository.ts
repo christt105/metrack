@@ -16,20 +16,22 @@ export class D1UserSettingsRepository implements UserSettingsRepository {
     await execute(
       this.db,
       `INSERT INTO user_setting
-           (user_id, jellyfin_user, mirror_dir, mirror_link_prefix, language, steam_id)
-         VALUES (?, ?, ?, ?, ?, ?)
+           (user_id, jellyfin_user, mirror_dir, mirror_link_prefix, language, steam_id, review_alerts)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id) DO UPDATE SET
            jellyfin_user = excluded.jellyfin_user,
            mirror_dir = excluded.mirror_dir,
            mirror_link_prefix = excluded.mirror_link_prefix,
            language = excluded.language,
-           steam_id = excluded.steam_id`,
+           steam_id = excluded.steam_id,
+           review_alerts = excluded.review_alerts`,
       userId,
       settings.jellyfinUser,
       settings.mirrorDir,
       settings.mirrorLinkPrefix,
       settings.language,
       settings.steamId,
+      settings.reviewAlerts ? 1 : 0,
     );
   }
 

@@ -14,6 +14,7 @@ import {
 import { emptyMovie, emptySeason, emptySeries } from '../media/emptyEntities.js';
 import { mergeMovieViewings } from './mergeMovieViewings.js';
 import { SharedCatalogError } from '../storage/SharedCatalogError.js';
+import type { ReviewSubject } from '../storage/repositories/ReviewSubject.js';
 import type { TransactionRunner } from '../storage/repositories/TransactionRunner.js';
 import type { SyncApplyOutcome } from './SyncApplyOutcome.js';
 import type { SyncTargets } from './SyncTargets.js';
@@ -23,9 +24,9 @@ export const SYNC_SOURCE = 'jellyfin';
 /**
  * Writes a sync plan through the repositories in one transaction. Only the fields the plan carries are
  * written, so ratings, reviews, notes and artwork are never touched. Every movie viewing and every season it
- * completes is marked as pending review. On a title other users have too, the shared catalog row is left
- * alone: external ids and season numbers keep their catalog value, and the season title, air date and
- * episode count the library has become this user's overrides.
+ * completes is marked as pending review, and the outcome lists the ones that were not pending before. On a title
+ * other users have too, the shared catalog row is left alone: external ids and season numbers keep their catalog
+ * value, and the season title, air date and episode count the library has become this user's overrides.
  */
 export class SyncApplier {
   constructor(
@@ -45,14 +46,16 @@ export class SyncApplier {
       unlinkedAdded: 0,
     };
     const created: EntityRef[] = [];
-    await this.transactions.run(() => this.write(plan, result, created));
-    return { result, created };
+    const pending: ReviewSubject[] = [];
+    await this.transactions.run(() => this.write(plan, result, created, pending));
+    return { result, created, pending };
   }
 
   private async write(
     plan: SyncPlan,
     result: SyncApplyResult,
     created: EntityRef[],
+    pending: ReviewSubject[],
   ): Promise<void> {
     const { movies, series, seasons, unlinked } = this.targets;
     for (const change of plan.movies) {
@@ -72,6 +75,7 @@ export class SyncApplier {
           title: change.title,
         });
         created.push({ type: 'movie', id: movie.id });
+        pending.push({ type: 'movie', id: movie.id });
         result.moviesCreated += 1;
       } else {
         const stored = await movies.get(change.movieId);
@@ -80,6 +84,7 @@ export class SyncApplier {
           rewatches: mergeMovieViewings(stored?.rewatches ?? [], change.rewatches),
           jellyfinId: change.jellyfinId,
         });
+        if (!stored?.pendingReview) pending.push({ type: 'movie', id: change.movieId });
         result.moviesUpdated += 1;
       }
     }
@@ -103,7 +108,7 @@ export class SyncApplier {
       for (const season of change.seasons) {
         if (season.seasonId === null) {
           seasonAdded = true;
-          await seasons.create({
+          const added = await seasons.create({
             ...emptySeason(),
             ...seasonFields(season),
             seriesId,
@@ -114,9 +119,14 @@ export class SyncApplier {
             watchedCount:
               season.watchedEpisodes ?? (season.status === 'completed' ? season.episodeCount : 0),
           });
+          if (season.completes) pending.push({ type: 'season', id: added.id });
           result.seasonsCreated += 1;
         } else {
+          const wasPending = season.completes
+            ? ((await seasons.get(season.seasonId))?.pendingReview ?? false)
+            : true;
           await this.updateSeason(season.seasonId, season);
+          if (!wasPending) pending.push({ type: 'season', id: season.seasonId });
           result.seasonsUpdated += 1;
         }
       }

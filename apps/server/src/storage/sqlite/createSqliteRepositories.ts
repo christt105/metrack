@@ -10,6 +10,7 @@ import { SqliteMetadataStateRepository } from './SqliteMetadataStateRepository.j
 import { SqliteMovieRepository } from './SqliteMovieRepository.js';
 import type { Repositories } from '../repositories/Repositories.js';
 import { SqlitePushSubscriptionRepository } from './SqlitePushSubscriptionRepository.js';
+import { SqliteReviewReminderRepository } from './SqliteReviewReminderRepository.js';
 import { SqlitePublicProfileRepository } from './SqlitePublicProfileRepository.js';
 import { SqliteMovieDateRepository } from './SqliteMovieDateRepository.js';
 import { SqliteReleaseDateAlertRepository } from './SqliteReleaseDateAlertRepository.js';
@@ -50,6 +51,7 @@ export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Re
     unlinked: new SqliteUnlinkedTitleRepository(db, scope),
     releaseAlerts: new SqliteReleaseAlertRepository(db, scope),
     pushSubscriptions: new SqlitePushSubscriptionRepository(db, scope),
+    reviewReminders: new SqliteReviewReminderRepository(db, scope),
     metadataStates: new SqliteMetadataStateRepository(db, scope),
     images: new SqliteImageRepository(db),
     users: new SqliteUserRepository(db),

@@ -48,6 +48,7 @@ const selfSettingsBody = {
   properties: {
     language: { type: ['string', 'null'], enum: [...LANGUAGES, null] },
     steamId: { type: ['string', 'null'], maxLength: 200 },
+    reviewAlerts: { type: 'boolean' },
   },
   minProperties: 1,
   additionalProperties: false,
@@ -159,9 +160,10 @@ export function registerSettingsRoutes(
     { config: { sessionOnly: true }, schema: { body: selfSettingsBody } },
     async (request): Promise<UserSettings> => {
       const userId = request.user?.id ?? 0;
-      const { language, steamId } = request.body;
+      const { language, steamId, reviewAlerts } = request.body;
       const next = { ...(await settingsOf(userId)) };
       if (language !== undefined) next.language = language;
+      if (reviewAlerts !== undefined) next.reviewAlerts = reviewAlerts;
       if (steamId !== undefined) {
         const typed = steamId?.trim() ?? '';
         next.steamId =

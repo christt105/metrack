@@ -14,6 +14,7 @@ import { D1GameArtworkRepository } from './D1GameArtworkRepository.js';
 import { D1MovieRuntimeRepository } from './D1MovieRuntimeRepository.js';
 import { D1PublicProfileRepository } from './D1PublicProfileRepository.js';
 import { D1PushSubscriptionRepository } from './D1PushSubscriptionRepository.js';
+import { D1ReviewReminderRepository } from './D1ReviewReminderRepository.js';
 import { D1MovieDateRepository } from './D1MovieDateRepository.js';
 import { D1ReleaseDateAlertRepository } from './D1ReleaseDateAlertRepository.js';
 import { D1ReleaseAlertRepository } from './D1ReleaseAlertRepository.js';
@@ -50,6 +51,7 @@ export function createD1Repositories(db: D1Database, scope: UserScope): Reposito
     unlinked: new D1UnlinkedTitleRepository(db, scope),
     releaseAlerts: new D1ReleaseAlertRepository(db, scope),
     pushSubscriptions: new D1PushSubscriptionRepository(db, scope),
+    reviewReminders: new D1ReviewReminderRepository(db, scope),
     metadataStates: new D1MetadataStateRepository(db, scope),
     images: new D1ImageRepository(db),
     users: new D1UserRepository(db),

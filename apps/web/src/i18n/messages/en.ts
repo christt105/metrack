@@ -851,6 +851,9 @@ export const en = {
       delivered === 0
         ? `Could not deliver the test to any of your ${devices} device${devices === 1 ? '' : 's'}.`
         : `Sent to ${delivered} of ${devices} device${devices === 1 ? '' : 's'}.`,
+    reviewAlerts: 'Notify me when something is left to review',
+    reviewAlertsHint:
+      'When a sync leaves a title pending review, or two hours after you mark one if it is still pending.',
   },
   account: {
     title: 'Your data and account',

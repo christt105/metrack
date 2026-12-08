@@ -14,6 +14,7 @@ import { registerNextEpisodeRoutes } from './registerNextEpisodeRoutes.js';
 import { registerSeasonCacheRoutes } from './registerSeasonCacheRoutes.js';
 import { registerSeasonEpisodeRoutes } from './registerSeasonEpisodeRoutes.js';
 import { registerMediaRoutes } from './registerMediaRoutes.js';
+import type { ReviewReminders } from '../review-alerts/ReviewReminders.js';
 import { bumpContentVersionOnWrite } from './bumpContentVersionOnWrite.js';
 import type { ContentVersions } from '../site/ContentVersions.js';
 import type { PublicRenderCache } from '../site/PublicRenderCache.js';
@@ -84,6 +85,8 @@ export interface AppDeps {
   /** Refreshes each user's read-only notes in their vault after a change. */
   mirrorQueues?: UserQueues;
   edit?: EditServices;
+  /** Schedules and drops the review reminders of hand edits; without it none is kept. */
+  reviewReminders?: ReviewReminders;
   backup?: BackupRouteDeps;
   sync?: UserSyncServices;
   /** Imports the Steam library of the signed-in user; Steam routes answer 501 without it. */
@@ -177,6 +180,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
       editor,
       catalog,
       deps.contentVersions && { versions: deps.contentVersions, appVersion: deps.appVersion },
+      deps.reviewReminders,
     );
     registerArtworkRoutes(routes, artwork, editor);
     registerTitleRoutes(routes, titleProviders, unlinked, resolver);

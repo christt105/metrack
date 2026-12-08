@@ -25,6 +25,10 @@ export class SettingsApi {
     return this.transport.request('PATCH', '/settings', { steamId });
   }
 
+  updateReviewAlerts(reviewAlerts: boolean): Promise<UserSettings> {
+    return this.transport.request('PATCH', '/settings', { reviewAlerts });
+  }
+
   updatePublicPage(patch: PublicPagePatch): Promise<PublicPage> {
     return this.transport.request('PATCH', '/settings/public-page', patch);
   }

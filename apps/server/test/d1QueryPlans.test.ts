@@ -50,6 +50,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     mirrorLinkPrefix: null,
     language: null,
     steamId: null,
+    reviewAlerts: true,
   };
   await owner.settings.save(created.id, settings);
   await owner.settings.get(created.id);
@@ -247,6 +248,10 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.pushSubscriptions.userIds();
   await owner.pushSubscriptions.deleteByEndpoint('https://push.example/a');
   await owner.pushSubscriptions.delete(1);
+  await owner.reviewReminders.schedule({ type: 'movie', id: 1 }, '2026-01-01T02:00:00.000Z');
+  await owner.reviewReminders.nextDue('2026-01-01T03:00:00.000Z', 3);
+  await owner.reviewReminders.clearDue(1, '2026-01-01T03:00:00.000Z');
+  await owner.reviewReminders.cancel({ type: 'movie', id: 1 });
 
   await owner.images.insert({
     hash,

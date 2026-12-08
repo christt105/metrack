@@ -46,6 +46,7 @@ import { steamDatesMigration } from './0044-steam-dates.js';
 import { seasonCatalogAttemptMigration } from './0045-season-catalog-attempt.js';
 import { catalogVersionMigration } from './0046-catalog-version.js';
 import { movieReleaseDatesMigration } from './0047-movie-release-dates.js';
+import { reviewAlertsMigration } from './0048-review-alerts.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -95,4 +96,5 @@ export const migrations: readonly Migration[] = [
   seasonCatalogAttemptMigration,
   catalogVersionMigration,
   movieReleaseDatesMigration,
+  reviewAlertsMigration,
 ];

@@ -16,6 +16,7 @@ const noSettings: UserSettings = {
   mirrorLinkPrefix: null,
   language: null,
   steamId: null,
+  reviewAlerts: true,
 };
 const owner: User = { id: 1, name: 'Owner', email: null, role: 'owner' };
 
