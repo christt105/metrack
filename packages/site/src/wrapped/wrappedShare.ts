@@ -1,16 +1,12 @@
-import type { WrappedCard, WrappedSummary } from '@metrack/domain';
+import type { WrappedCard, WrappedItem, WrappedSummary } from '@metrack/domain';
 import { imageSrc } from '../imageSrc.js';
 import type { ShareCard } from '../ShareCard.js';
 import type { WrappedContext } from './WrappedContext.js';
+import { wrappedBannerCandidates } from './wrappedBannerCandidates.js';
 import { wrappedSummaryLine } from './wrappedSummaryLine.js';
 
-function banner(
-  item: { banner: string | null } | undefined,
-  context: WrappedContext,
-  origin: string,
-): string | null {
-  const src =
-    item === undefined ? null : imageSrc(item.banner, context.library.handle, 'banner', origin);
+function banner(item: WrappedItem, context: WrappedContext, origin: string): string | null {
+  const src = imageSrc(item.banner, context.library.handle, 'banner', origin);
   return src !== null && src.startsWith('http') ? src : null;
 }
 
@@ -21,12 +17,7 @@ export function wrappedShareCard(
   context: WrappedContext,
   origin: string,
 ): ShareCard {
-  const firstBest = cards.find((card) => card.kind === 'best');
-  const candidates = [
-    summary.series.binge?.item,
-    firstBest?.kind === 'best' ? firstBest.list.items[0]?.item : undefined,
-  ];
-  for (const item of candidates) {
+  for (const item of wrappedBannerCandidates(summary, cards)) {
     const image = banner(item, context, origin);
     if (image !== null) return { image, wide: true };
   }
