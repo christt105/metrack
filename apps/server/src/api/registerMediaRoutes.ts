@@ -12,6 +12,10 @@ import {
 } from '@metrack/domain';
 import type { MediaCatalog } from '../media/MediaCatalog.js';
 import type { MediaEditor } from '../media/MediaEditor.js';
+import type { MediaEntity } from '../media/MediaEntity.js';
+import { REVIEW_COLLECTIONS } from '../review-alerts/REVIEW_COLLECTIONS.js';
+import type { ReviewReminders } from '../review-alerts/ReviewReminders.js';
+import type { ReviewSubject } from '../storage/repositories/ReviewSubject.js';
 import { ApiError } from './ApiError.js';
 import { DATE_PATTERN, nullableDate } from './schemas/fieldTypes.js';
 import { matchesEtag } from '../site/matchesEtag.js';
@@ -52,13 +56,15 @@ const dateBody = {
 /**
  * Combined list plus read, create, edit and delete for every entity collection, except that a season is never
  * created by hand: seasons come from the TMDB ordering and the Jellyfin sync. Only the owner may pass `forAll` to change a catalog field other users hold too. With content versions the list
- * carries an ETag and answers 304 to a matching `If-None-Match` without reading the library.
+ * carries an ETag and answers 304 to a matching `If-None-Match` without reading the library. With `reminders`, a write
+ * that marks a title pending review schedules its review reminder and one that clears the mark drops it.
  */
 export function registerMediaRoutes(
   routes: ApiRoutes,
   editor: MediaEditor,
   catalog: MediaCatalog,
   list?: { versions: ContentVersions; appVersion: string },
+  reminders?: ReviewReminders,
 ): void {
   routes.get<{ Querystring: MediaQuery }>(
     '/api/media',
@@ -81,10 +87,25 @@ export function registerMediaRoutes(
     },
   );
 
-  for (const collection of COLLECTIONS) registerCollection(routes, editor, collection);
+  for (const collection of COLLECTIONS) registerCollection(routes, editor, collection, reminders);
 }
 
-function registerCollection(routes: ApiRoutes, editor: MediaEditor, collection: Collection): void {
+function reviewSubject(collection: Collection, id: number): ReviewSubject | undefined {
+  const types = Object.keys(REVIEW_COLLECTIONS) as ReviewSubject['type'][];
+  const type = types.find((candidate) => REVIEW_COLLECTIONS[candidate] === collection);
+  return type === undefined ? undefined : { type, id };
+}
+
+function isPending(entity: MediaEntity): boolean {
+  return 'pendingReview' in entity && entity.pendingReview === true;
+}
+
+function registerCollection(
+  routes: ApiRoutes,
+  editor: MediaEditor,
+  collection: Collection,
+  reminders: ReviewReminders | undefined,
+): void {
   const base = `/api/${collection}`;
 
   routes.get<{ Params: { id: number } }>(
@@ -97,7 +118,14 @@ function registerCollection(routes: ApiRoutes, editor: MediaEditor, collection: 
     routes.post<{ Body: Record<string, unknown> }>(
       base,
       { config: { trustedOnly: true }, schema: { body: createBody(collection) } },
-      async (request) => jsonResponse(await editor.create(collection, request.body), 201),
+      async (request) => {
+        const created = await editor.create(collection, request.body);
+        const subject = reviewSubject(collection, created.id);
+        if (reminders && subject && isPending(created)) {
+          await reminders.edited(subject, false, true);
+        }
+        return jsonResponse(created, 201);
+      },
     );
   }
 
@@ -108,10 +136,19 @@ function registerCollection(routes: ApiRoutes, editor: MediaEditor, collection: 
   }>(
     `${base}/:id`,
     { schema: { params: idParams, querystring: patchQuery, body: patchBody(collection) } },
-    async (request) =>
-      editor.patch(collection, request.params.id, request.body, {
+    async (request) => {
+      const { id } = request.params;
+      const marks = request.body.pendingReview;
+      const subject = reminders && typeof marks === 'boolean' && reviewSubject(collection, id);
+      const before = subject && marks ? await editor.require(collection, id) : undefined;
+      const updated = await editor.patch(collection, id, request.body, {
         allowSharedCatalog: request.query.forAll === true && request.user?.role === 'owner',
-      }),
+      });
+      if (subject) {
+        await reminders.edited(subject, before && isPending(before), isPending(updated));
+      }
+      return updated;
+    },
   );
 
   routes.delete<{ Params: { id: number } }>(

@@ -109,12 +109,41 @@ describe('buildPushMessage', () => {
     expect(Object.keys(JSON.parse(buildPushMessage('T', 'B')))).toEqual(['title', 'body']);
   });
 
+  it('keeps at most two buttons that write to an API path and cuts their labels', () => {
+    const action = (path: string) => ({ action: 'publish' as const, title: 'P'.repeat(100), path });
+    const message = JSON.parse(
+      buildPushMessage('T', 'B', {
+        actions: [
+          action('https://evil.example/api/movies/1'),
+          action('/movies/1'),
+          action('/api/movies/1'),
+          action('/api/seasons/2'),
+          action('/api/books/3'),
+        ],
+      }),
+    );
+    expect(message.actions).toEqual([
+      { action: 'publish', title: `${'P'.repeat(39)}…`, path: '/api/movies/1' },
+      { action: 'publish', title: `${'P'.repeat(39)}…`, path: '/api/seasons/2' },
+    ]);
+    expect(Object.keys(JSON.parse(buildPushMessage('T', 'B', { actions: [] })))).toEqual([
+      'title',
+      'body',
+    ]);
+  });
+
   it('even the worst case stays under the record size', () => {
     const text = buildPushMessage('é'.repeat(500), 'é'.repeat(5000), {
       imageUrl: `https://x/${'a'.repeat(480)}`,
       url: `/${'é'.repeat(480)}`,
       tag: 'é'.repeat(500),
+      actions: [1, 2].map((n) => ({
+        action: 'publish' as const,
+        title: 'é'.repeat(100),
+        path: `/api/${'a'.repeat(190)}${n}`,
+      })),
     });
+    expect(JSON.parse(text).actions).toHaveLength(2);
     expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096 - 17);
     expect(encodeBase64Url(new TextEncoder().encode(text)).length).toBeGreaterThan(0);
   });

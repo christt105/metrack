@@ -8,10 +8,12 @@ import type { SeasonCatalogBackfill } from '../seasons/SeasonCatalogBackfill.js'
 import type { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
 import type { UnusedOrderingsCleanup } from '../seasons/UnusedOrderingsCleanup.js';
 import type { Logger } from '../notify/Logger.js';
+import type { ReviewReminderJob } from '../review-alerts/ReviewReminderJob.js';
 
 export interface ScheduledTickDeps {
   accounts: AccountDeletionService;
   connectorWatch?: ConnectorSilenceWatch;
+  reviewReminders?: ReviewReminderJob;
   runtimes?: MovieRuntimeBackfill;
   artwork?: GameArtworkBackfill;
   steamRefresh?: SteamLibraryRefresh;

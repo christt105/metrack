@@ -1,3 +1,5 @@
+import type { NotifyAction } from './NotifyAction.js';
+
 /** Presentation hints for a notification. Everything is optional. */
 export interface NotifyOptions {
   priority?: 'low' | 'default' | 'high' | 'urgent';
@@ -7,4 +9,6 @@ export interface NotifyOptions {
   url?: string;
   /** Replaces an earlier notification with the same tag instead of stacking a new one. */
   tag?: string;
+  /** Buttons shown with the notification, where the platform supports them. */
+  actions?: readonly NotifyAction[];
 }

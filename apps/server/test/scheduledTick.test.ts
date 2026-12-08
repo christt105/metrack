@@ -12,6 +12,7 @@ import type { SteamAchievementsBacklog } from '../src/steam/SteamAchievementsBac
 import type { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
 import { ScheduledTick, TICK_STEAM_REFRESH } from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
+import type { ReviewReminderJob } from '../src/review-alerts/ReviewReminderJob.js';
 
 const HOUR_MS = 3_600_000;
 const DAY = '2026-11-20T';
@@ -127,6 +128,60 @@ describe('ScheduledTick Steam refresh', () => {
 });
 
 describe('ScheduledTick', () => {
+  it('sends the review reminders of one user after the silence check, and the external jobs wait when it sent any', async () => {
+    const { service, lines } = setup();
+    const order: string[] = [];
+    const calls: unknown[] = [];
+    let sent = 2;
+    const reviewReminders = {
+      run: async (now: Date, maxUsers: number) => {
+        order.push('reminders');
+        calls.push([now.toISOString(), maxUsers]);
+        return sent;
+      },
+    } as unknown as ReviewReminderJob;
+    const seasonCatalogs = {
+      runBatch: async () => {
+        order.push('catalogs');
+        return 0;
+      },
+    } as unknown as SeasonCatalogBackfill;
+    const watch = { run: async () => void order.push('watch') } as unknown as ConnectorSilenceWatch;
+    const tick = new ScheduledTick({
+      accounts: service,
+      connectorWatch: watch,
+      reviewReminders,
+      seasonCatalogs,
+      logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
+    });
+    await tick.run(at(3));
+    expect(order).toEqual(['watch', 'reminders']);
+    expect(calls).toEqual([['2026-11-20T03:00:00.000Z', 1]]);
+    expect(lines.at(-1)).toBe(
+      'scheduled tick 2026-11-20T03:00:00.000Z: erased=0 reviewReminders=2',
+    );
+    sent = 0;
+    order.length = 0;
+    await tick.run(at(4));
+    expect(order).toEqual(['watch', 'reminders', 'catalogs']);
+  });
+
+  it('logs a failing reminder run and goes on with the tick', async () => {
+    const { service, lines } = setup({ dueUsers: [5] });
+    const reviewReminders = {
+      run: async () => {
+        throw new Error('D1 down');
+      },
+    } as unknown as ReviewReminderJob;
+    await new ScheduledTick({
+      accounts: service,
+      reviewReminders,
+      logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
+    }).run(at(3));
+    expect(lines).toContain('E review reminders failed: D1 down');
+    expect(lines.at(-1)).toBe('scheduled tick 2026-11-20T03:00:00.000Z: erased=1');
+  });
+
   it('runs the connector silence check first and still erases accounts', async () => {
     const { erased, service } = setup({ dueUsers: [5] });
     const order: string[] = [];

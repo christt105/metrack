@@ -35,13 +35,15 @@ import { CATCH_UP_LIMITS } from './CATCH_UP_LIMITS.js';
 import type { CatchUpBatch } from './CatchUpBatch.js';
 import { assertPlanOwned } from './assertPlanOwned.js';
 import type { ConnectorServiceDeps } from './ConnectorServiceDeps.js';
+import type { SyncApplyOutcome } from './SyncApplyOutcome.js';
 import { loadPlanTitles } from './loadPlanTitles.js';
 import { loadSyncState } from './loadSyncState.js';
 
 /**
  * What the home connector does to the accounts with a Jellyfin user set: reading what the sync compares against,
- * applying a plan it computed at home, and refreshing the titles that plan created. Every method acts as the user
- * it is given, never as whoever signed in; the routes decide who may name whom.
+ * applying a plan it computed at home (and telling the user which titles it left pending review), and refreshing the
+ * titles that plan created. Every method acts as the user it is given, never as whoever signed in; the routes decide
+ * who may name whom.
  */
 export class ConnectorService {
   constructor(private readonly deps: ConnectorServiceDeps) {}
@@ -78,11 +80,14 @@ export class ConnectorService {
       }
       const plan = withFinishDates(request.plan);
       assertPlanOwned(plan, await loadPlanTitles(plan, this.deps.targets));
+      let outcome: SyncApplyOutcome;
       try {
-        return await this.deps.applier.apply(plan);
+        outcome = await this.deps.applier.apply(plan);
       } finally {
         await this.deps.versions.bump(userId);
       }
+      await this.deps.reviewAlerts?.notify(userId, outcome.pending);
+      return { result: outcome.result, created: outcome.created };
     });
   }
 

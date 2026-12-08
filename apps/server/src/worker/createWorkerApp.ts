@@ -72,6 +72,7 @@ export function createWorkerApp(
     imageStore,
     metadataCache,
     edit,
+    reviewReminders: services.reviewReminders,
     steam: services.steam.importer,
     steamAchievements: services.steam.achievements,
     account: {
@@ -130,6 +131,7 @@ export function createWorkerApp(
       metadata: metadataCache,
       editor: edit.editor,
       maintenance: services.maintenance,
+      reviewAlerts: services.reviewAlerts,
     }),
     watch: {
       watchlist: new WatchlistService(edit.editor, movies, series, seasons),

@@ -10,6 +10,7 @@ import type { ReleaseAlertRepository } from '../storage/repositories/ReleaseAler
 import type { UserRepository } from '../storage/repositories/UserRepository.js';
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
 import type { UserScope } from '../users/UserScope.js';
+import type { PendingReviewNotifier } from '../review-alerts/PendingReviewNotifier.js';
 import type { ConnectorMaintenance } from './ConnectorMaintenance.js';
 import type { SyncApplier } from './SyncApplier.js';
 import type { SyncTargets } from './SyncTargets.js';
@@ -35,4 +36,6 @@ export interface ConnectorServiceDeps {
   editor?: MediaEditor;
   /** The jobs the connector may drive; a missing one answers 501. */
   maintenance?: ConnectorMaintenance;
+  /** Tells users about the titles a sync left pending review; without it nothing is sent. */
+  reviewAlerts?: PendingReviewNotifier;
 }
