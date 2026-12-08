@@ -96,7 +96,7 @@ describe('renderWrapped', () => {
   it('uses no inline styles and no script of its own', () => {
     const html = renderWrapped(library, fullSummary(), 'https://m.example');
     expect(html).not.toMatch(/\sstyle=/);
-    expect(html).not.toMatch(/<script(?![^>]*src=)/);
+    expect(html).not.toMatch(/<script(?![^>]*(?:src=|type="application\/json"))/);
   });
 
   it('links titles to their public pages only when the library shows them', () => {

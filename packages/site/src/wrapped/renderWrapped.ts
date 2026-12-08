@@ -6,6 +6,7 @@ import { ownerName } from '../ownerName.js';
 import { renderLayout } from '../renderLayout.js';
 import type { WrappedContext } from './WrappedContext.js';
 import { renderWrappedCard } from './renderWrappedCard.js';
+import { wrappedImagePageData } from './wrappedImagePageData.js';
 import { wrappedShareCard, wrappedShareText } from './wrappedShare.js';
 
 /**
@@ -22,6 +23,7 @@ export function renderWrapped(library: Library, summary: WrappedSummary, origin 
     description: wrappedShareText(summary, context),
     active: null,
     share: wrappedShareCard(summary, cards, context, origin),
+    data: wrappedImagePageData(library, summary, origin),
     page: `<main class="wrapped" aria-label="${escapeHtml(context.t.region)}">${cards.map((card) => renderWrappedCard(card, context, name)).join('')}</main>`,
   });
 }

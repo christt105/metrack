@@ -1877,3 +1877,11 @@ select {
 .wc-genres .bars {
   margin-top: var(--s-2);
 }
+
+/* Wrapped image */
+.wc-image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  align-items: flex-start;
+}
