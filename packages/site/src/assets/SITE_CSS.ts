@@ -1810,13 +1810,16 @@ select {
 }
 
 .wc-row span {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  flex: 1 1 auto;
+  min-width: 6em;
+  overflow-wrap: break-word;
 }
 
 .wc-row b {
-  flex: none;
+  flex: 0 0 auto;
+  max-width: 60%;
   font-weight: 700;
+  text-align: right;
 }
 
 .wc-row .up {
@@ -1843,11 +1846,16 @@ select {
   font-size: 14px;
 }
 
-@container (max-width: 280px) {
+@container (max-width: 220px) {
   .wc-row {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
+  }
+
+  .wc-row b {
+    max-width: none;
+    text-align: left;
   }
 }
 
