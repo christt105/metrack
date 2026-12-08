@@ -9,11 +9,13 @@ import StatusBadge from './StatusBadge.vue';
 const messages = useMessages();
 const props = defineProps<{ card: LibraryCard }>();
 const to = computed(() => detailPath(props.card.type, props.card.id));
-const title = computed(() =>
-  props.card.type === 'season' && props.card.subtitle
-    ? `${props.card.subtitle}, ${props.card.title}`
-    : props.card.title,
-);
+const title = computed(() => {
+  if (props.card.type !== 'season') return props.card.title;
+  if (props.card.seasonNumber !== null) {
+    return `${props.card.title} ${messages.list.seasonLabel(props.card.seasonNumber)}`;
+  }
+  return props.card.subtitle ? `${props.card.subtitle}, ${props.card.title}` : props.card.title;
+});
 const image = computed(() => {
   if (props.card.banner) return { src: sizedImageUrl(props.card.banner, 'cover'), wide: true };
   if (props.card.cover) return { src: sizedImageUrl(props.card.cover, 'thumb'), wide: false };

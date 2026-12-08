@@ -16,6 +16,7 @@ const base = {
   seriesId: null,
   seriesTitle: null,
   seasonCount: null,
+  seasonNumber: null,
   status: null,
   rating: null,
 };
@@ -53,6 +54,36 @@ describe('MediaListView', () => {
       expect.objectContaining({ q: 'dan', sort: 'recent', order: 'desc' }),
     );
     vi.useRealTimers();
+  });
+});
+
+describe('MediaListView seasons', () => {
+  it('shows a card per season of a multi-season series and counts the cards', async () => {
+    const season = (id: number, number: number, status: 'completed' | 'in_progress') => ({
+      ...base,
+      type: 'season' as const,
+      id,
+      title: `Season ${number}`,
+      seriesId: 2,
+      seriesTitle: 'Edgerunners',
+      seasonNumber: number,
+      status,
+      watching: status === 'in_progress',
+    });
+    const listMedia = vi.fn().mockResolvedValue({
+      total: 3,
+      items: [
+        season(21, 2, 'in_progress'),
+        { ...base, type: 'series', id: 2, title: 'Edgerunners', seasonCount: 2 },
+        season(20, 1, 'completed'),
+      ],
+    });
+    const { wrapper } = await mountWithApi(MediaListView, { library: { listMedia } });
+    await flushPromises();
+    const cards = wrapper.findAll('.grid .card');
+    expect(cards.map((c) => c.find('.meta').text())).toEqual(['Series · S2', 'Series · S1']);
+    expect(wrapper.find('.count').text()).toContain('2 titles');
+    expect(wrapper.findAll('.rail .continue')).toHaveLength(1);
   });
 });
 
