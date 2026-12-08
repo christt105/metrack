@@ -20,6 +20,7 @@ const emit = defineEmits<{ change: [viewings: Viewing[]] }>();
 
 const start = ref('');
 const end = ref(todayIso());
+const adding = ref(false);
 const listed = computed(() => newestFirst(props.viewings));
 const canAdd = computed(() => end.value !== '' && formIsValid(start.value, end.value, true));
 
@@ -27,6 +28,12 @@ function add(): void {
   if (!canAdd.value) return;
   emit('change', withViewing(props.viewings, viewingFromForm(start.value, end.value)));
   start.value = '';
+  adding.value = false;
+}
+
+function reveal(): void {
+  end.value = todayIso();
+  adding.value = true;
 }
 </script>
 
@@ -45,7 +52,10 @@ function add(): void {
         @remove="emit('change', withoutViewing(viewings, index))"
       />
     </ul>
-    <form class="add" @submit.prevent="add">
+    <button v-if="!adding" type="button" class="small" :disabled="busy" @click="reveal">
+      {{ messages.episodes.addViewing }}
+    </button>
+    <form v-else class="add" @submit.prevent="add">
       <ViewingDateFields v-model:start="start" v-model:end="end" single required />
       <button type="submit" class="small" :disabled="busy || !canAdd">
         {{ messages.episodes.addViewing }}

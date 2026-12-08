@@ -503,6 +503,8 @@ describe('SeasonEpisodes', () => {
       updateSeasonEpisodes: update,
     });
     await wrapper.find('li.episode button.text').trigger('click');
+    const reveal = wrapper.findAll('.viewings button').find((b) => b.text() === 'Add viewing');
+    await reveal!.trigger('click');
     const add = wrapper.find('.viewings form.add');
     await pickDate(add.get('input.date-trigger[required]'), '2026-03-03');
     await add.trigger('submit');
