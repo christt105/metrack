@@ -1575,9 +1575,39 @@ select {
   flex-direction: column;
   gap: var(--s-4);
   width: 100%;
-  max-width: 560px;
+  max-width: var(--wrap);
   margin: 0 auto;
   padding: var(--s-4) var(--gut) var(--s-7);
+}
+
+.wm-flow {
+  column-width: 280px;
+  column-count: 4;
+  column-gap: var(--s-4);
+}
+
+.wm-flow > .wc {
+  margin-bottom: var(--s-4);
+  break-inside: avoid;
+}
+
+.wm-flow.wm-cols {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+  columns: auto;
+}
+
+.wm-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.wm-col > .wc {
+  margin-bottom: 0;
 }
 
 .wc {
@@ -1592,6 +1622,7 @@ select {
   color: var(--on-surface);
   isolation: isolate;
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .wc::before {
@@ -1630,7 +1661,33 @@ select {
 }
 
 .wc-has-art {
-  min-height: 420px;
+  min-height: 380px;
+  justify-content: flex-end;
+}
+
+.wc-has-art.wm-tall {
+  min-height: 480px;
+}
+
+.wc-has-art.wm-wide {
+  min-height: 300px;
+}
+
+.wrapped > .wc-intro {
+  min-height: 260px;
+  justify-content: flex-end;
+}
+
+.wrapped > .wc-intro .wc-content {
+  max-width: 900px;
+}
+
+@media (max-width: 599px) {
+  .wc-has-art,
+  .wc-has-art.wm-tall,
+  .wc-has-art.wm-wide {
+    min-height: 420px;
+  }
 }
 
 .wc-has-art .wc-content {
@@ -1667,7 +1724,7 @@ select {
 }
 
 .wc-big {
-  font-size: clamp(56px, 22vw, 96px);
+  font-size: clamp(48px, 26cqi, 120px);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -1675,12 +1732,12 @@ select {
 }
 
 .wc-big.word {
-  font-size: clamp(32px, 11vw, 52px);
+  font-size: clamp(30px, 9cqi, 72px);
   line-height: 1.05;
 }
 
 .wc-mid {
-  font-size: clamp(26px, 8vw, 34px);
+  font-size: clamp(22px, 8cqi, 34px);
   font-weight: 700;
   line-height: 1.12;
 }
@@ -1783,6 +1840,20 @@ select {
   border-radius: 999px;
   background: var(--surface-high);
   font-size: 14px;
+}
+
+@container (max-width: 280px) {
+  .wc-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+
+@media (min-width: 860px) {
+  .wrapped > .wc-closing .wc-covers {
+    --cols: 6;
+  }
 }
 
 .wc-covers {
