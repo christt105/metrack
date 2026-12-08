@@ -18,6 +18,7 @@ function summary(
     seriesId: null,
     seriesTitle: null,
     seasonCount: null,
+    seasonNumber: null,
     pendingReview: false,
     watching: false,
     allAchievements: false,
@@ -42,6 +43,7 @@ function threeSeasons(
         seriesId: id,
         seriesTitle: title,
         subtitle: title,
+        seasonNumber: index + 1,
         status,
         watching: watchingSeasons.includes(index),
       }),
@@ -58,17 +60,17 @@ describe('continueCards', () => {
   ];
 
   it('lists each season being watched or rewatched as its own card', () => {
-    const shelf = continueCards(items, buildCards(items, ''));
+    const shelf = continueCards(buildCards(items, ''));
     expect(shelf.map((card) => [card.type, card.id, card.title, card.subtitle]).sort()).toEqual([
       ['movie', 4, 'Heat', null],
-      ['season', 11, 'Season 2', 'Season two airing'],
-      ['season', 20, 'Season 1', 'Open rewatch'],
+      ['season', 11, 'Season two airing', null],
+      ['season', 20, 'Open rewatch', null],
     ]);
   });
 
   it('shows season 3 in progress with seasons 1 and 2 completed', () => {
     const lupin = threeSeasons(5, 'Lupin', ['completed', 'completed', 'in_progress'], true, [2]);
-    const shelf = continueCards(lupin, buildCards(lupin, ''));
+    const shelf = continueCards(buildCards(lupin, ''));
     expect(shelf).toHaveLength(1);
     expect(shelf[0]).toMatchObject({ type: 'season', id: 52, status: 'in_progress' });
   });
@@ -77,7 +79,7 @@ describe('continueCards', () => {
     const series = [
       summary({ type: 'series', id: 6, title: 'Cut', seasonCount: 3, watching: true }),
     ];
-    const shelf = continueCards(series, buildCards(series, ''));
+    const shelf = continueCards(buildCards(series, ''));
     expect(shelf.map((card) => [card.type, card.title])).toEqual([['series', 'Cut']]);
   });
 
@@ -94,17 +96,22 @@ describe('continueCards', () => {
         watching: true,
       }),
     ];
-    const shelf = continueCards(single, buildCards(single, ''));
+    const shelf = continueCards(buildCards(single, ''));
     expect(shelf.map((card) => [card.type, card.id, card.title])).toEqual([
       ['series', 7, 'Monster'],
     ]);
   });
 
-  it('does not change the cards or their statuses', () => {
+  it('numbers the season cards the shelf shares with the grid', () => {
+    const shelf = continueCards(buildCards(items, ''));
+    expect(shelf.map((card) => card.seasonNumber)).toEqual([2, 1, null]);
+  });
+
+  it('only repeats in the shelf cards the grid already has', () => {
     const cards = buildCards(items, '');
-    expect(cards.filter((card) => card.type === 'series').every((c) => c.status === null)).toBe(
-      true,
-    );
-    expect(cards).toHaveLength(4);
+    const keys = new Set(cards.map((card) => card.key));
+    expect(continueCards(cards).every((card) => keys.has(card.key))).toBe(true);
+    expect(cards).toHaveLength(10);
+    expect(cards.filter((card) => card.type === 'series')).toHaveLength(0);
   });
 });

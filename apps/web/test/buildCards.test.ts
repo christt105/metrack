@@ -17,6 +17,7 @@ function summary(
     seriesId: null,
     seriesTitle: null,
     seasonCount: null,
+    seasonNumber: null,
     pendingReview: false,
     watching: false,
     allAchievements: false,
@@ -43,6 +44,7 @@ const items: MediaSummary[] = [
     title: 'Season 1',
     seriesId: 3,
     seriesTitle: 'Frieren',
+    seasonNumber: 1,
     status: 'completed',
   }),
   summary({
@@ -51,6 +53,7 @@ const items: MediaSummary[] = [
     title: 'Season 2',
     seriesId: 3,
     seriesTitle: 'Frieren',
+    seasonNumber: 2,
     status: 'planned',
   }),
 ];
@@ -89,9 +92,52 @@ describe('buildCards', () => {
     ]);
   });
 
-  it('hides the seasons of a multi-season series behind the series', () => {
+  it('shows each season of a multi-season series as its own numbered card', () => {
     const cards = buildCards(items, '');
-    expect(cards.map((c) => c.key)).toEqual(['movie-1', 'series-2', 'series-3']);
+    expect(cards.map((c) => c.key)).toEqual(['movie-1', 'series-2', 'season-30', 'season-31']);
+    expect(cards[2]).toMatchObject({
+      type: 'season',
+      id: 30,
+      title: 'Frieren',
+      seasonNumber: 1,
+      status: 'completed',
+    });
+    expect(cards[3]).toMatchObject({ title: 'Frieren', seasonNumber: 2, status: 'planned' });
+  });
+
+  it('keeps the series card when its season rows are not in the list', () => {
+    const noSeasons = items.filter((item) => item.id !== 30 && item.id !== 31);
+    expect(buildCards(noSeasons, '').map((c) => c.key)).toContain('series-3');
+  });
+
+  it('keeps a series without seasons as a series card', () => {
+    const bare = [summary({ type: 'series', id: 9, title: 'Empty', seasonCount: 0 })];
+    expect(buildCards(bare, '').map((c) => c.key)).toEqual(['series-9']);
+  });
+
+  it('places season cards by their own row for the recent sort, so an old season keeps its own place', () => {
+    const rows = [items[3]!, items[5]!, items[0]!, items[4]!];
+    expect(buildCards(rows, '', 'recent').map((c) => c.key)).toEqual([
+      'season-31',
+      'movie-1',
+      'season-30',
+    ]);
+  });
+
+  it('groups the seasons of a series in season order at the series row for the title sort', () => {
+    const rows = [items[0]!, items[5]!, items[3]!, items[4]!];
+    expect(buildCards(rows, '', 'title').map((c) => c.key)).toEqual([
+      'movie-1',
+      'season-30',
+      'season-31',
+    ]);
+  });
+
+  it('carries the pending review of one season only onto that season card', () => {
+    const pending = items.map((item) => (item.id === 31 ? { ...item, pendingReview: true } : item));
+    const cards = buildCards(pending, '');
+    expect(cards.find((c) => c.id === 31)?.pendingReview).toBe(true);
+    expect(cards.find((c) => c.id === 30)?.pendingReview).toBe(false);
   });
 
   it('lists every season on its own for the season filter', () => {
@@ -100,6 +146,7 @@ describe('buildCards', () => {
 
   it('keeps only series cards for the series filter', () => {
     expect(buildCards(items, 'series').map((c) => c.key)).toEqual(['series-2', 'series-3']);
+    expect(buildCards(items, 'series').find((c) => c.id === 3)?.seasonNumber).toBeNull();
   });
 
   it('keeps a single-season series visible when its season row is missing', () => {

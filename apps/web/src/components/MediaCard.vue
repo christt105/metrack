@@ -13,6 +13,11 @@ const messages = useMessages();
 const props = defineProps<{ card: LibraryCard; eager?: boolean }>();
 const to = computed(() => detailPath(props.card.type, props.card.id));
 const meta = computed(() => {
+  if (props.card.type === 'season' && props.card.seasonNumber !== null) {
+    return [messages.typeLabels.series, messages.list.seasonLabel(props.card.seasonNumber)].join(
+      ' · ',
+    );
+  }
   const parts: string[] = [messages.typeLabels[props.card.type]];
   if (props.card.type === 'series' && props.card.seasonCount && props.card.seasonCount > 1) {
     parts.push(messages.list.seasons(props.card.seasonCount));

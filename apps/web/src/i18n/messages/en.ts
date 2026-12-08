@@ -117,6 +117,7 @@ export const en = {
     welcomeHelp: 'How does it work? Read the help.',
     welcomeAction: 'Add title',
     seasons: (n: number) => (n === 1 ? '1 season' : `${n} seasons`),
+    seasonLabel: (n: number) => `S${n}`,
     count: (n: number) => (n === 1 ? '1 title' : `${n} titles`),
     truncated: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
   },

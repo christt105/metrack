@@ -37,6 +37,7 @@ function summary(partial: Pick<MediaSummary, 'type' | 'id' | 'title'>): MediaSum
     seriesId: null,
     seriesTitle: null,
     seasonCount: null,
+    seasonNumber: null,
     pendingReview: false,
     watching: false,
     allAchievements: false,
@@ -185,6 +186,7 @@ export function buildMediaKinds(
           banner: s.banner ?? parent?.banner ?? null,
           seriesId: s.seriesId,
           seriesTitle: parent?.title ?? null,
+          seasonNumber: s.number,
           ...trackingOf(s),
           watching: isWatching(s),
         };

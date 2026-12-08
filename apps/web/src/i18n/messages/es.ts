@@ -145,6 +145,7 @@ export const es: Messages = {
     welcomeHelp: '¿Cómo funciona? Lee la ayuda.',
     welcomeAction: 'Añadir título',
     seasons: (n: number) => plural(n, 'temporada', 'temporadas'),
+    seasonLabel: (n: number) => `T${n}`,
     count: (n: number) => plural(n, 'título', 'títulos'),
     truncated: (shown: number, total: number) => `Mostrando ${shown} de ${total}.`,
   },
