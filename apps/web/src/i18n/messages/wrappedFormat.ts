@@ -5,6 +5,7 @@ export function wrappedFormat(locale: string) {
   const rules = new Intl.PluralRules(locale);
   const utc = (date: string) => new Date(`${date}T00:00:00Z`);
   const longDate = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  const mediumDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const dayMonth = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
@@ -25,6 +26,7 @@ export function wrappedFormat(locale: string) {
         ? `${integer.format(minutes)} min`
         : `${integer.format(Math.round(minutes / 60))} h`,
     longDate: (date: string) => longDate.format(utc(date)),
+    mediumDate: (date: string) => mediumDate.format(utc(date)),
     dayMonth: (date: string) => dayMonth.format(utc(date)),
     dayOnly: (date: string) => day.format(utc(date)),
     monthOf: (date: string) => month.format(utc(date)),

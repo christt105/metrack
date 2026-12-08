@@ -6,6 +6,7 @@ import { useSession } from '../../composables/useSession';
 import { shareLink } from '../../logic/shareLink';
 import { wrappedShareUrl } from '../../logic/wrappedShareUrl';
 import WrappedCovers from './WrappedCovers.vue';
+import WrappedShareImage from './WrappedShareImage.vue';
 
 const messages = useMessages();
 const session = useSession();
@@ -17,6 +18,7 @@ const handle = computed(() => {
   const page = session.publicPage.value;
   return page?.enabled && page.handle ? page.handle : null;
 });
+const ownerName = computed(() => session.publicPage.value?.intro ?? `@${handle.value}`);
 const summary = computed(() => {
   const { totals } = props.card;
   const parts: string[] = [];
@@ -49,6 +51,7 @@ async function onShare(): Promise<void> {
         {{ share.button }}
       </button>
       <p class="wc-line" role="status">{{ status }}</p>
+      <WrappedShareImage :year="card.year" :handle="handle" :name="ownerName" />
     </div>
     <p v-if="card.undatedCount > 0" class="wc-line small">{{ t.undated(card.undatedCount) }}</p>
     <p class="wc-line small">{{ t.thanks }}</p>
