@@ -39,4 +39,13 @@ describe('EpisodeViewings', () => {
     expect(wrapper.emitted('change')).toHaveLength(1);
     expect(wrapper.find('form.add').exists()).toBe(false);
   });
+
+  it('closes the form without emitting when cancelled', async () => {
+    const wrapper = await mountViewings([dated]);
+    await pressAdd(wrapper);
+    const cancel = wrapper.findAll('form.add button').find((button) => button.text() === 'Cancel');
+    await cancel!.trigger('click');
+    expect(wrapper.find('form.add').exists()).toBe(false);
+    expect(wrapper.emitted('change')).toBeUndefined();
+  });
 });

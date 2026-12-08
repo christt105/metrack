@@ -31,6 +31,11 @@ function add(): void {
   adding.value = false;
 }
 
+function cancel(): void {
+  start.value = '';
+  adding.value = false;
+}
+
 function reveal(): void {
   end.value = todayIso();
   adding.value = true;
@@ -59,6 +64,9 @@ function reveal(): void {
       <ViewingDateFields v-model:start="start" v-model:end="end" single required />
       <button type="submit" class="small" :disabled="busy || !canAdd">
         {{ messages.episodes.addViewing }}
+      </button>
+      <button type="button" class="small ghost" :disabled="busy" @click="cancel">
+        {{ messages.common.cancel }}
       </button>
     </form>
   </div>
