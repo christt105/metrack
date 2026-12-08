@@ -863,6 +863,9 @@ export const es: Messages = {
       delivered === 0
         ? `No se pudo entregar la prueba a ninguno de tus ${devices} dispositivo${devices === 1 ? '' : 's'}.`
         : `Enviada a ${delivered} de ${devices} dispositivo${devices === 1 ? '' : 's'}.`,
+    reviewAlerts: 'Avisar cuando algo quede por reseñar',
+    reviewAlertsHint:
+      'Cuando una sincronización deja un título por reseñar, o dos horas después de que marques uno si sigue pendiente.',
   },
   account: {
     title: 'Tus datos y tu cuenta',

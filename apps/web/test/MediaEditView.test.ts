@@ -295,4 +295,39 @@ describe('MediaEditView', () => {
       expect(patch).toHaveBeenCalledWith('seasons', 30, { finishedAt: '2026-01-12' }, {});
     });
   });
+
+  describe('focus from a notification', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
+    it('scrolls to the review and focuses it when the address asks for it', async () => {
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = scrolled;
+      const { wrapper } = await open(
+        { library: { getDetail: vi.fn().mockResolvedValue({ ...movie, pendingReview: true }) } },
+        '/movies/4/edit?focus=review',
+      );
+      await flushPromises();
+      const review = wrapper.get('#field-review').element;
+      expect(document.activeElement).toBe(review);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled.mock.contexts[0]).toBe(review);
+    });
+
+    it('focuses nothing without the parameter or with another field', async () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      for (const path of ['/movies/4/edit', '/movies/4/edit?focus=title']) {
+        const { wrapper } = await open(
+          { library: { getDetail: vi.fn().mockResolvedValue(movie) } },
+          path,
+        );
+        await flushPromises();
+        expect(document.activeElement).not.toBe(wrapper.get('#field-review').element);
+        wrapper.unmount();
+        mounted.pop();
+      }
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    });
+  });
 });

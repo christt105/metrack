@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { onBeforeRouteLeave, useRouter } from 'vue-router';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import type { Collection, MediaStatus, Season } from '@metrack/domain';
 import type { AnyDetail } from '../api/AnyDetail';
 import { sessionKey } from '../auth/sessionKey';
@@ -26,6 +26,7 @@ const props = defineProps<{ collection: Collection; id: number }>();
 const api = useApi();
 const session = inject(sessionKey, null);
 const router = useRouter();
+const route = useRoute();
 const detail = ref<AnyDetail | null>(null);
 const draft = ref<Draft>({});
 const status = ref<MediaStatus>('planned');
@@ -111,6 +112,17 @@ function reset(current: AnyDetail): void {
   releases.value = [];
 }
 
+/** Brings the field named by `?focus=` into view and focuses it, as a review notification asks for. */
+async function focusRequested(): Promise<void> {
+  const key = route.query.focus;
+  if (key !== 'review') return;
+  await nextTick();
+  const field = document.getElementById(fieldId(key));
+  if (!(field instanceof HTMLTextAreaElement)) return;
+  field.scrollIntoView({ block: 'center' });
+  field.focus({ preventScroll: true });
+}
+
 async function load(): Promise<void> {
   const mine = ++ticket;
   try {
@@ -120,6 +132,7 @@ async function load(): Promise<void> {
     error.value = null;
     datesDerived.value = false;
     reset(result);
+    void focusRequested();
     if (props.collection === 'seasons') {
       const episodes = await api.seasons.seasonEpisodes(props.id).catch(() => null);
       if (mine === ticket) datesDerived.value = episodes?.datesDerived === true;

@@ -102,16 +102,33 @@ function readMessage(event) {
   }
 }
 
+function readActions(actions) {
+  if (!Array.isArray(actions)) return [];
+  return actions.filter(
+    (entry) =>
+      entry &&
+      typeof entry.action === 'string' &&
+      typeof entry.title === 'string' &&
+      typeof entry.path === 'string' &&
+      entry.path.startsWith('/api/'),
+  );
+}
+
 self.addEventListener('push', (event) => {
   const message = readMessage(event);
   const options = {
     body: typeof message.body === 'string' ? message.body : '',
     icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    badge: '/badge.png',
     data: { url: typeof message.url === 'string' ? message.url : '/' },
   };
   if (typeof message.image === 'string') options.image = message.image;
   if (typeof message.tag === 'string') options.tag = message.tag;
+  const actions = readActions(message.actions);
+  if (actions.length > 0) {
+    options.actions = actions.map(({ action, title }) => ({ action, title }));
+    options.data.actions = Object.fromEntries(actions.map(({ action, path }) => [action, path]));
+  }
   const title = typeof message.title === 'string' && message.title ? message.title : 'metrack';
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -120,8 +137,31 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = new URL(event.notification.data?.url ?? '/', self.location.origin);
   if (target.origin !== self.location.origin) return;
-  event.waitUntil(openApp(target.href));
+  const path = event.action ? event.notification.data?.actions?.[event.action] : undefined;
+  if (event.action === 'publish' && typeof path === 'string') {
+    event.waitUntil(publishWithoutReview(path, target.href));
+  } else {
+    event.waitUntil(openApp(target.href));
+  }
 });
+
+async function publishWithoutReview(path, href) {
+  const address = new URL(path, self.location.origin);
+  if (address.origin !== self.location.origin || !address.pathname.startsWith('/api/')) {
+    return openApp(href);
+  }
+  try {
+    const response = await fetch(address.href, {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pendingReview: false }),
+    });
+    if (!response.ok) return openApp(href);
+  } catch {
+    return openApp(href);
+  }
+}
 
 async function openApp(href) {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
