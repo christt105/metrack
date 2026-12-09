@@ -232,6 +232,7 @@ jobs:
   docker:
     name: Docker image
     needs: [docker-build, check]
+    if: ${{ !cancelled() && needs.docker-build.result == 'success' && needs.check.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -290,7 +291,7 @@ jobs:
 
   release:
     name: GitHub release
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.check.result == 'success' }}
     needs: check
     runs-on: ubuntu-latest
     permissions:
@@ -311,7 +312,7 @@ jobs:
 
   deploy:
     name: Deploy Worker
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.check.result == 'success' }}
     needs: check
     runs-on: ubuntu-latest
     environment: cloudflare
