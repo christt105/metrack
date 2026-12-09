@@ -545,6 +545,42 @@ export const SITE_JS = String.raw`"use strict";
 		select.addEventListener("change", apply);
 		apply();
 	}
+	// client/shortestColumn.ts
+	/** The index of the first shortest column. */
+	function shortestColumn(heights) {
+		let best = 0;
+		for (let i = 1; i < heights.length; i++) if (heights[i] < heights[best]) best = i;
+		return best;
+	}
+	// client/wrappedMasonry.ts
+	var MIN_COLUMN = 280;
+	var MAX_COLUMNS = 4;
+	function columnCount(flow) {
+		const gap = parseFloat(getComputedStyle(flow).columnGap) || 16;
+		return Math.max(1, Math.min(MAX_COLUMNS, Math.floor((flow.clientWidth + gap) / (MIN_COLUMN + gap))));
+	}
+	function wrappedMasonry() {
+		const flow = document.querySelector("main.wrapped > .wm-flow");
+		if (!flow) return;
+		const cards = Array.from(flow.querySelectorAll(".wc"));
+		let current = 0;
+		const layout = (force) => {
+			const count = columnCount(flow);
+			if (!force && count === current) return;
+			current = count;
+			flow.classList.add("wm-cols");
+			const columns = Array.from({ length: count }, () => {
+				const column = document.createElement("div");
+				column.className = "wm-col";
+				return column;
+			});
+			flow.replaceChildren(...columns);
+			for (const card of cards) columns[shortestColumn(columns.map((column) => column.offsetHeight))].append(card);
+		};
+		layout(true);
+		window.addEventListener("resize", () => layout(false));
+		window.addEventListener("load", () => layout(true));
+	}
 	// client/main.ts
 	var dataElement = document.getElementById("site-data");
 	var data = dataElement ? JSON.parse(dataElement.textContent) : {};
@@ -552,5 +588,6 @@ export const SITE_JS = String.raw`"use strict";
 	filters();
 	statsYears();
 	collage(data);
+	wrappedMasonry();
 })();
 `;
