@@ -150,6 +150,7 @@ describe('WrappedView', () => {
     await flushPromises();
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/u/ana/wrapped/2026/`);
     expect(wrapper.text()).toContain('Link copied.');
+    expect(wrapper.find('[data-test="share-image"]').exists()).toBe(true);
   });
 
   it('hides the share button when the public page is off', async () => {
@@ -166,5 +167,6 @@ describe('WrappedView', () => {
     for (let step = 0; step < 30; step++) press('ArrowRight');
     await flushPromises();
     expect(wrapper.find('[data-test="share"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="share-image"]').exists()).toBe(false);
   });
 });

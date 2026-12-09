@@ -1958,6 +1958,14 @@ select {
   margin-top: var(--s-2);
 }
 
+/* Wrapped image */
+.wc-image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  align-items: flex-start;
+}
+
 .rating-0 { --rating: #8e948d; }
 .rating-7 { --rating: #a855f7; }
 .rating-6 { --rating: #22c55e; }

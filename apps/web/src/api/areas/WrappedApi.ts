@@ -11,4 +11,9 @@ export class WrappedApi {
   summary(year: number): Promise<WrappedSummary> {
     return this.transport.request('GET', `/wrapped/${year}`);
   }
+
+  /** The summary of a year as the public pages tell it, without what is pending review. */
+  publicSummary(year: number): Promise<WrappedSummary> {
+    return this.transport.request('GET', `/wrapped/${year}/public`);
+  }
 }

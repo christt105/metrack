@@ -156,3 +156,26 @@ describe('GET /api/wrapped/:year', () => {
     expect(await stored()).toEqual(['wrapped-2026.json@dev']);
   });
 });
+
+describe('GET /api/wrapped/:year/public', () => {
+  it('leaves out what is pending review', async () => {
+    await DB.prepare(
+      `INSERT INTO movie (id, title, genres, runtime, owner_id) VALUES (3, 'Pending Movie', '[]', 90, 1)`,
+    ).run();
+    await DB.prepare(
+      `INSERT INTO movie_entry (user_id, movie_id, slug, status, finished_at, pending_review) VALUES (1, 3, 'pending-movie', 'completed', '2026-02-02', 1)`,
+    ).run();
+    const own = (await (await get('/api/wrapped/2026')).json()) as WrappedSummary;
+    const response = await get('/api/wrapped/2026/public', { authorization: `Bearer ${READ}` });
+    expect(response.status).toBe(200);
+    const shown = (await response.json()) as WrappedSummary;
+    expect(own.totals.movies).toBe(shown.totals.movies + 1);
+    expect(JSON.stringify(shown)).not.toContain('Pending Movie');
+  });
+
+  it('is not found before December 1 and refuses a year that is not one', async () => {
+    expect((await get('/api/wrapped/2027/public')).status).toBe(404);
+    expect((await get('/api/wrapped/abc/public')).status).toBe(400);
+    expect((await app.request(`${BASE}/api/wrapped/2026/public`)).status).toBe(401);
+  });
+});

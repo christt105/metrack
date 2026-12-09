@@ -4,6 +4,7 @@ import type { CollageData } from './CollageData.js';
 import { filters } from './filters.js';
 import { statsYears } from './statsYears.js';
 import { wrappedMasonry } from './wrappedMasonry.js';
+import { wrappedImage } from './wrappedImage.js';
 
 const dataElement = document.getElementById('site-data');
 const data: { banners?: string[] } & Partial<CollageData> = dataElement
@@ -14,4 +15,5 @@ backdrop(data.banners || []);
 filters();
 statsYears();
 collage(data);
+wrappedImage(data);
 wrappedMasonry();
