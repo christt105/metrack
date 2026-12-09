@@ -152,7 +152,7 @@ jobs:
   check:
     name: Check
     needs: [prior, lint, typecheck, test-server, test-other, build, e2e]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       PRIOR: ${{ needs.prior.result }}
