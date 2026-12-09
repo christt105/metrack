@@ -151,7 +151,7 @@ The home instance on a plain-http LAN address cannot use Google sign-in: Google 
 
 `apps/server/wrangler.jsonc` has an `env.production` section: the Worker `metrack`, the D1 database `metrack`, the R2 bucket `metrack-images`, the same binding names as the test Worker (`DB`, `IMAGES`, `ASSETS`), `workers_dev` and `preview_urls` off, and `TMDB_LANGUAGE`. It has no `routes`: the custom domain is attached to the Worker in the dashboard and a deploy without `routes` keeps it. Bindings and `vars` are not inherited by an environment, so they are repeated there; the top level stays the test Worker. Check the result without touching Cloudflare with `npx wrangler deploy --dry-run --env production --outdir /tmp/out`.
 
-A tag `vX.Y.Z` on main runs the `deploy` job of `.github/workflows/ci.yml` after `check` passes and the owner approves the `cloudflare` environment:
+A tag `vX.Y.Z` on main runs the `deploy` job of `.github/workflows/ci.yml` after `check` passes (the tag run reuses the passing `main` run for the same commit instead of repeating the checks) and the owner approves the `cloudflare` environment:
 
 1. Records the D1 Time Travel bookmark and the Worker version currently live in the job summary, with the exact rollback commands.
 2. `wrangler d1 migrations apply metrack --remote --env production`. In CI wrangler skips the confirmation prompt and applies.

@@ -37,7 +37,7 @@ docker build -t ghcr.io/christt105/metrack:dev . && METRACK_TAG=dev docker compo
 
 ### Images and releases
 
-CI runs lint, typecheck, tests and build on every pull request and push to `main`, then builds the image. Every pull request from this repository publishes a preview image, `ghcr.io/christt105/metrack:pr-<number>`, so it can be tried on the server before merging. Pushing a `vX.Y.Z` tag that points at a commit on `main` publishes `vX.Y.Z`, `vX.Y` and `latest`; tags outside `main` fail the release. The image tag is passed as `APP_VERSION` and reported by `/api/health`.
+CI runs lint, typecheck, tests (the server ones in two shards), build and the end-to-end tests as parallel jobs on every pull request and push to `main`, and builds the image alongside them; the image is only published once they all pass. Every pull request from this repository publishes a preview image, `ghcr.io/christt105/metrack:pr-<number>`, so it can be tried on the server before merging. Pushing a `vX.Y.Z` tag that points at a commit on `main` publishes `vX.Y.Z`, `vX.Y` and `latest`; tags outside `main` fail the release. The image tag is passed as `APP_VERSION` and reported by `/api/health`.
 
 ```sh
 git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
