@@ -84,12 +84,31 @@ describe('renderWrapped', () => {
     for (const kind of KINDS) expect(html).toContain(`wc-${CLASS_OF[kind].slice(3)}`);
   });
 
+  it('puts the intro and closing cards outside the masonry flow', () => {
+    const html = renderWrapped(library, fullSummary());
+    const start = html.indexOf('<div class="wm-flow">');
+    const end = html.indexOf('<section class="wc wc-closing');
+    expect(html.indexOf('<section class="wc wc-intro')).toBeLessThan(start);
+    expect(end).toBeGreaterThan(start);
+    expect(html.slice(start, end).endsWith('</div>')).toBe(true);
+    expect(html.slice(start, end)).not.toMatch(/wc-(intro|closing)/);
+  });
+
+  it('cycles tall, normal and wide heights over the cards with art', () => {
+    const html = renderWrapped(library, fullSummary());
+    const variants = [...html.matchAll(/wc-has-art (wm-[a-z]+)"/g)].map((m) => m[1]);
+    expect(variants.length).toBeGreaterThan(3);
+    variants.forEach((variant, i) =>
+      expect(variant).toBe(['wm-tall', 'wm-normal', 'wm-wide'][i % 3]),
+    );
+  });
+
   it('draws the cards in the order wrappedCards gives them', () => {
     const summary = fullSummary();
     const html = renderWrapped(library, summary);
-    const rendered = [...html.matchAll(/<section class="wc wc-([a-z-]+?)(?: wc-has-art)?"/g)].map(
-      (m) => m[1],
-    );
+    const rendered = [
+      ...html.matchAll(/<section class="wc wc-([a-z-]+?)(?: wc-has-art(?: wm-[a-z]+)?)?"/g),
+    ].map((m) => m[1]);
     expect(rendered).toEqual(wrappedCards(summary).map((card) => CLASS_OF[card.kind].slice(3)));
   });
 

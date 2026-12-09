@@ -3,6 +3,7 @@ import { collage } from './collage.js';
 import type { CollageData } from './CollageData.js';
 import { filters } from './filters.js';
 import { statsYears } from './statsYears.js';
+import { wrappedMasonry } from './wrappedMasonry.js';
 import { wrappedImage } from './wrappedImage.js';
 
 const dataElement = document.getElementById('site-data');
@@ -15,3 +16,4 @@ filters();
 statsYears();
 collage(data);
 wrappedImage(data);
+wrappedMasonry();
