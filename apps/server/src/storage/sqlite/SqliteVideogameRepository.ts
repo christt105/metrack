@@ -34,4 +34,15 @@ export class SqliteVideogameRepository
   async findBySteamAppId(steamAppId: string): Promise<Videogame | undefined> {
     return this.findOneBy('steam_appid', steamAppId);
   }
+
+  async listDlcs(parentId: number): Promise<Videogame[]> {
+    return this.where(
+      'e.parent_id = ? ORDER BY c.release_date IS NULL, c.release_date, c.id',
+      parentId,
+    );
+  }
+
+  async listUnlinkedDlcsOf(parentIgdbId: number): Promise<Videogame[]> {
+    return this.where('c.parent_igdb_id = ? AND e.parent_id IS NULL ORDER BY c.id', parentIgdbId);
+  }
 }

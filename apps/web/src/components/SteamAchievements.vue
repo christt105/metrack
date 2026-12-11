@@ -32,6 +32,18 @@ const counts = computed(() => {
   return total !== null && unlocked !== null && total > 0 ? { unlocked, total } : null;
 });
 const canList = computed(() => props.game.achievementsTotal !== 0);
+const sections = computed(() => {
+  const answer = detail.value;
+  if (!answer || answer.sections.length < 2) return null;
+  return answer.sections.map((section) => ({
+    ...section,
+    title: section.name ?? messages.steam.achievements.baseSection,
+    progress: messages.steam.achievements.progress(section.unlocked, section.total),
+    achievements: answer.achievements.filter(
+      (achievement) => achievement.groupId === section.groupId,
+    ),
+  }));
+});
 
 async function load(): Promise<void> {
   loading.value = true;
@@ -104,6 +116,35 @@ async function refreshed(): Promise<void> {
       >
         {{ messages.steam.achievements.unavailable }}
       </p>
+      <div v-else-if="sections" class="sections">
+        <section
+          v-for="section in sections"
+          :key="section.groupId"
+          class="group"
+          data-test="achievement-section"
+        >
+          <header class="group-head">
+            <h3>
+              <RouterLink
+                v-if="section.gameId !== null && section.gameId !== game.id"
+                :to="`/games/${section.gameId}`"
+                >{{ section.title }}</RouterLink
+              >
+              <template v-else>{{ section.title }}</template>
+            </h3>
+            <span class="muted" data-test="achievement-section-progress">{{
+              section.progress
+            }}</span>
+          </header>
+          <progress
+            v-if="section.total > 0"
+            :value="section.unlocked"
+            :max="section.total"
+            :aria-label="`${section.title}: ${section.progress}`"
+          ></progress>
+          <SteamAchievementList :achievements="section.achievements" />
+        </section>
+      </div>
       <SteamAchievementList
         v-else-if="detail?.state === 'ok'"
         :achievements="detail.achievements"
@@ -127,5 +168,27 @@ progress {
 
 .toggle {
   margin: 8px 0;
+}
+
+.sections {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.group {
+  display: grid;
+  gap: 8px;
+}
+
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px var(--s-3);
+}
+
+.group-head h3 {
+  margin: 0;
 }
 </style>

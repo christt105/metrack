@@ -97,7 +97,7 @@ describe('ScheduledTick Steam refresh', () => {
     await tick.run(at(3));
     await tick.run(at(4));
     expect(seen).toEqual([TICK_STEAM_REFRESH.achievements, TICK_STEAM_REFRESH.achievements]);
-    expect(TICK_STEAM_REFRESH.achievements).toBe(5);
+    expect(TICK_STEAM_REFRESH.achievements).toBe(4);
     expect(checked).toBe(1);
   });
 

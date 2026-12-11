@@ -110,6 +110,21 @@ function relations(library: Library, entry: PublicEntry): string {
     const cards = seasons.map((season) => renderCard(library, season, season.finishedAt)).join('');
     return `<section class="detail-section"><h2 class="section-title">${library.messages.detail.seasons}</h2><div class="grid">${cards}</div></section>`;
   }
+  if (entry.kind === 'videogame') {
+    const parent =
+      entry.parentId === null ? undefined : findEntry(library, 'videogame', entry.parentId);
+    if (parent) {
+      return `<section class="detail-section"><h2 class="section-title">${library.messages.detail.baseGame}</h2><div class="grid">${renderCard(library, parent, parent.finishedAt)}</div></section>`;
+    }
+    const dlcs = library.videogames
+      .filter((game) => game.parentId === entry.id)
+      .sort(
+        (a, b) => (a.releaseDate ?? '9999').localeCompare(b.releaseDate ?? '9999') || a.id - b.id,
+      );
+    if (dlcs.length === 0) return '';
+    const cards = dlcs.map((dlc) => renderCard(library, dlc, dlc.finishedAt)).join('');
+    return `<section class="detail-section"><h2 class="section-title">${library.messages.detail.dlcs}</h2><div class="grid">${cards}</div></section>`;
+  }
   if (entry.kind === 'season' && entry.seriesId !== null) {
     const series = findEntry(library, 'series', entry.seriesId);
     if (series) {

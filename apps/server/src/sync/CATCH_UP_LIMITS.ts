@@ -1,6 +1,6 @@
 /**
  * The most items one catch-up request handles, the same as one scheduled tick: two seasons cost at most 32 TMDB
- * requests together and five games about 16 subrequests, both under the 50 external subrequests of a Worker
- * invocation.
+ * requests together and four games about 22 subrequests (two Steam requests and the write of each, plus the writes of
+ * their linked DLC), both under the 50 external subrequests of a Worker invocation.
  */
-export const CATCH_UP_LIMITS = { seasonCatalogs: 2, steamAchievements: 5 } as const;
+export const CATCH_UP_LIMITS = { seasonCatalogs: 2, steamAchievements: 4 } as const;

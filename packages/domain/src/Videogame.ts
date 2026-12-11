@@ -1,4 +1,5 @@
 import type { Artwork } from './Artwork.js';
+import type { GameType } from './GameType.js';
 import type { Tracking } from './Tracking.js';
 
 export interface Videogame extends Tracking, Artwork {
@@ -7,6 +8,12 @@ export interface Videogame extends Tracking, Artwork {
   steamAppId: string | null;
   steamGridDbId: number | null;
   title: string;
+  /** Whether the game is a DLC or an expansion, as IGDB says; null for a base game or when unknown. */
+  gameType: GameType | null;
+  /** The IGDB id of the base game of a DLC or expansion, as IGDB says; it links the DLC once the base is in the library. */
+  parentIgdbId: number | null;
+  /** The game of the user's library this one is a DLC or expansion of; null for a base game. */
+  parentId: number | null;
   releaseDate: string | null;
   overview: string | null;
   genres: string[];

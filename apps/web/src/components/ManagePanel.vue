@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { MEDIA_TYPE_OF_COLLECTION } from '@metrack/domain';
-import type { Collection, Season, SeriesDetail } from '@metrack/domain';
+import type { Collection, Season, SeriesDetail, VideogameDetail } from '@metrack/domain';
 import type { AnyDetail } from '../api/AnyDetail';
 import { useMessages } from '../composables/useMessages';
 import { isTracked } from '../logic/fieldSchemas';
 import ArtworkPanel from './ArtworkPanel.vue';
 import DeleteEntry from './DeleteEntry.vue';
+import GameParentPanel from './GameParentPanel.vue';
 import ManageDisclosure from './ManageDisclosure.vue';
 import ManageGroup from './ManageGroup.vue';
 import MetadataRefresh from './MetadataRefresh.vue';
@@ -26,6 +27,9 @@ const type = computed(() => MEDIA_TYPE_OF_COLLECTION[props.collection]);
 const refreshable = computed(() => props.collection === 'movies' || props.collection === 'series');
 const series = computed(() =>
   props.collection === 'series' ? (props.detail as SeriesDetail) : null,
+);
+const game = computed(() =>
+  props.collection === 'games' ? (props.detail as unknown as VideogameDetail) : null,
 );
 const seasonOf = computed(() =>
   props.collection === 'seasons' ? (props.detail as unknown as Season) : null,
@@ -71,6 +75,13 @@ function onArtwork(updated: AnyDetail): void {
           :fallback="fallback"
           @updated="onArtwork"
         />
+      </ManageDisclosure>
+      <ManageDisclosure
+        v-if="game"
+        :title="messages.manage.baseGame"
+        :hint="messages.manage.baseGameHint"
+      >
+        <GameParentPanel :game="game" @changed="emit('load')" />
       </ManageDisclosure>
       <SeasonOrderingPanel
         v-if="series && series.tmdbId !== null"

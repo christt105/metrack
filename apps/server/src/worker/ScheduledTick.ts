@@ -17,7 +17,7 @@ export const TICK_REMINDER_USERS = 1;
 export const TICK_STEAM_REFRESH = {
   maxUsers: 1,
   maxStatements: TICK_LIBRARY_STATEMENTS,
-  achievements: 5,
+  achievements: 4,
 } as const;
 
 /**

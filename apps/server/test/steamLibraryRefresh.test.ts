@@ -16,6 +16,7 @@ import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 
 const OWNED = 'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/';
 const ACHIEVEMENTS = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/';
+const GROUPS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/';
 const logger = { info: () => {}, error: () => {} };
 const DEC_1 = '2026-12-01T10:00:00.000Z';
 const DAY = 24 * 3_600_000;
@@ -57,6 +58,7 @@ const network = (async (input: string | URL | Request) => {
       },
     });
   }
+  if (url === GROUPS) return Response.json({ response: {} });
   return new Response('x', { status: 404 });
 }) as FetchFn;
 
@@ -358,6 +360,14 @@ describe('SteamAchievementsBacklog', () => {
     achievementCalls = [];
     expect(await backlog.run(5)).toBe(0);
     expect(achievementCalls).toEqual([]);
+  });
+
+  it('never picks a DLC linked to a base game, whose achievements come with its base game', async () => {
+    addGame(1, 1, '10', 10);
+    addGame(1, 2, '20', 10);
+    db.exec('UPDATE videogame_entry SET parent_id = 1 WHERE videogame_id = 2');
+    expect(await backlog.run(5)).toBe(1);
+    expect(achievementCalls).toEqual(['10']);
   });
 
   it('bumps once each user whose stored achievements changed, and nobody when nothing changed', async () => {

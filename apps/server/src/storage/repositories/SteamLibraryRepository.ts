@@ -19,9 +19,9 @@ export interface SteamLibraryRepository {
   /** Up to `limit` users with a Steam id never refreshed or last refreshed before `before`, oldest first. */
   dueUsers(before: string, limit: number): Promise<number[]>;
   /**
-   * Up to `limit` games, across users with a Steam id, whose achievements are worth checking, most recently
-   * played first: never checked, played since the last check, or checked without their unlock days stored (unless
-   * Steam said the game has no achievements) and not checked since `retryBefore`.
+   * Up to `limit` games that are no DLC of another game, across users with a Steam id, whose achievements are worth
+   * checking, most recently played first: never checked, played since the last check, or checked without their unlock
+   * days stored (unless Steam said the game has no achievements) and not checked since `retryBefore`.
    */
   achievementsBacklog(retryBefore: string, limit: number): Promise<SteamAchievementsCandidate[]>;
   /**
