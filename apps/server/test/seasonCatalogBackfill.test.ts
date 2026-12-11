@@ -8,6 +8,7 @@ import {
 } from '@metrack/domain';
 import { emptySeason, emptySeries } from '../src/media/emptyEntities.js';
 import { TmdbClient } from '../src/providers/tmdb/TmdbClient.js';
+import { CatalogWatchRekeyer } from '../src/seasons/CatalogWatchRekeyer.js';
 import { SeasonCatalogBackfill } from '../src/seasons/SeasonCatalogBackfill.js';
 import { SeasonCatalogFetcher } from '../src/seasons/SeasonCatalogFetcher.js';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
@@ -65,7 +66,7 @@ describe.each(backends)('$name season catalog backfill', (backend) => {
     return new SeasonCatalogBackfill(
       owner.seasonCatalogBackfill,
       owner.seasonEpisodes,
-      owner.episodeWatches,
+      new CatalogWatchRekeyer(owner.seasonCatalogBackfill, owner.episodeWatches),
       new SeasonCatalogFetcher(tmdb, now),
       { info: () => undefined, error: (message: string) => errors.push(message) },
       now,

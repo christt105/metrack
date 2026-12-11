@@ -57,8 +57,8 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * already recorded. `POST /api/connector/users/{id}/movie-dates` applies one look at a movie's premiere dates to the shared
  * catalog entry (a `connector` token only, like `seasons`) and answers the confirmed state, and `POST
  * /api/connector/users/{id}/release-date-alerts` records delivered date alerts. `GET /api/connector/operator-devices` gives a `connector` token the owner's push subscriptions, so the
- * connector can send the operator's alerts to them directly. `POST /api/connector/maintenance/season-catalogs` and
- * `POST /api/connector/maintenance/steam-achievements` run one capped batch of the matching background job and
+ * connector can send the operator's alerts to them directly. `POST /api/connector/maintenance/season-catalogs`,
+ * `/season-catalog-refresh` and `/steam-achievements` run one capped batch of the matching background job and
  * answer `{ processed, more }`; only a `connector` token may call them, and they answer 501 without the TMDB or
  * the Steam key.
  */
@@ -200,6 +200,11 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
   routes.post('/api/connector/maintenance/season-catalogs', { config }, async (request) => {
     connectorOnly(request);
     return service.catchUpSeasonCatalogs();
+  });
+
+  routes.post('/api/connector/maintenance/season-catalog-refresh', { config }, async (request) => {
+    connectorOnly(request);
+    return service.catchUpCatalogRefresh();
   });
 
   routes.post('/api/connector/maintenance/steam-library', { config }, async (request) => {

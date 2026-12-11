@@ -55,6 +55,7 @@ describe.each(backends)('$name per-user season orderings', (backend) => {
         seasons: repos.seasons,
         series: repos.series,
         catalog: repos.seasonEpisodes,
+        catalogStore: repos.seasonCatalogBackfill,
         watches: repos.episodeWatches,
         filler: repos.seasonFiller,
         tmdb,

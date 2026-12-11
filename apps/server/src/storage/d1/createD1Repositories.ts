@@ -20,6 +20,7 @@ import { D1ReleaseDateAlertRepository } from './D1ReleaseDateAlertRepository.js'
 import { D1ReleaseAlertRepository } from './D1ReleaseAlertRepository.js';
 import { D1EpisodeWatchRepository } from './D1EpisodeWatchRepository.js';
 import { D1SeasonCatalogBackfillRepository } from './D1SeasonCatalogBackfillRepository.js';
+import { D1CatalogRefreshRepository } from './D1CatalogRefreshRepository.js';
 import { D1SeasonEpisodesRepository } from './D1SeasonEpisodesRepository.js';
 import { D1SeasonFillerRepository } from './D1SeasonFillerRepository.js';
 import { D1SeasonRepository } from './D1SeasonRepository.js';
@@ -46,6 +47,7 @@ export function createD1Repositories(db: D1Database, scope: UserScope): Reposito
     releaseDateAlerts: new D1ReleaseDateAlertRepository(db, scope),
     seasonEpisodes: new D1SeasonEpisodesRepository(db),
     seasonCatalogBackfill: new D1SeasonCatalogBackfillRepository(db),
+    catalogRefresh: new D1CatalogRefreshRepository(db),
     seasonFiller: new D1SeasonFillerRepository(db),
     episodeWatches: new D1EpisodeWatchRepository(db, scope),
     unlinked: new D1UnlinkedTitleRepository(db, scope),

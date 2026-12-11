@@ -5,12 +5,17 @@ import type { AccountRepository } from '../src/storage/repositories/AccountRepos
 import type { UserRepository } from '../src/storage/repositories/UserRepository.js';
 import type { UnusedOrderingsCleanup } from '../src/seasons/UnusedOrderingsCleanup.js';
 import type { SeasonCatalogBackfill } from '../src/seasons/SeasonCatalogBackfill.js';
+import type { SeasonCatalogRefresh } from '../src/seasons/SeasonCatalogRefresh.js';
 import type { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
 import type { ConnectorSilenceWatch } from '../src/alerts/ConnectorSilenceWatch.js';
 import type { SteamAchievementsBacklog } from '../src/steam/SteamAchievementsBacklog.js';
 import type { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
-import { ScheduledTick, TICK_STEAM_REFRESH } from '../src/worker/ScheduledTick.js';
+import {
+  ScheduledTick,
+  TICK_CATALOG_REFRESH,
+  TICK_STEAM_REFRESH,
+} from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import type { ReviewReminderJob } from '../src/review-alerts/ReviewReminderJob.js';
 import type { MovieRuntimeBackfill } from '../src/backfill/MovieRuntimeBackfill.js';
@@ -248,6 +253,54 @@ describe('ScheduledTick', () => {
     const filling = { runBatch: async () => 2 } as unknown as SeasonCatalogBackfill;
     await new ScheduledTick({ accounts: service, seasonCatalogs: filling, logger }).run(at(4));
     expect(lines.at(-1)).toBe('scheduled tick 2026-11-20T04:00:00.000Z: erased=0 seasonCatalogs=2');
+  });
+
+  it('refreshes stored catalogs only when the backfill fetched none, and the later jobs wait when it checked any', async () => {
+    const { service, lines } = setup();
+    const limits: unknown[] = [];
+    const refresh = (checked: number) =>
+      ({
+        runBatch: async (cap: unknown, grace: unknown) => (limits.push([cap, grace]), checked),
+      }) as unknown as SeasonCatalogRefresh;
+    const ran: string[] = [];
+    const steamRefresh = {
+      run: async () => (ran.push('steam'), { users: 0, games: 0 }),
+    } as unknown as SteamLibraryRefresh;
+    const seasonCache = { run: async () => (ran.push('cache'), 0) } as unknown as SeasonCacheJob;
+    const orderingCleanup = {
+      run: async () => (ran.push('orderings'), 0),
+    } as unknown as UnusedOrderingsCleanup;
+    const logger = {
+      info: (m: string) => lines.push(m),
+      error: (m: string) => lines.push(`E ${m}`),
+    };
+    const jobs = { steamRefresh, seasonCache, orderingCleanup, logger };
+
+    const filling = { runBatch: async () => 1 } as unknown as SeasonCatalogBackfill;
+    await new ScheduledTick({
+      accounts: service,
+      seasonCatalogs: filling,
+      catalogRefresh: refresh(3),
+      ...jobs,
+    }).run(at(3));
+    expect(limits).toEqual([]);
+
+    ran.length = 0;
+    await new ScheduledTick({ accounts: service, catalogRefresh: refresh(3), ...jobs }).run(at(4));
+    expect(limits).toEqual([[TICK_CATALOG_REFRESH, 7 * HOUR_MS]]);
+    expect(ran).toEqual([]);
+    expect(lines.at(-1)).toBe('scheduled tick 2026-11-20T04:00:00.000Z: erased=0 catalogRefresh=3');
+
+    ran.length = 0;
+    await new ScheduledTick({ accounts: service, catalogRefresh: refresh(0), ...jobs }).run(at(5));
+    expect(ran).toEqual(['steam', 'cache', 'orderings']);
+
+    const failing = {
+      runBatch: async () => Promise.reject(new Error('TMDB down')),
+    } as unknown as SeasonCatalogRefresh;
+    await new ScheduledTick({ accounts: service, catalogRefresh: failing, ...jobs }).run(at(6));
+    expect(lines).toContain('E season catalog refresh failed: TMDB down');
+    expect(TICK_CATALOG_REFRESH).toEqual({ series: 3, requests: 19 });
   });
 
   it('deletes unused orderings when nothing else ran and logs how many', async () => {

@@ -34,7 +34,9 @@ import { TmdbReleaseSource } from './providers/tmdb/TmdbReleaseSource.js';
 import { GameArtworkBackfill } from './backfill/GameArtworkBackfill.js';
 import { SteamLibraryRefreshScheduler } from './steam/SteamLibraryRefreshScheduler.js';
 import { GameArtworkScheduler } from './backfill/GameArtworkScheduler.js';
+import { CatalogWatchRekeyer } from './seasons/CatalogWatchRekeyer.js';
 import { SeasonCatalogBackfill } from './seasons/SeasonCatalogBackfill.js';
+import { createSeasonCatalogRefresh } from './seasons/createSeasonCatalogRefresh.js';
 import { SeasonCatalogBackfillScheduler } from './seasons/SeasonCatalogBackfillScheduler.js';
 import { SeasonCatalogFetcher } from './seasons/SeasonCatalogFetcher.js';
 import { MovieRuntimeBackfill } from './backfill/MovieRuntimeBackfill.js';
@@ -199,6 +201,7 @@ const edit = createEditServices({
   cache: metadataCache,
   ...(tmdb ? { tmdb } : {}),
   seasonEpisodes: repositories.seasonEpisodes,
+  seasonCatalogStore: repositories.seasonCatalogBackfill,
   seasonFiller: repositories.seasonFiller,
   episodeWatches: repositories.episodeWatches,
   titleProviders,
@@ -296,10 +299,13 @@ const seasonCatalogBackfill = tmdb
   ? new SeasonCatalogBackfill(
       repositories.seasonCatalogBackfill,
       repositories.seasonEpisodes,
-      repositories.episodeWatches,
+      new CatalogWatchRekeyer(repositories.seasonCatalogBackfill, repositories.episodeWatches),
       new SeasonCatalogFetcher(tmdb, () => new Date()),
       logger,
     )
+  : undefined;
+const catalogRefresh = tmdb
+  ? createSeasonCatalogRefresh(tmdb, repositories, scope, logger, () => new Date())
   : undefined;
 const seasonCatalogScheduler = seasonCatalogBackfill
   ? new SeasonCatalogBackfillScheduler(seasonCatalogBackfill, logger)
@@ -347,6 +353,7 @@ const connector = new ConnectorService({
   editor: edit.editor,
   maintenance: {
     ...(seasonCatalogBackfill ? { seasonCatalogs: seasonCatalogBackfill } : {}),
+    ...(catalogRefresh ? { catalogRefresh } : {}),
     ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
     ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
   },
