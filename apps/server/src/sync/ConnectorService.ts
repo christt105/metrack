@@ -220,6 +220,18 @@ export class ConnectorService {
     return job.runCatchUp(CATCH_UP_LIMITS.seasonCatalogs);
   }
 
+  /** Runs one capped batch of the background season catalog refresh. */
+  catchUpCatalogRefresh(): Promise<CatchUpBatch> {
+    const job = this.deps.maintenance?.catalogRefresh;
+    if (!job) {
+      throw ApiError.notImplemented(
+        'no_tmdb',
+        'The server has no TMDB key, so it refreshes no catalogs',
+      );
+    }
+    return job.runCatchUp(CATCH_UP_LIMITS.catalogRefresh);
+  }
+
   /** Runs one capped step of the daily Steam library refresh. */
   catchUpSteamLibrary(): Promise<CatchUpBatch> {
     const job = this.deps.maintenance?.steamLibrary;

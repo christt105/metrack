@@ -9,6 +9,7 @@ export const ISOLATION_ADMIN_ONLY: Readonly<Record<string, unknown>> = {
   'POST /api/images/cleanup': undefined,
   'GET /api/connector/operator-devices': undefined,
   'POST /api/connector/maintenance/season-catalogs': undefined,
+  'POST /api/connector/maintenance/season-catalog-refresh': undefined,
   'POST /api/connector/maintenance/steam-achievements': undefined,
   'POST /api/connector/maintenance/steam-library': undefined,
 };

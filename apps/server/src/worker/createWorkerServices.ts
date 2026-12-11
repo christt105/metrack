@@ -22,6 +22,7 @@ import { OWNER_ID } from '../users/OWNER_ID.js';
 import { AsyncUserScope } from '../users/AsyncUserScope.js';
 import { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
 import { SeasonCatalogBackfill } from '../seasons/SeasonCatalogBackfill.js';
+import { createSeasonCatalogRefresh } from '../seasons/createSeasonCatalogRefresh.js';
 import { CatalogWatchRekeyer } from '../seasons/CatalogWatchRekeyer.js';
 import { SeasonCatalogFetcher } from '../seasons/SeasonCatalogFetcher.js';
 import { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
@@ -171,11 +172,15 @@ export function createWorkerServices(
         logger,
       )
     : undefined;
+  const catalogRefresh = tmdb
+    ? createSeasonCatalogRefresh(tmdb, repositories, scope, logger, now)
+    : undefined;
   return {
     config,
     logger,
     maintenance: {
       ...(seasonCatalogs ? { seasonCatalogs } : {}),
+      ...(catalogRefresh ? { catalogRefresh } : {}),
       ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
       ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
     },
@@ -204,6 +209,7 @@ export function createWorkerServices(
         : {}),
       ...(gameArtwork ? { artwork: gameArtwork } : {}),
       ...(seasonCatalogs ? { seasonCatalogs } : {}),
+      ...(catalogRefresh ? { catalogRefresh } : {}),
       ...(steam.refresh ? { steamRefresh: steam.refresh } : {}),
       ...(steam.backlog ? { steamBacklog: steam.backlog } : {}),
       seasonCache: new SeasonCacheJob(repositories.users, scope, edit.seasonCache, logger),

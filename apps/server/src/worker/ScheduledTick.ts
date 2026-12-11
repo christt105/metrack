@@ -1,3 +1,4 @@
+import type { CatalogRefreshLimits } from '../seasons/CatalogRefreshLimits.js';
 import { TICK_LIBRARY_STATEMENTS } from '../steam/SteamLibraryRefreshBudget.js';
 import type { ScheduledTickDeps } from './ScheduledTickDeps.js';
 
@@ -21,7 +22,13 @@ export const TICK_STEAM_REFRESH = {
 } as const;
 
 /**
- * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, at most `reviewReminderSubrequests(devices)` otherwise, and when it sent any, every later job but the account erasing waits for the next tick), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * The series one tick checks against TMDB for the background catalog refresh: one request each, and 16 set aside for
+ * the one season it may fetch again, so at most 19 TMDB requests.
+ */
+export const TICK_CATALOG_REFRESH: CatalogRefreshLimits = { series: 3, requests: 19 };
+
+/**
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, at most `reviewReminderSubrequests(devices)` otherwise, and when it sent any, every later job but the account erasing waits for the next tick), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, check a few series whose stored catalogs are due against TMDB (`SeasonCatalogRefresh`, `TICK_CATALOG_REFRESH`; when it checked any, the jobs below wait for the next tick) and, when it checked none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
@@ -78,9 +85,27 @@ export class ScheduledTick {
         `season catalog backfill failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    let steamGames: number | undefined;
+    let catalogChecks: number | undefined;
     try {
       if (idle && !reminded && erased.length === 0 && !runtimes && !artwork && !catalogs) {
+        catalogChecks = await this.deps.catalogRefresh?.runBatch(TICK_CATALOG_REFRESH);
+      }
+    } catch (error) {
+      logger.error(
+        `season catalog refresh failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    let steamGames: number | undefined;
+    try {
+      if (
+        idle &&
+        !reminded &&
+        erased.length === 0 &&
+        !runtimes &&
+        !artwork &&
+        !catalogs &&
+        !catalogChecks
+      ) {
         const refreshed = await this.deps.steamRefresh?.run(TICK_STEAM_REFRESH);
         const checked = await this.deps.steamBacklog?.run(TICK_STEAM_REFRESH.achievements);
         if (refreshed?.users || checked) steamGames = refreshed?.games ?? 0;
@@ -98,6 +123,7 @@ export class ScheduledTick {
         erased.length === 0 &&
         !runtimes &&
         !artwork &&
+        !catalogChecks &&
         steamGames === undefined
       ) {
         differing = await this.deps.seasonCache?.run(now);
@@ -115,6 +141,7 @@ export class ScheduledTick {
         erased.length === 0 &&
         !runtimes &&
         !artwork &&
+        !catalogChecks &&
         steamGames === undefined
       ) {
         orderings = await this.deps.orderingCleanup?.run();
@@ -125,7 +152,7 @@ export class ScheduledTick {
       );
     }
     logger.info(
-      `scheduled tick ${now.toISOString()}: erased=${erased.length}${reminded ? ` reviewReminders=${reminded}` : ''}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${catalogs === undefined ? '' : ` seasonCatalogs=${catalogs}`}${steamGames === undefined ? '' : ` steamGames=${steamGames}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
+      `scheduled tick ${now.toISOString()}: erased=${erased.length}${reminded ? ` reviewReminders=${reminded}` : ''}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${catalogs === undefined ? '' : ` seasonCatalogs=${catalogs}`}${catalogChecks === undefined ? '' : ` catalogRefresh=${catalogChecks}`}${steamGames === undefined ? '' : ` steamGames=${steamGames}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
     );
   }
 }

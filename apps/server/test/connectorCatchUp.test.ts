@@ -34,28 +34,32 @@ describe('CatchUp', () => {
   it('loops each job until it reports nothing left, pausing between requests', async () => {
     const t = setup({
       'season-catalogs': [batch(2, true), batch(2, true), batch(1, false)],
+      'season-catalog-refresh': [batch(5, true), batch(4, false)],
       'steam-library': [batch(1, true), batch(1, false)],
       'steam-achievements': [batch(5, true), batch(3, false)],
     });
     const totals = await t.catchUp().run();
     expect(totals).toEqual({
       seasonCatalogs: 5,
+      catalogRefresh: 9,
       steamLibraries: 2,
       steamAchievements: 8,
-      calls: 7,
+      calls: 9,
     });
     expect(t.calls).toEqual([
       'season-catalogs',
       'season-catalogs',
       'season-catalogs',
+      'season-catalog-refresh',
+      'season-catalog-refresh',
       'steam-library',
       'steam-library',
       'steam-achievements',
       'steam-achievements',
     ]);
-    expect(t.pauses).toEqual([7, 7, 7, 7]);
+    expect(t.pauses).toEqual([7, 7, 7, 7, 7]);
     expect(t.logs).toEqual([
-      'Catch-up: 5 season catalogs, 2 Steam libraries, 8 Steam games, 7 requests',
+      'Catch-up: 5 season catalogs, 9 series checked, 2 Steam libraries, 8 Steam games, 9 requests',
     ]);
   });
 
@@ -63,9 +67,10 @@ describe('CatchUp', () => {
     const t = setup({});
     expect(await t.catchUp().run()).toEqual({
       seasonCatalogs: 0,
+      catalogRefresh: 0,
       steamLibraries: 0,
       steamAchievements: 0,
-      calls: 3,
+      calls: 4,
     });
   });
 
@@ -92,9 +97,10 @@ describe('CatchUp', () => {
     const totals = await t.catchUp().run();
     expect(totals).toEqual({
       seasonCatalogs: 2,
+      catalogRefresh: 0,
       steamLibraries: 0,
       steamAchievements: 1,
-      calls: 4,
+      calls: 5,
     });
     expect(t.errors).toHaveLength(1);
     expect(t.errors[0]).toContain('season catalogs');
@@ -103,12 +109,13 @@ describe('CatchUp', () => {
   it('skips a job the cloud cannot run without an error', async () => {
     const t = setup({
       'season-catalogs': [{ status: 501 }],
+      'season-catalog-refresh': [{ status: 501 }],
       'steam-library': [{ status: 501 }],
       'steam-achievements': [{ status: 501 }],
     });
     await t.catchUp().run();
     expect(t.errors).toEqual([]);
-    expect(t.calls).toHaveLength(3);
+    expect(t.calls).toHaveLength(4);
   });
 
   it('never rejects when the cloud is unreachable', async () => {
@@ -121,7 +128,7 @@ describe('CatchUp', () => {
       logger,
       0,
     ).run();
-    expect(totals.calls).toBe(3);
+    expect(totals.calls).toBe(4);
   });
 });
 
@@ -131,7 +138,7 @@ describe('runCatchUpCommand', () => {
     const config = { cloudUrl: 'https://cloud', token: 't' } as ConnectorConfig;
     const text = await runCatchUpCommand(config, t.logger, t.fetchFn, 0);
     expect(text).toBe(
-      'Caught up 3 season catalogs, 0 Steam libraries and 0 Steam games in 4 requests',
+      'Caught up 3 season catalogs, 0 series checked, 0 Steam libraries and 0 Steam games in 5 requests',
     );
   });
 });
