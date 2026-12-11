@@ -1,5 +1,6 @@
 import type { FetchFn } from '../../http/FetchFn.js';
 import { getJson } from '../../http/getJson.js';
+import type { SteamGridDbGame } from './SteamGridDbGame.js';
 import type { SteamGridDbImage } from './SteamGridDbImage.js';
 
 const BASE = 'https://www.steamgriddb.com/api/v2';
@@ -33,5 +34,16 @@ export class SteamGridDbClient {
       { Authorization: `Bearer ${this.token}` },
     );
     return response.data?.id ?? null;
+  }
+
+  /** The SteamGridDB games whose name matches `term`, best match first. */
+  async search(term: string): Promise<SteamGridDbGame[]> {
+    const response = await getJson<{ data?: SteamGridDbGame[] }>(
+      this.fetchFn,
+      `${BASE}/search/autocomplete/${encodeURIComponent(term)}`,
+      {},
+      { Authorization: `Bearer ${this.token}` },
+    );
+    return response.data ?? [];
   }
 }

@@ -95,8 +95,9 @@ async function choose(url: string): Promise<void> {
       <div class="sections">
         <ImageProviderSection
           v-for="section in sections"
-          :key="section.provider"
+          :key="`${section.provider}-${section.baseGame}`"
           :provider="section.provider"
+          :base-game="section.baseGame"
           :candidates="section.candidates"
           :failure="section.failure"
           :kind="kind"

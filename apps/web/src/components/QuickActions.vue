@@ -33,6 +33,7 @@ const props = defineProps<{
   collection: Collection;
   detail: AnyDetail;
   episodeMode?: boolean;
+  hoursLocked?: boolean;
 }>();
 const emit = defineEmits<{ saved: [detail: AnyDetail] }>();
 
@@ -122,7 +123,9 @@ function onRating(value: number | null): void {
   );
 }
 
-const hasHours = computed(() => props.collection === 'games' || props.collection === 'books');
+const hasHours = computed(
+  () => (props.collection === 'games' || props.collection === 'books') && !props.hoursLocked,
+);
 const storedMinutes = computed(
   () => (props.detail as unknown as { timeSpentMinutes: number | null }).timeSpentMinutes ?? null,
 );

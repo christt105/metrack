@@ -51,6 +51,16 @@ describe('SteamImageProvider', () => {
     expect(await provider.candidates(book, 'cover', 1)).toEqual([]);
   });
 
+  it('offers nothing for a DLC or an expansion, which has no library art', async () => {
+    const dlc = (fields: Partial<Videogame>) =>
+      ({
+        type: 'videogame',
+        entity: { id: 2, ...emptyVideogame(), steamAppId: '2778580', ...fields },
+      }) as const;
+    expect(await provider.candidates(dlc({ gameType: 'expansion' }), 'cover', 1)).toEqual([]);
+    expect(await provider.candidates(dlc({ parentId: 1 }), 'banner', 1)).toEqual([]);
+  });
+
   it('owns https Steam CDN urls only', () => {
     expect(provider.owns(`${CDN}/library_hero.jpg`)).toBe(true);
     expect(provider.owns('http://cdn.cloudflare.steamstatic.com/a.jpg')).toBe(false);

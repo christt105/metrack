@@ -37,6 +37,7 @@ const error = ref<unknown>(null);
 const invalid = ref<{ key: string; reason: string } | null>(null);
 const leaving = ref(false);
 const datesDerived = ref(false);
+const hasTimeEntries = ref(false);
 let ticket = 0;
 
 const schemas = computed(() => fieldSchemas[props.collection]);
@@ -95,6 +96,10 @@ function isDerived(key: string): boolean {
   return datesDerived.value && DERIVED_KEYS.includes(key);
 }
 
+function isLocked(key: string): boolean {
+  return key === 'timeSpentMinutes' && hasTimeEntries.value;
+}
+
 function isEdited(key: string): boolean {
   return detail.value?.editedFields.includes(key) ?? false;
 }
@@ -131,8 +136,13 @@ async function load(): Promise<void> {
     detail.value = result;
     error.value = null;
     datesDerived.value = false;
+    hasTimeEntries.value = false;
     reset(result);
     void focusRequested();
+    if (props.collection === 'games' || props.collection === 'books') {
+      const answer = await api.timeEntries.list(props.collection, props.id).catch(() => null);
+      if (mine === ticket) hasTimeEntries.value = (answer?.entries.length ?? 0) > 0;
+    }
     if (props.collection === 'seasons') {
       const episodes = await api.seasons.seasonEpisodes(props.id).catch(() => null);
       if (mine === ticket) datesDerived.value = episodes?.datesDerived === true;
@@ -245,9 +255,11 @@ watch(() => [props.collection, props.id], load, { immediate: true });
               :hint="
                 isDerived(schema.key) && schema.key === 'finishedAt'
                   ? messages.edit.datesDerived
-                  : schema.kind === 'list'
-                    ? messages.detail.listHint
-                    : undefined
+                  : isLocked(schema.key)
+                    ? messages.edit.hoursFromEntries
+                    : schema.kind === 'list'
+                      ? messages.detail.listHint
+                      : undefined
               "
               :invalid="invalid?.key === schema.key ? invalid.reason : undefined"
               :class="{
@@ -262,7 +274,7 @@ watch(() => [props.collection, props.id], load, { immediate: true });
                 :id="fieldId(schema.key)"
                 :kind="schema.kind"
                 :required="schema.required"
-                :disabled="isDerived(schema.key)"
+                :disabled="isDerived(schema.key) || isLocked(schema.key)"
                 :model-value="draft[schema.key] ?? ''"
                 @update:model-value="draft[schema.key] = $event"
               />
