@@ -1,5 +1,6 @@
 import {
   finishDates,
+  gameTimeSpent,
   hasAllAchievements,
   manualTimeSpent,
   movieTimeSpent,
@@ -13,6 +14,7 @@ import {
   Series,
   Tracking,
   Videogame,
+  type WrappedPlaytime,
 } from '@metrack/domain';
 import type { EpisodeWatchesOfSeries } from './EpisodeWatchesOfSeries.js';
 import type { Library } from './Library.js';
@@ -145,7 +147,7 @@ function achievementsOf(game: Videogame): PublicEntry['achievements'] {
   return unlocked !== null && total !== null && total > 0 ? { unlocked, total } : null;
 }
 
-function gameEntry(game: Videogame): PublicEntry {
+function gameEntry(game: Videogame, playtime: readonly WrappedPlaytime[]): PublicEntry {
   return {
     ...NOTHING,
     ...tracked(game, game),
@@ -155,7 +157,7 @@ function gameEntry(game: Videogame): PublicEntry {
     parentId: game.parentId,
     slug: game.slug,
     status: game.status,
-    timeSpent: manualTimeSpent(game),
+    timeSpent: gameTimeSpent(game, playtime),
     achievements: achievementsOf(game),
     allAchievements: hasAllAchievements(game),
     releaseDate: game.releaseDate,
@@ -201,6 +203,12 @@ export function buildLibrary(input: SiteInput, messages: SiteMessages = es): Lib
   }
   const catalogs = new Map(input.seasonEpisodes.map((catalog) => [catalog.seasonId, catalog]));
   const watchesBySeries = new Map(input.episodeWatches.map((entry) => [entry.seriesId, entry]));
+  const playtimeByGame = new Map<number, WrappedPlaytime[]>();
+  for (const snapshot of input.playtime) {
+    const list = playtimeByGame.get(snapshot.videogameId);
+    if (list) list.push(snapshot);
+    else playtimeByGame.set(snapshot.videogameId, [snapshot]);
+  }
   const seasons = input.seasons
     .filter((season) => !season.pendingReview)
     .sort((a, b) => a.number - b.number || a.id - b.id)
@@ -225,7 +233,9 @@ export function buildLibrary(input: SiteInput, messages: SiteMessages = es): Lib
     movies: input.movies.filter((movie) => !movie.pendingReview).map(movieEntry),
     series,
     seasons,
-    videogames: input.videogames.filter((game) => !game.pendingReview).map(gameEntry),
+    videogames: input.videogames
+      .filter((game) => !game.pendingReview)
+      .map((game) => gameEntry(game, playtimeByGame.get(game.id) ?? [])),
     books: input.books.filter((book) => !book.pendingReview).map(bookEntry),
   };
 }

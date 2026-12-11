@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { User } from '@metrack/domain';
 import { siteAssetVersion } from '@metrack/site';
 import type { Authenticator } from '../src/auth/Authenticator.js';
-import { emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
+import {
+  emptyMovie,
+  emptySeason,
+  emptySeries,
+  emptyVideogame,
+} from '../src/media/emptyEntities.js';
+import { SqliteSteamLibraryRepository } from '../src/storage/sqlite/SqliteSteamLibraryRepository.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { EMPTY_PAGE } from './support/EMPTY_PAGE.js';
@@ -624,6 +630,21 @@ describe('the public page profile', () => {
     for (const path of ['stats/', 'collage/', 'index.json']) {
       expect((await visitor(`/u/christian/${path}`)).statusCode).toBe(404);
     }
+  });
+
+  it('place the Steam hours of a game in progress in the years its snapshots rose in', async () => {
+    await publish(OWNER, 'christian');
+    await addMovie(OWNER, { title: 'Dune', status: 'completed', finishedAt: '2026-03-05' });
+    const game = await scope.run(OWNER.id, () =>
+      api.videogames.create({ ...emptyVideogame(), title: 'Long Game', status: 'in_progress' }),
+    );
+    const library = new SqliteSteamLibraryRepository(api.db);
+    const update = { videogameId: game.id, lastPlayedAt: null, entry: true, snapshot: true };
+    await library.apply(OWNER.id, [{ ...update, minutes: 300 }], '2025-12-20T03:00:00.000Z');
+    await library.apply(OWNER.id, [{ ...update, minutes: 900 }], '2026-05-20T03:00:00.000Z');
+    const html = (await visitor('/u/christian/stats/')).body;
+    expect(html.slice(0, html.indexOf('data-stats-year="2026"'))).toContain('15,0 h');
+    expect(html.slice(html.indexOf('data-stats-year="2026"'))).toContain('10,0 h');
   });
 
   it('leaves pending items out of the index', async () => {

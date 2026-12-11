@@ -138,6 +138,29 @@ describe('a public page', () => {
     expect(reads[0]).toContain('public_render');
   });
 
+  it('places the Steam hours of a game by year on a miss, within the statements of a free plan request', async () => {
+    await DB.batch([
+      DB.prepare(
+        "UPDATE videogame_entry SET status = 'in_progress', time_spent_minutes = 900 WHERE user_id = 1 AND videogame_id = 1",
+      ),
+      ...(
+        [
+          ['2025-12', 300],
+          ['2026-05', 900],
+        ] as const
+      ).map(([month, minutes]) =>
+        DB.prepare(
+          'INSERT INTO videogame_playtime_snapshot (user_id, videogame_id, month, minutes, recorded_at) VALUES (1, 1, ?, ?, ?)',
+        ).bind(month, minutes, `${month}-28T03:00:00.000Z`),
+      ),
+    ]);
+    reads = [];
+    const html = await (await get('/u/test/stats')).text();
+    expect(reads.length).toBeLessThanOrEqual(50);
+    expect(html.slice(0, html.indexOf('data-stats-year="2026"'))).toContain('15,0 h');
+    expect(html.slice(html.indexOf('data-stats-year="2026"'))).toContain('10,0 h');
+  });
+
   it('answers 304 to a matching If-None-Match, with a strong ETag of user, version and page', async () => {
     const first = await get('/u/test/');
     const etag = first.headers.get('etag');

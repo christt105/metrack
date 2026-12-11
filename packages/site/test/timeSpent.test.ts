@@ -96,6 +96,46 @@ describe('time spent on the public pages', () => {
     expect(block).toContain('1 completed game or book without hours');
   });
 
+  it('places the Steam hours of a game by the year its snapshots rose in, with the same total', () => {
+    const steam = {
+      videogames: [
+        game({ id: 1, status: 'completed', finishedAt: '2026-02-01', timeSpentMinutes: 600 }),
+        game({ id: 2, status: 'in_progress', timeSpentMinutes: 900 }),
+        game({ id: 3, status: 'completed', finishedAt: '2025-06-01', timeSpentMinutes: 120 }),
+      ],
+      playtime: [
+        { videogameId: 2, month: '2025-11', minutes: 300 },
+        { videogameId: 2, month: '2025-12', minutes: 420 },
+        { videogameId: 2, month: '2026-03', minutes: 900 },
+        { videogameId: 3, month: '2025-12', minutes: 60 },
+        { videogameId: 3, month: '2026-01', minutes: 120 },
+      ],
+    };
+    const built = library(steam);
+    expect(built.videogames.map((entry) => entry.timeSpent)).toEqual([
+      { minutes: 600, byYear: { '2026': 600 } },
+      { minutes: 900, byYear: { '2025': 120, '2026': 480 } },
+      { minutes: 120, byYear: { '2025': 60, '2026': 60 } },
+    ]);
+    const html = renderStats(built);
+    const allTime = html.slice(0, html.indexOf('data-stats-year="2026"'));
+    expect(allTime).toContain('33.0 h');
+    expect(allTime).toContain('27.0 h');
+    const block = html.slice(html.indexOf('data-stats-year="2026"'));
+    expect(block).toContain('21.0 h');
+    expect(block).toContain('19.0 h');
+    expect(block).toContain('1 completed game or book without hours');
+  });
+
+  it('leaves the year blocks as they were without Steam snapshots', () => {
+    const html = renderStats(
+      library({ videogames: [game({ id: 2, status: 'in_progress', timeSpentMinutes: 900 })] }),
+    );
+    const block = html.slice(html.indexOf('data-stats-year="2026"'));
+    expect(block).toContain('2.0 h');
+    expect(block).not.toContain('15.0 h');
+  });
+
   it('leaves the section out when there is no data', () => {
     const html = renderStats(library({ movies: [], seasons: [], videogames: [], books: [] }));
     expect(html).not.toContain('Time spent');
