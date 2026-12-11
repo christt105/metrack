@@ -1,4 +1,5 @@
 import { ApiRequestError } from '../api/ApiRequestError';
+import { formatDuration } from './formatDuration';
 import type { Messages } from '../i18n/messages/Messages';
 
 /** A sentence for people describing why a call failed. */
@@ -14,6 +15,13 @@ export function errorMessage(error: unknown, messages: Messages): string {
     if (error.code === 'pass_not_found') return messages.errors.passNotFound;
     if (error.code === 'restart_same_day') return messages.errors.restartSameDay;
     if (error.code === 'no_metadata_source') return messages.errors.noMetadataSource;
+    if (error.code === 'time_limit_exceeded') {
+      const left = (error.details as { availableMinutes?: unknown } | undefined)?.availableMinutes;
+      return typeof left === 'number' && left > 0
+        ? messages.errors.timeLimitExceeded(formatDuration(left))
+        : messages.errors.timeLimitNone;
+    }
+    if (error.code === 'time_entries') return messages.errors.timeEntries;
     if (error.status === 404) return messages.errors.notFound;
     return error.message;
   }

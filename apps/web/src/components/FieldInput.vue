@@ -59,6 +59,7 @@ const checked = computed({
     type="text"
     inputmode="decimal"
     placeholder="12.5 / 12:30"
+    :disabled="disabled"
     autocomplete="off"
   />
   <PlatformPicker v-else-if="kind === 'platforms'" :id="id" v-model="text" />

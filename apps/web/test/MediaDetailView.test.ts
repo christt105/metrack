@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import MediaDetailView from '../src/views/MediaDetailView.vue';
 import { mountWithApi } from './mountWithApi';
 
+const noEntries = { entries: [], totalMinutes: null, unplacedMinutes: null };
+
 const movie = {
   id: 4,
   tmdbId: 10,
@@ -89,6 +91,7 @@ describe('MediaDetailView', () => {
     return mountWithApi(
       MediaDetailView,
       {
+        timeEntries: { list: vi.fn().mockResolvedValue(noEntries) },
         ...extra,
         library: { getDetail: vi.fn().mockResolvedValue(detail), ...extra.library },
       },
@@ -137,6 +140,38 @@ describe('MediaDetailView', () => {
     const book = await mountDetail('books', { ...movie, id: 9 });
     await flushPromises();
     expect(groups(book.wrapper)).toEqual(['Readings', 'Images', 'Danger zone']);
+  });
+
+  it('shows the time section on games and books only, and follows the entries', async () => {
+    const game = {
+      ...movie,
+      id: 8,
+      parentId: null,
+      parent: null,
+      dlcs: [],
+      timeSpentMinutes: null,
+    };
+    const entries = {
+      entries: [{ id: 1, kind: 'videogame', itemId: 8, date: '2024-05-01', minutes: 90 }],
+      totalMinutes: 90,
+      unplacedMinutes: null,
+    };
+    const withEntries = await mountDetail('games', game, {
+      timeEntries: { list: vi.fn().mockResolvedValue(entries) },
+    });
+    await flushPromises();
+    expect(withEntries.wrapper.find('[data-test="time-spent"]').exists()).toBe(true);
+    expect(withEntries.wrapper.text()).toContain('1 h 30 min');
+    expect(withEntries.wrapper.text()).not.toContain('Set hours');
+    const without = await mountDetail('games', game);
+    await flushPromises();
+    expect(without.wrapper.text()).toContain('Set hours');
+    const book = await mountDetail('books', { ...movie, id: 9 });
+    await flushPromises();
+    expect(book.wrapper.find('[data-test="time-spent"]').exists()).toBe(true);
+    const film = await mountDetail('movies', movie);
+    await flushPromises();
+    expect(film.wrapper.find('[data-test="time-spent"]').exists()).toBe(false);
   });
 
   it('offers no way to add a season by hand', async () => {

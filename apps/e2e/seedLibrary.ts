@@ -84,6 +84,7 @@ export async function seedLibrary(
       const user = await users.create({ name: writeUser(project, retry), email: null });
       await scope.run(user.id, async () => {
         await movies.create({ ...emptyMovie(), title: EDIT_MOVIE });
+        await videogames.create({ ...emptyVideogame(), title: GAME });
         const ordered = await series.create({
           ...emptySeries(),
           tmdbId: FAKE_SERIES_TMDB_ID,

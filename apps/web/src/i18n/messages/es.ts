@@ -121,6 +121,10 @@ export const es: Messages = {
     passNotFound: 'Esa pasada ya no existe.',
     restartSameDay:
       'Esta temporada ya se ha empezado de nuevo hoy, o se ha visto algo después, así que no se puede hacer ahora.',
+    timeLimitExceeded: (left: string) => `Eso es más de lo que queda por repartir (${left}).`,
+    timeLimitNone: 'En este juego no queda nada por repartir.',
+    timeEntries:
+      'Esto tiene entradas de tiempo con fecha, así que el total las sigue. Edita las entradas.',
   },
   list: {
     searchPlaceholder: 'Buscar títulos',
@@ -175,6 +179,8 @@ export const es: Messages = {
     pendingHelp:
       'Mientras esté marcado, este elemento no aparece en el feed RSS ni en la página pública. Desmárcalo para publicarlo.',
     hoursInvalid: 'Escribe las horas como 12,5 o 12:30 (máximo 100000).',
+    hoursFromEntries:
+      'El total sigue las entradas de tiempo con fecha. Edítalas en la página de este título.',
     noChanges: 'Sin cambios',
     changes: (n: number) => plural(n, 'cambio', 'cambios'),
     barLabel: 'Cambios sin guardar',
@@ -792,6 +798,29 @@ export const es: Messages = {
     automatic: 'Automático',
     spanish: 'Español',
     english: 'English',
+  },
+  timeEntries: {
+    title: 'Tiempo dedicado',
+    total: (text: string) => `Total ${text}`,
+    noTotal: 'Aún no hay tiempo registrado.',
+    add: 'Añadir tiempo',
+    day: 'Día',
+    hours: 'Tiempo (1,5, 1:30 o 1h 30m)',
+    invalid: 'Escribe el tiempo como 1,5, 1:30 o 1h 30m, más de cero.',
+    overLimit: (left: string) => `Aquí se pueden añadir como mucho ${left}.`,
+    save: 'Guardar',
+    entries: 'Entradas',
+    empty: 'Aún no hay entradas.',
+    edit: 'Editar',
+    editEntry: (date: string) => `Editar la entrada del ${date}`,
+    deleteEntry: (date: string) => `Borrar la entrada del ${date}`,
+    deleteConfirm: (date: string) => `¿Borrar la entrada de tiempo del ${date}?`,
+    left: (text: string) => `${text} por repartir`,
+    nothingLeft: 'No queda nada por repartir',
+    steamHint:
+      'Steam ya cuenta este total. Las entradas solo reparten las horas que Steam contó antes de empezar a seguir este juego, así que no pueden sumar más de lo que queda.',
+    entriesHint: 'El total es la suma de las entradas.',
+    saved: 'Tiempo guardado',
   },
   steam: {
     title: 'Steam',
