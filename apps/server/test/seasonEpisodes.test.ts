@@ -392,6 +392,59 @@ describe('GET /api/seasons/:id/episodes', () => {
       });
     });
 
+    it('reopens the season once an episode already listed with a later date has aired', async () => {
+      const season = completedSeason();
+      api.db
+        .prepare('UPDATE season_episodes SET episodes = ?, fetched_at = ? WHERE season_id = ?')
+        .run(
+          JSON.stringify([
+            compact(1, 11),
+            compact(2, 12),
+            { ...compact(3, 13), airDate: '2026-03-01' },
+          ]),
+          '2026-02-01T00:00:00.000Z',
+          season.id,
+        );
+      handlers.set(
+        `/3/tv/${SERIES_TMDB_ID}/season/1`,
+        seasonHandler([
+          tmdbEpisode(11, 1, 'A', '2024-01-01'),
+          tmdbEpisode(12, 2, 'B', '2024-01-02'),
+          tmdbEpisode(13, 3, 'C', '2026-03-01'),
+        ]),
+      );
+      await episodes(owner, season.id);
+      expect(entryOf(1, season.id)).toMatchObject({ status: 'in_progress', finished_at: null });
+      expect(entryOf(2, season.id)).toMatchObject({ status: 'in_progress', finished_at: null });
+    });
+
+    it('leaves the season completed when the episode had already aired at the previous fetch', async () => {
+      const season = completedSeason();
+      api.db
+        .prepare('UPDATE season_episodes SET episodes = ?, fetched_at = ? WHERE season_id = ?')
+        .run(
+          JSON.stringify([
+            compact(1, 11),
+            compact(2, 12),
+            { ...compact(3, 13), airDate: '2026-03-01' },
+          ]),
+          '2026-03-02T00:00:00.000Z',
+          season.id,
+        );
+      handlers.set(
+        `/3/tv/${SERIES_TMDB_ID}/season/1`,
+        seasonHandler([
+          tmdbEpisode(11, 1, 'A', '2024-01-01'),
+          tmdbEpisode(12, 2, 'B', '2024-01-02'),
+          tmdbEpisode(13, 3, 'C', '2026-03-01'),
+        ]),
+      );
+      await episodes(owner, season.id);
+      expect(calls).toEqual([`/3/tv/${SERIES_TMDB_ID}/season/1`]);
+      expect(entryOf(1, season.id)).toMatchObject({ status: 'completed' });
+      expect(entryOf(2, season.id)).toMatchObject({ status: 'completed' });
+    });
+
     it('leaves alone an episode that has not aired and a user with no episode watches', async () => {
       const season = completedSeason();
       api.db.prepare('DELETE FROM series_episode_entry WHERE user_id = 2').run();
