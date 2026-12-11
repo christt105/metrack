@@ -8,6 +8,7 @@ import type { EpisodeWatchRepository } from '../storage/repositories/EpisodeWatc
 import type { SeasonCatalogBackfillRepository } from '../storage/repositories/SeasonCatalogBackfillRepository.js';
 import type { SeasonEpisodesRepository } from '../storage/repositories/SeasonEpisodesRepository.js';
 import type { SeasonFillerRepository } from '../storage/repositories/SeasonFillerRepository.js';
+import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
 import type { MetadataStateRepository } from '../storage/repositories/MetadataStateRepository.js';
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
 import type { TitleProviders } from '../titles/TitleProviders.js';
@@ -24,6 +25,8 @@ export interface EditServicesDeps {
   seasonCatalogStore: SeasonCatalogBackfillRepository;
   seasonFiller: SeasonFillerRepository;
   episodeWatches: EpisodeWatchRepository;
+  /** The Steam playtime snapshots that decide how much time entries may place on a game. */
+  steamLibrary: SteamLibraryRepository;
   titleProviders: TitleProviders;
   imageProviders: readonly ImageProvider[];
   /** Used to read AnimeFillerList for the filler preview. */

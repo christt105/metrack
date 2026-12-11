@@ -14,6 +14,7 @@ import { registerNextEpisodeRoutes } from './registerNextEpisodeRoutes.js';
 import { registerSeasonCacheRoutes } from './registerSeasonCacheRoutes.js';
 import { registerSeasonEpisodeRoutes } from './registerSeasonEpisodeRoutes.js';
 import { registerMediaRoutes } from './registerMediaRoutes.js';
+import { registerTimeEntryRoutes } from './registerTimeEntryRoutes.js';
 import type { ReviewReminders } from '../review-alerts/ReviewReminders.js';
 import { bumpContentVersionOnWrite } from './bumpContentVersionOnWrite.js';
 import type { ContentVersions } from '../site/ContentVersions.js';
@@ -182,6 +183,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
       deps.contentVersions && { versions: deps.contentVersions, appVersion: deps.appVersion },
       deps.reviewReminders,
     );
+    registerTimeEntryRoutes(routes, deps.edit.timeEntries);
     registerArtworkRoutes(routes, artwork, editor);
     registerTitleRoutes(routes, titleProviders, unlinked, resolver);
   }

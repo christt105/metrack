@@ -1,3 +1,4 @@
+import type { TimeEntriesResponse } from '@metrack/domain';
 import { SqliteUserRepository } from '../../src/storage/sqlite/SqliteUserRepository.js';
 import type { AsyncUserScope } from '../../src/users/AsyncUserScope.js';
 import { OWNER_ID } from '../../src/users/OWNER_ID.js';
@@ -51,6 +52,10 @@ export async function seedIsolationWorld(
   await send('POST', `/api/seasons/${season.id}/rewatches`, { date: '2026-01-01' });
   const game = await send('POST', '/api/games', { title: 'U1 secret game', status: 'completed' });
   const book = await send('POST', '/api/books', { title: 'U1 secret book', status: 'completed' });
+  const time = (await send('POST', `/api/games/${game.id}/time-entries`, {
+    date: '2026-02-02',
+    minutes: 90,
+  })) as unknown as TimeEntriesResponse;
   await send('PUT', `/api/watchlist/series/${series.id}`);
   const unlinked = await scope.run(OWNER_ID, () =>
     api.unlinked.create({
@@ -91,6 +96,7 @@ export async function seedIsolationWorld(
     seriesId: series.id as number,
     seasonId: season.id,
     gameId: game.id as number,
+    timeEntryId: time.entries[0]!.id,
     bookId: book.id as number,
     unlinkedId: unlinked.id,
     tokenId: token.token.id,

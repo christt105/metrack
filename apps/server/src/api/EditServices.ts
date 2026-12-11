@@ -8,6 +8,7 @@ import type { SeasonEpisodesService } from '../seasons/SeasonEpisodesService.js'
 import type { EpisodeGroupService } from '../seasons/EpisodeGroupService.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
+import type { TimeEntryService } from '../time-entries/TimeEntryService.js';
 import type { TitleProviders } from '../titles/TitleProviders.js';
 import type { UnlinkedResolver } from '../titles/UnlinkedResolver.js';
 
@@ -26,4 +27,5 @@ export interface EditServices {
   nextEpisodes: NextEpisodesService;
   seasonCache: SeasonCacheChecker;
   filler: FillerService;
+  timeEntries: TimeEntryService;
 }

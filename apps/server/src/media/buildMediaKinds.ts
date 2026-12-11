@@ -9,6 +9,7 @@ import {
   type Movie,
   type Season,
   type Series,
+  type TimeEntryKind,
   type Tracking,
   type Videogame,
 } from '@metrack/domain';
@@ -90,6 +91,20 @@ async function checkParent(
   if (game.parentId === null) return;
   const problem = parentLinkProblem(game, await games.get(game.parentId), hasDlcs);
   if (problem) throw ApiError.badRequest('invalid_parent', PARENT_PROBLEMS[problem]);
+}
+
+async function checkTypedTime(
+  entries: MediaKindSources['timeEntries'],
+  kind: TimeEntryKind,
+  id: number,
+  changes: Record<string, unknown>,
+): Promise<void> {
+  if (!('timeSpentMinutes' in changes)) return;
+  if ((await entries.listFor(kind, id)).length === 0) return;
+  throw ApiError.conflict(
+    'time_entries',
+    'The time spent of an item with time entries comes from them; change the entries instead',
+  );
 }
 
 function isWatching(t: Tracking & { wantsRewatch?: boolean }): boolean {
@@ -240,6 +255,7 @@ export function buildMediaKinds(
         await checkParent(sources.videogames, { id: 0, parentId }, false);
       },
       checkChanges: async (id, changes) => {
+        await checkTypedTime(sources.timeEntries, 'videogame', id, changes);
         if (!('parentId' in changes) || changes.parentId === null) return;
         const dlcs = await sources.videogames.listDlcs(id);
         await checkParent(
@@ -284,6 +300,7 @@ export function buildMediaKinds(
       ],
       imageKinds: ['cover'],
       defaults: () => ({ ...emptyBook() }),
+      checkChanges: (id, changes) => checkTypedTime(sources.timeEntries, 'book', id, changes),
       summarize: (entity) => {
         const b = entity as Book;
         return {
