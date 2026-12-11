@@ -5,10 +5,10 @@ import type { RefreshableSeason } from './RefreshableSeason.js';
 /** What the background catalog refresh reads and writes; shared data, not scoped to a user. */
 export interface CatalogRefreshRepository {
   /**
-   * The series with a TMDB id that some user has in their library and whose check is due at `now` (an ISO
-   * timestamp): the ones never checked first, then the longest due, at most `limit`.
+   * The series with a TMDB id that some user has in their library and whose check was due at or before `dueBy` (an
+   * ISO timestamp), or that were never checked: the ones never checked first, then the longest due, at most `limit`.
    */
-  listDue(now: string, limit: number): Promise<CatalogRefreshCandidate[]>;
+  listDue(dueBy: string, limit: number): Promise<CatalogRefreshCandidate[]>;
   /** The regular seasons of the series (no episode group), ordered by number, with their catalogs. */
   listSeasons(seriesId: number): Promise<RefreshableSeason[]>;
   /**

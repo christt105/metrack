@@ -260,7 +260,7 @@ describe('ScheduledTick', () => {
     const limits: unknown[] = [];
     const refresh = (checked: number) =>
       ({
-        runBatch: async (cap: unknown) => (limits.push(cap), checked),
+        runBatch: async (cap: unknown, grace: unknown) => (limits.push([cap, grace]), checked),
       }) as unknown as SeasonCatalogRefresh;
     const ran: string[] = [];
     const steamRefresh = {
@@ -287,7 +287,7 @@ describe('ScheduledTick', () => {
 
     ran.length = 0;
     await new ScheduledTick({ accounts: service, catalogRefresh: refresh(3), ...jobs }).run(at(4));
-    expect(limits).toEqual([TICK_CATALOG_REFRESH]);
+    expect(limits).toEqual([[TICK_CATALOG_REFRESH, 7 * HOUR_MS]]);
     expect(ran).toEqual([]);
     expect(lines.at(-1)).toBe('scheduled tick 2026-11-20T04:00:00.000Z: erased=0 catalogRefresh=3');
 

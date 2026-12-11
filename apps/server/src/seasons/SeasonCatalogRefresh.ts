@@ -29,9 +29,13 @@ export class SeasonCatalogRefresh {
     this.now = deps.now ?? (() => new Date());
   }
 
-  /** Runs one batch and answers how many series it checked or made progress on. */
-  async runBatch(limits: CatalogRefreshLimits): Promise<number> {
-    return (await this.process(limits)).processed;
+  /**
+   * Runs one batch and answers how many series it checked or made progress on. With `graceMs`, a series is only
+   * taken once its check is overdue by more than that (a series never checked is always taken), so a fallback runner
+   * leaves the series due recently to the main one.
+   */
+  async runBatch(limits: CatalogRefreshLimits, graceMs = 0): Promise<number> {
+    return (await this.process(limits, graceMs)).processed;
   }
 
   /**
@@ -40,12 +44,13 @@ export class SeasonCatalogRefresh {
    * `more` tells whether due series were left.
    */
   runCatchUp(limits: CatalogRefreshLimits): Promise<CatchUpBatch> {
-    return this.process(limits);
+    return this.process(limits, 0);
   }
 
-  private async process(limits: CatalogRefreshLimits): Promise<CatchUpBatch> {
+  private async process(limits: CatalogRefreshLimits, graceMs: number): Promise<CatchUpBatch> {
     const now = this.now();
-    const listed = await this.deps.store.listDue(now.toISOString(), limits.series + 1);
+    const dueBy = new Date(now.getTime() - graceMs).toISOString();
+    const listed = await this.deps.store.listDue(dueBy, limits.series + 1);
     let budget = limits.requests;
     let processed = 0;
     let stopped = false;

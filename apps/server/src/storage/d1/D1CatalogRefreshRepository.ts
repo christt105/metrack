@@ -15,8 +15,8 @@ import { queryAll, statement } from './d1Query.js';
 export class D1CatalogRefreshRepository implements CatalogRefreshRepository {
   constructor(private readonly db: D1Database) {}
 
-  async listDue(now: string, limit: number): Promise<CatalogRefreshCandidate[]> {
-    return (await queryAll(this.db, SELECT_DUE_SERIES_SQL, now, limit)).map(
+  async listDue(dueBy: string, limit: number): Promise<CatalogRefreshCandidate[]> {
+    return (await queryAll(this.db, SELECT_DUE_SERIES_SQL, dueBy, limit)).map(
       catalogRefreshCandidateFromRow,
     );
   }

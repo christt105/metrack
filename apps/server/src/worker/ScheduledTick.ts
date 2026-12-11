@@ -28,7 +28,14 @@ export const TICK_STEAM_REFRESH = {
 export const TICK_CATALOG_REFRESH: CatalogRefreshLimits = { series: 3, requests: 19 };
 
 /**
- * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, at most `reviewReminderSubrequests(devices)` otherwise, and when it sent any, every later job but the account erasing waits for the next tick), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, check a few series whose stored catalogs are due against TMDB (`SeasonCatalogRefresh`, `TICK_CATALOG_REFRESH`; when it checked any, the jobs below wait for the next tick) and, when it checked none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * How long past its due time a series waits before the tick checks it: one connector pass (`CONNECTOR_PASS_HOURS`, 6
+ * by default) plus an hour, so the tick only takes over when the connector missed a pass. A series never checked is
+ * taken at once.
+ */
+export const TICK_CATALOG_REFRESH_GRACE_HOURS = 7;
+
+/**
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, at most `reviewReminderSubrequests(devices)` otherwise, and when it sent any, every later job but the account erasing waits for the next tick), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that fetched none, check a few series whose stored catalogs are overdue by more than `TICK_CATALOG_REFRESH_GRACE_HOURS`, or were never checked, against TMDB (`SeasonCatalogRefresh`, `TICK_CATALOG_REFRESH`; the home connector checks them as soon as they are due, so this is its fallback; when it checked any, the jobs below wait for the next tick) and, when it checked none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
@@ -88,7 +95,10 @@ export class ScheduledTick {
     let catalogChecks: number | undefined;
     try {
       if (idle && !reminded && erased.length === 0 && !runtimes && !artwork && !catalogs) {
-        catalogChecks = await this.deps.catalogRefresh?.runBatch(TICK_CATALOG_REFRESH);
+        catalogChecks = await this.deps.catalogRefresh?.runBatch(
+          TICK_CATALOG_REFRESH,
+          TICK_CATALOG_REFRESH_GRACE_HOURS * 3_600_000,
+        );
       }
     } catch (error) {
       logger.error(

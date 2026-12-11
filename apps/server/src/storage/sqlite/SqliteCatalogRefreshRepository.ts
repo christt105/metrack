@@ -14,10 +14,10 @@ import type { RefreshableSeason } from '../repositories/RefreshableSeason.js';
 export class SqliteCatalogRefreshRepository implements CatalogRefreshRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  async listDue(now: string, limit: number): Promise<CatalogRefreshCandidate[]> {
+  async listDue(dueBy: string, limit: number): Promise<CatalogRefreshCandidate[]> {
     return this.db
       .prepare(SELECT_DUE_SERIES_SQL)
-      .all(now, limit)
+      .all(dueBy, limit)
       .map(catalogRefreshCandidateFromRow);
   }
 

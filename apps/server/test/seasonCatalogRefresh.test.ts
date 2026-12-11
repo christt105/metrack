@@ -6,6 +6,8 @@ import { createSeasonCatalogRefresh } from '../src/seasons/createSeasonCatalogRe
 import type { SeasonCatalogRefresh } from '../src/seasons/SeasonCatalogRefresh.js';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
+import type { AccountDeletionService } from '../src/account/AccountDeletionService.js';
+import { ScheduledTick, TICK_CATALOG_REFRESH_GRACE_HOURS } from '../src/worker/ScheduledTick.js';
 import { createBackends } from './support/backends.js';
 import type { StorageHarness } from './support/StorageHarness.js';
 
@@ -245,6 +247,46 @@ describe.each(backends)('$name season catalog refresh', (backend) => {
     requested.length = 0;
     await refresh().runBatch(LIMITS);
     expect(requested).toEqual(['/3/tv/63926']);
+  });
+
+  it('leaves the series due recently to the connector in the scheduled tick and takes the overdue ones', async () => {
+    const recent = await addSeries(31);
+    await addSeason(recent, 1, weekly(2));
+    const overdue = await addSeries(32);
+    await addSeason(overdue, 1, weekly(2));
+    const never = await addSeries(33);
+    await addSeason(never, 1, weekly(2));
+    for (const tmdbId of [31, 32, 33]) details(tmdbId, { seasons: [[1, 2]] });
+    const HOUR_MS = 3_600_000;
+    await harness.run(
+      'UPDATE series SET catalog_refresh_at = ? WHERE id = ?',
+      new Date(NOW.getTime() - HOUR_MS).toISOString(),
+      recent,
+    );
+    await harness.run(
+      'UPDATE series SET catalog_refresh_at = ? WHERE id = ?',
+      new Date(NOW.getTime() - 8 * HOUR_MS).toISOString(),
+      overdue,
+    );
+    const lines: string[] = [];
+    const tick = new ScheduledTick({
+      accounts: { eraseDue: async () => [] } as unknown as AccountDeletionService,
+      catalogRefresh: refresh(),
+      logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
+    });
+
+    await tick.run(NOW.getTime());
+
+    expect(TICK_CATALOG_REFRESH_GRACE_HOURS).toBe(7);
+    expect(requested).toEqual(['/3/tv/33', '/3/tv/32']);
+    expect(lines.at(-1)).toContain('catalogRefresh=2');
+    expect((await seriesRow(recent))?.catalog_refresh_at).toBe(
+      new Date(NOW.getTime() - HOUR_MS).toISOString(),
+    );
+
+    requested.length = 0;
+    expect(await refresh().runCatchUp(LIMITS)).toEqual({ processed: 1, more: false });
+    expect(requested).toEqual(['/3/tv/31']);
   });
 
   it('checks an ended series again after 30 days and an active one the next day', async () => {
