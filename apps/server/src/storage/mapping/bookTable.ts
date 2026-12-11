@@ -63,7 +63,7 @@ export const bookTable: MediaTableSpec<Book> = {
   table: 'book',
   entryColumns: ENTRY_COLUMNS,
   catalogKeys: [['openlibrary_id']],
-  relatedDeletes: [],
+  relatedDeletes: ["DELETE FROM time_entry WHERE user_id = ? AND kind = 'book' AND item_id = ?"],
   ownable: true,
   toRow: bookToRow,
   fromRow: bookFromRow,

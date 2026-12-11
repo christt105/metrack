@@ -10,6 +10,7 @@ import { SeasonCacheChecker } from '../seasons/SeasonCacheChecker.js';
 import { SeriesWatchTracker } from '../seasons/SeriesWatchTracker.js';
 import { SeasonRefresher } from '../seasons/SeasonRefresher.js';
 import { SeasonEpisodesService } from '../seasons/SeasonEpisodesService.js';
+import { TimeEntryService } from '../time-entries/TimeEntryService.js';
 import { UnlinkedResolver } from '../titles/UnlinkedResolver.js';
 import type { EditServices } from './EditServices.js';
 import type { EditServicesDeps } from './EditServicesDeps.js';
@@ -60,6 +61,13 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
       episodes: seasonEpisodes,
       stored: deps.seasonFiller,
       list: new FillerListClient(deps.fetchFn),
+    }),
+    timeEntries: new TimeEntryService({
+      entries: sources.timeEntries,
+      videogames: sources.videogames,
+      books: sources.books,
+      steamLibrary: deps.steamLibrary,
+      ...(deps.now ? { now: deps.now } : {}),
     }),
     ...(deps.tmdb
       ? {

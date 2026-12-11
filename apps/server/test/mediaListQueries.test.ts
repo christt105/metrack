@@ -53,6 +53,7 @@ async function listCalls(
     videogames: counting(repositories.videogames, calls, 'videogames'),
     books: counting(repositories.books, calls, 'books'),
     episodeWatches: repositories.episodeWatches,
+    timeEntries: repositories.timeEntries,
   };
   const page = await new MediaCatalog(buildMediaKinds(sources, repositories.seasonEpisodes)).list(
     query,

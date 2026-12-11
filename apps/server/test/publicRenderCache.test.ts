@@ -161,6 +161,35 @@ describe('a public page', () => {
     expect(html.slice(html.indexOf('data-stats-year="2026"'))).toContain('10,0 h');
   });
 
+  it('places the time entries of a game by year on a miss, with one more statement', async () => {
+    reads = [];
+    await get('/u/test/stats');
+    const before = reads.length;
+    await DB.batch([
+      DB.prepare(
+        "UPDATE videogame_entry SET status = 'in_progress', time_spent_minutes = 600 WHERE user_id = 1 AND videogame_id = 1",
+      ),
+      ...(
+        [
+          ['2025-06-01', 240],
+          ['2026-02-01', 360],
+        ] as const
+      ).map(([date, minutes]) =>
+        DB.prepare(
+          "INSERT INTO time_entry (user_id, kind, item_id, date, minutes) VALUES (1, 'videogame', 1, ?, ?)",
+        ).bind(date, minutes),
+      ),
+      DB.prepare('UPDATE user SET content_version = content_version + 1 WHERE id = 1'),
+    ]);
+    reads = [];
+    const html = await (await get('/u/test/stats')).text();
+    expect(reads.length).toBeLessThanOrEqual(50);
+    expect(reads.length).toBeLessThanOrEqual(before);
+    expect(reads.filter((sql) => sql.includes('time_entry'))).toHaveLength(1);
+    expect(html.slice(0, html.indexOf('data-stats-year="2026"'))).toContain('10,0 h');
+    expect(html.slice(html.indexOf('data-stats-year="2026"'))).toContain('6,0 h');
+  });
+
   it('answers 304 to a matching If-None-Match, with a strong ETag of user, version and page', async () => {
     const first = await get('/u/test/');
     const etag = first.headers.get('etag');

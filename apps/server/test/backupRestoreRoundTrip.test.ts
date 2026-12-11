@@ -15,6 +15,7 @@ import { SqliteSeasonEpisodesRepository } from '../src/storage/sqlite/SqliteSeas
 import { SqliteSeasonRepository } from '../src/storage/sqlite/SqliteSeasonRepository.js';
 import { SqliteSeriesRepository } from '../src/storage/sqlite/SqliteSeriesRepository.js';
 import { SqliteUnlinkedTitleRepository } from '../src/storage/sqlite/SqliteUnlinkedTitleRepository.js';
+import { SqliteTimeEntryRepository } from '../src/storage/sqlite/SqliteTimeEntryRepository.js';
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
 import { fakeFetch } from './support/fakeFetch.js';
 import { solidImage } from './support/sampleImages.js';
@@ -182,7 +183,7 @@ describe('backup and restore of the whole data directory', () => {
       tags: [],
       ...tracking,
     });
-    await new SqliteBookRepository(db, OWNER_SCOPE).create({
+    const book = await new SqliteBookRepository(db, OWNER_SCOPE).create({
       openLibraryId: 'OL1M',
       isbn: null,
       title: 'Book',
@@ -199,6 +200,7 @@ describe('backup and restore of the whole data directory', () => {
       tags: [],
       ...tracking,
     });
+    await new SqliteTimeEntryRepository(db, OWNER_SCOPE).add('book', book.id, '2026-02-01', 45);
     await new SqliteUnlinkedTitleRepository(db, OWNER_SCOPE).create({
       mediaType: 'series',
       title: 'Mystery',

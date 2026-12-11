@@ -122,6 +122,7 @@ export async function loadItemLibrary(
         seasonEpisodes: [],
         episodeWatches: [],
         playtime: [],
+        timeEntries: [],
       },
       messagesFor(language),
     );

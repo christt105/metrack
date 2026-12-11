@@ -53,6 +53,7 @@ export function createWorkerApp(
     seasonEpisodes: repositories.seasonEpisodes,
     episodeWatches: repositories.episodeWatches,
     steamLibrary: repositories.steamLibrary,
+    timeEntries: repositories.timeEntries,
   };
   return buildApp({
     appVersion: config.appVersion,

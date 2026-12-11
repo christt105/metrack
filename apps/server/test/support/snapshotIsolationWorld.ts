@@ -12,6 +12,7 @@ export async function snapshotIsolationWorld(api: TestApi, world: IsolationWorld
     `/api/seasons/${world.seasonId}/episodes`,
     `/api/games/${world.gameId}`,
     `/api/books/${world.bookId}`,
+    `/api/games/${world.gameId}/time-entries`,
     '/api/unlinked',
     '/api/watchlist',
     '/api/tokens',

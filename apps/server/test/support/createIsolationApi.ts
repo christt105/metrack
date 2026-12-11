@@ -131,6 +131,7 @@ export async function createIsolationApi(
               seasonEpisodes: repositories.seasonEpisodes,
               episodeWatches: repositories.episodeWatches,
               steamLibrary: repositories.steamLibrary,
+              timeEntries: repositories.timeEntries,
             },
             scope,
             null,

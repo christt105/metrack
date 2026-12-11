@@ -35,6 +35,7 @@ export function loadLibrary(
         playtime: (await sources.steamLibrary.snapshots(userId)).map(
           ({ videogameId, month, minutes }) => ({ videogameId, month, minutes }),
         ),
+        timeEntries: await sources.timeEntries.list(),
       },
       messagesFor(language),
     ),

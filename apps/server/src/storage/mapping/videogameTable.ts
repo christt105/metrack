@@ -97,6 +97,7 @@ export const videogameTable: MediaTableSpec<Videogame> = {
   catalogKeys: [['igdb_id']],
   relatedDeletes: [
     'DELETE FROM videogame_playtime_snapshot WHERE user_id = ? AND videogame_id = ?',
+    "DELETE FROM time_entry WHERE user_id = ? AND kind = 'videogame' AND item_id = ?",
     'UPDATE videogame_entry SET parent_id = NULL WHERE user_id = ? AND parent_id = ?',
   ],
   ownable: true,

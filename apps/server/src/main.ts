@@ -198,6 +198,7 @@ const edit = createEditServices({
     videogames,
     books,
     episodeWatches: repositories.episodeWatches,
+    timeEntries: repositories.timeEntries,
   },
   unlinked,
   states: metadataStates,
@@ -208,6 +209,7 @@ const edit = createEditServices({
   seasonCatalogStore: repositories.seasonCatalogBackfill,
   seasonFiller: repositories.seasonFiller,
   episodeWatches: repositories.episodeWatches,
+  steamLibrary: repositories.steamLibrary,
   titleProviders,
   imageProviders,
   fetchFn: fetchForServer,
@@ -222,6 +224,7 @@ const siteSources = {
   seasonEpisodes: repositories.seasonEpisodes,
   episodeWatches: repositories.episodeWatches,
   steamLibrary: repositories.steamLibrary,
+  timeEntries: repositories.timeEntries,
 };
 
 const { config: syncConfig, missing: syncMissing } = loadSyncConfig(process.env);

@@ -5,6 +5,7 @@ export interface IsolationWorld {
   readonly seasonId: number;
   readonly gameId: number;
   readonly bookId: number;
+  readonly timeEntryId: number;
   readonly unlinkedId: number;
   readonly tokenId: number;
   readonly inviteId: number;

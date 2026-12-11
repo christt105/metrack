@@ -127,6 +127,35 @@ describe('time spent on the public pages', () => {
     expect(block).toContain('1 completed game or book without hours');
   });
 
+  it('places the hours of games and books with time entries in the years of their days', () => {
+    const built = library({
+      videogames: [
+        game({ id: 1, status: 'completed', finishedAt: '2026-02-01', timeSpentMinutes: 180 }),
+        game({ id: 2, status: 'in_progress', timeSpentMinutes: 900 }),
+      ],
+      books: [book({ id: 7, status: 'in_progress', timeSpentMinutes: 90 })],
+      playtime: [
+        { videogameId: 2, month: '2026-01', minutes: 600 },
+        { videogameId: 2, month: '2026-02', minutes: 900 },
+      ],
+      timeEntries: [
+        { id: 1, kind: 'videogame', itemId: 1, date: '2025-12-30', minutes: 120 },
+        { id: 2, kind: 'videogame', itemId: 1, date: '2026-01-02', minutes: 60 },
+        { id: 3, kind: 'videogame', itemId: 2, date: '2024-08-01', minutes: 500 },
+        { id: 4, kind: 'book', itemId: 7, date: '2025-05-05', minutes: 90 },
+        { id: 5, kind: 'book', itemId: 2, date: '2023-01-01', minutes: 30 },
+      ],
+    });
+    expect(built.videogames.map((entry) => entry.timeSpent)).toEqual([
+      { minutes: 180, byYear: { '2025': 120, '2026': 60 } },
+      { minutes: 900, byYear: { '2024': 500, '2026': 300 } },
+    ]);
+    expect(built.books.map((entry) => entry.timeSpent)).toEqual([
+      { minutes: 90, byYear: { '2025': 90 } },
+    ]);
+    expect(JSON.stringify(built)).not.toContain('2024-08-01');
+  });
+
   it('leaves the year blocks as they were without Steam snapshots', () => {
     const html = renderStats(
       library({ videogames: [game({ id: 2, status: 'in_progress', timeSpentMinutes: 900 })] }),

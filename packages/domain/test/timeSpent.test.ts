@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   averageRuntime,
   gameTimeSpent,
+  itemTimeSpent,
+  MAX_TIME_SPENT_MINUTES,
+  placeTimeSpent,
   manualTimeSpent,
   movieTimeSpent,
   seasonEpisodeViewings,
@@ -181,6 +184,130 @@ describe('gameTimeSpent', () => {
         wrappedYearOfDate,
       ),
     ).toEqual({ minutes: 150, byYear: { '2026': 40, '2027': 50 } });
+  });
+});
+
+describe('placeTimeSpent', () => {
+  const snapshots = (...pairs: [string, number][]) =>
+    pairs.map(([month, minutes]) => ({ month, minutes }));
+  const entries = (...pairs: [string, number][]) =>
+    pairs.map(([date, minutes]) => ({ date, minutes }));
+
+  it('is gameTimeSpent without entries, and manualTimeSpent for a book without entries', () => {
+    const playtime = snapshots(['2025-11', 100], ['2025-12', 130], ['2026-01', 190]);
+    for (const game of [
+      { timeSpentMinutes: 190, finishedAt: null },
+      { timeSpentMinutes: 360, finishedAt: '2025-06-01' },
+      { timeSpentMinutes: 30, finishedAt: '2026-04-01' },
+      { timeSpentMinutes: null, finishedAt: null },
+    ]) {
+      expect(itemTimeSpent(game, playtime, [])).toEqual(gameTimeSpent(game, playtime));
+      expect(itemTimeSpent(game, [], [])).toEqual(manualTimeSpent(game));
+    }
+  });
+
+  it('sums the entries of an item without snapshots, each in the year of its day', () => {
+    expect(
+      placeTimeSpent(
+        { timeSpentMinutes: 210, finishedAt: '2026-02-01' },
+        [],
+        entries(['2026-01-01', 90], ['2025-12-31', 120]),
+      ),
+    ).toEqual({
+      timeSpent: { minutes: 210, byYear: { '2025': 120, '2026': 90 } },
+      steam: false,
+      entryLimitMinutes: MAX_TIME_SPENT_MINUTES,
+      unplacedMinutes: 0,
+    });
+  });
+
+  it('counts the entries when the stored total is missing or smaller, and leaves a larger stored total to the finish year', () => {
+    expect(
+      itemTimeSpent({ timeSpentMinutes: null, finishedAt: null }, [], entries(['2024-05-01', 60])),
+    ).toEqual({ minutes: 60, byYear: { '2024': 60 } });
+    expect(
+      placeTimeSpent(
+        { timeSpentMinutes: 100, finishedAt: '2026-03-01' },
+        [],
+        entries(['2024-05-01', 60]),
+      ),
+    ).toMatchObject({
+      timeSpent: { minutes: 100, byYear: { '2024': 60, '2026': 40 } },
+      unplacedMinutes: 40,
+    });
+  });
+
+  it('places the entries of a Steam game in what the snapshot rises leave, and the rest in the finish year', () => {
+    const game = { timeSpentMinutes: 1000, finishedAt: '2026-12-20' };
+    const playtime = snapshots(['2026-10', 700], ['2026-11', 800], ['2026-12', 1000]);
+    expect(placeTimeSpent(game, playtime, [])).toEqual({
+      timeSpent: { minutes: 1000, byYear: { '2026': 1000 } },
+      steam: true,
+      entryLimitMinutes: 700,
+      unplacedMinutes: 700,
+    });
+    expect(
+      placeTimeSpent(game, playtime, entries(['2024-03-01', 400], ['2025-06-01', 200])),
+    ).toEqual({
+      timeSpent: { minutes: 1000, byYear: { '2024': 400, '2025': 200, '2026': 400 } },
+      steam: true,
+      entryLimitMinutes: 700,
+      unplacedMinutes: 100,
+    });
+  });
+
+  it('places the rise of months that span two years with entries too', () => {
+    expect(
+      placeTimeSpent(
+        { timeSpentMinutes: 150, finishedAt: null },
+        snapshots(['2025-11', 100], ['2026-01', 150]),
+        entries(['2025-12-15', 120]),
+      ),
+    ).toMatchObject({
+      timeSpent: { minutes: 150, byYear: { '2025': 120 } },
+      entryLimitMinutes: 150,
+      unplacedMinutes: 30,
+    });
+  });
+
+  it('never places more than the room the rises leave, oldest day first', () => {
+    expect(
+      placeTimeSpent(
+        { timeSpentMinutes: 300, finishedAt: null },
+        snapshots(['2026-01', 100], ['2026-02', 200]),
+        entries(['2025-03-01', 150], ['2024-03-01', 120]),
+      ),
+    ).toEqual({
+      timeSpent: { minutes: 300, byYear: { '2024': 120, '2025': 80, '2026': 100 } },
+      steam: true,
+      entryLimitMinutes: 200,
+      unplacedMinutes: 0,
+    });
+  });
+
+  it('lets the entries place the whole total when the snapshots rise by more than it', () => {
+    expect(
+      placeTimeSpent(
+        { timeSpentMinutes: 30, finishedAt: '2026-04-01' },
+        snapshots(['2026-01', 10], ['2026-02', 50]),
+        entries(['2025-01-01', 20]),
+      ),
+    ).toMatchObject({
+      timeSpent: { minutes: 30, byYear: { '2025': 20, '2026': 10 } },
+      entryLimitMinutes: 30,
+      unplacedMinutes: 10,
+    });
+  });
+
+  it('places the entries with the given year function', () => {
+    expect(
+      itemTimeSpent(
+        { timeSpentMinutes: null, finishedAt: null },
+        [],
+        entries(['2026-11-30', 30], ['2026-12-01', 45]),
+        wrappedYearOfDate,
+      ),
+    ).toEqual({ minutes: 75, byYear: { '2026': 30, '2027': 45 } });
   });
 });
 

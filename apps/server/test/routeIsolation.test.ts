@@ -34,6 +34,7 @@ function kindOf(key: string): Kind | undefined {
 function payloadFor(method: string, path: string): unknown {
   if (method === 'GET' || method === 'DELETE') return undefined;
   if (path.endsWith('/rewatches')) return { date: '2026-03-03' };
+  if (path.includes('/time-entries')) return { date: '2026-03-03', minutes: 30 };
   if (path.endsWith('/images/:kind')) return { url: 'https://image.tmdb.org/t/p/original/x.jpg' };
   if (path === '/api/seasons/:id/episodes') return { op: 'mark', keys: ['s1e1'], date: null };
   if (path === '/api/series/:id/season-ordering') return { episodeGroup: null };

@@ -157,6 +157,7 @@ export function input(overrides: Partial<SiteInput> = {}): SiteInput {
     seasonEpisodes: [],
     episodeWatches: [],
     playtime: [],
+    timeEntries: [],
     ...overrides,
   };
 }

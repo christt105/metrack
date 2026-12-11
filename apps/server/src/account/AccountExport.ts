@@ -5,6 +5,7 @@ import type {
   Movie,
   PublicPage,
   ReleaseAlert,
+  TimeEntry,
   Season,
   Series,
   UnlinkedTitle,
@@ -48,6 +49,8 @@ export interface AccountExport {
   /** Steam lifetime playtime of each game as last seen in each month, the last one of a month being its closing total. */
   playtimeSnapshots: PlaytimeSnapshot[];
   books: Book[];
+  /** The minutes logged on games and books, one entry per item and day. */
+  timeEntries: TimeEntry[];
   /** The episodes watched in each series that has a per-episode record; series without one are not listed. */
   episodeWatches: ExportedEpisodeWatches[];
   unlinkedTitles: UnlinkedTitle[];
