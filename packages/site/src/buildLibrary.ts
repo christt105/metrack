@@ -1,8 +1,7 @@
 import {
   finishDates,
-  gameTimeSpent,
   hasAllAchievements,
-  manualTimeSpent,
+  itemTimeSpent,
   movieTimeSpent,
   seasonTimeSpent,
   type Artwork,
@@ -14,6 +13,7 @@ import {
   Series,
   Tracking,
   Videogame,
+  type TimeEntry,
   type WrappedPlaytime,
 } from '@metrack/domain';
 import type { EpisodeWatchesOfSeries } from './EpisodeWatchesOfSeries.js';
@@ -147,7 +147,11 @@ function achievementsOf(game: Videogame): PublicEntry['achievements'] {
   return unlocked !== null && total !== null && total > 0 ? { unlocked, total } : null;
 }
 
-function gameEntry(game: Videogame, playtime: readonly WrappedPlaytime[]): PublicEntry {
+function gameEntry(
+  game: Videogame,
+  playtime: readonly WrappedPlaytime[],
+  entries: readonly TimeEntry[],
+): PublicEntry {
   return {
     ...NOTHING,
     ...tracked(game, game),
@@ -157,7 +161,7 @@ function gameEntry(game: Videogame, playtime: readonly WrappedPlaytime[]): Publi
     parentId: game.parentId,
     slug: game.slug,
     status: game.status,
-    timeSpent: gameTimeSpent(game, playtime),
+    timeSpent: itemTimeSpent(game, playtime, entries),
     achievements: achievementsOf(game),
     allAchievements: hasAllAchievements(game),
     releaseDate: game.releaseDate,
@@ -172,7 +176,7 @@ function gameEntry(game: Videogame, playtime: readonly WrappedPlaytime[]): Publi
   };
 }
 
-function bookEntry(book: Book): PublicEntry {
+function bookEntry(book: Book, entries: readonly TimeEntry[]): PublicEntry {
   return {
     ...NOTHING,
     ...tracked(book, { cover: book.cover, banner: null }),
@@ -181,7 +185,7 @@ function bookEntry(book: Book): PublicEntry {
     title: book.title,
     slug: book.slug,
     status: book.status,
-    timeSpent: manualTimeSpent(book),
+    timeSpent: itemTimeSpent(book, [], entries),
     releaseDate: book.releaseDate,
     overview: book.overview,
     genres: book.genres,
@@ -209,6 +213,13 @@ export function buildLibrary(input: SiteInput, messages: SiteMessages = es): Lib
     if (list) list.push(snapshot);
     else playtimeByGame.set(snapshot.videogameId, [snapshot]);
   }
+  const entriesByItem = new Map<string, TimeEntry[]>();
+  for (const entry of input.timeEntries) {
+    const key = `${entry.kind}:${entry.itemId}`;
+    const list = entriesByItem.get(key);
+    if (list) list.push(entry);
+    else entriesByItem.set(key, [entry]);
+  }
   const seasons = input.seasons
     .filter((season) => !season.pendingReview)
     .sort((a, b) => a.number - b.number || a.id - b.id)
@@ -235,7 +246,15 @@ export function buildLibrary(input: SiteInput, messages: SiteMessages = es): Lib
     seasons,
     videogames: input.videogames
       .filter((game) => !game.pendingReview)
-      .map((game) => gameEntry(game, playtimeByGame.get(game.id) ?? [])),
-    books: input.books.filter((book) => !book.pendingReview).map(bookEntry),
+      .map((game) =>
+        gameEntry(
+          game,
+          playtimeByGame.get(game.id) ?? [],
+          entriesByItem.get(`videogame:${game.id}`) ?? [],
+        ),
+      ),
+    books: input.books
+      .filter((book) => !book.pendingReview)
+      .map((book) => bookEntry(book, entriesByItem.get(`book:${book.id}`) ?? [])),
   };
 }

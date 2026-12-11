@@ -10,6 +10,7 @@ import { SqliteSeriesRepository } from '../src/storage/sqlite/SqliteSeriesReposi
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
 import { SqliteEpisodeWatchRepository } from '../src/storage/sqlite/SqliteEpisodeWatchRepository.js';
 import { SqliteSteamLibraryRepository } from '../src/storage/sqlite/SqliteSteamLibraryRepository.js';
+import { SqliteTimeEntryRepository } from '../src/storage/sqlite/SqliteTimeEntryRepository.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { WrappedService } from '../src/wrapped/WrappedService.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
@@ -39,6 +40,7 @@ beforeEach(async () => {
           seasonEpisodes: new SqliteSeasonEpisodesRepository(db),
           episodeWatches: new SqliteEpisodeWatchRepository(db, userScope),
           steamLibrary: new SqliteSteamLibraryRepository(db),
+          timeEntries: new SqliteTimeEntryRepository(db, userScope),
         },
         userScope,
         null,

@@ -220,6 +220,7 @@ const siteSources = {
   seasonEpisodes: repositories.seasonEpisodes,
   episodeWatches: repositories.episodeWatches,
   steamLibrary: repositories.steamLibrary,
+  timeEntries: repositories.timeEntries,
 };
 
 const { config: syncConfig, missing: syncMissing } = loadSyncConfig(process.env);

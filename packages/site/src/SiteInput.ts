@@ -6,6 +6,7 @@ import type {
   Season,
   SeasonEpisodes,
   Series,
+  TimeEntry,
   Videogame,
   WrappedPlaytime,
 } from '@metrack/domain';
@@ -25,4 +26,6 @@ export interface SiteInput {
   episodeWatches: EpisodeWatchesOfSeries[];
   /** The monthly Steam playtime snapshots of the games, which place their hours by year. */
   playtime: WrappedPlaytime[];
+  /** The time entries of the games and books, which place their hours by year; never shown one by one. */
+  timeEntries: TimeEntry[];
 }
