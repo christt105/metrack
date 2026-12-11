@@ -81,7 +81,7 @@ beforeEach(async () => {
   );
 });
 
-const call = (method: 'GET' | 'PUT' | 'DELETE' | 'PATCH', url: string, payload?: object) =>
+const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH', url: string, payload?: object) =>
   api.app.inject({ method, url, payload });
 
 async function movie(): Promise<number> {

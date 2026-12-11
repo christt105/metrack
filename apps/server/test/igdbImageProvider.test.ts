@@ -59,7 +59,7 @@ describe('IgdbImageProvider', () => {
     expect(await provider.candidates(game(null), 'cover')).toEqual([]);
     expect(client.images).not.toHaveBeenCalled();
     expect(await provider.candidates(game(5), 'cover')).toEqual([]);
-    expect(provider.supports('book', 'cover')).toBe(false);
+    expect(provider.supports('book')).toBe(false);
     const book = { type: 'book', entity: { id: 1, ...emptyBook() } } as const;
     expect(await provider.candidates(book, 'cover')).toEqual([]);
   });
