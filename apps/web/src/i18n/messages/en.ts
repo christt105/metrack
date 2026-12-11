@@ -94,6 +94,10 @@ export const en = {
     passNotFound: 'That pass no longer exists.',
     restartSameDay:
       'This season was already started over today, or something was watched after it was, so this cannot be done now.',
+    timeLimitExceeded: (left: string) => `That is more than there is left to place (${left}).`,
+    timeLimitNone: 'There is nothing left to place on this game.',
+    timeEntries:
+      'This has dated time entries, so the total follows them. Edit the entries instead.',
   },
   list: {
     searchPlaceholder: 'Search titles',
@@ -147,6 +151,8 @@ export const en = {
     pendingHelp:
       'While checked, this entry stays off the RSS feed and the public page. Uncheck it to publish.',
     hoursInvalid: 'Type the hours as 12.5 or 12:30 (at most 100000).',
+    hoursFromEntries:
+      'The total follows the dated time entries. Edit them on the page of this title.',
     noChanges: 'No changes',
     changes: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
     barLabel: 'Unsaved changes',
@@ -780,6 +786,29 @@ export const en = {
     automatic: 'Automatic',
     spanish: 'Español',
     english: 'English',
+  },
+  timeEntries: {
+    title: 'Time spent',
+    total: (text: string) => `Total ${text}`,
+    noTotal: 'No time recorded yet.',
+    add: 'Add time',
+    day: 'Day',
+    hours: 'Time (1.5, 1:30 or 1h 30m)',
+    invalid: 'Type the time as 1.5, 1:30 or 1h 30m, more than zero.',
+    overLimit: (left: string) => `At most ${left} can be added here.`,
+    save: 'Save',
+    entries: 'Entries',
+    empty: 'No entries yet.',
+    edit: 'Edit',
+    editEntry: (date: string) => `Edit the entry of ${date}`,
+    deleteEntry: (date: string) => `Delete the entry of ${date}`,
+    deleteConfirm: (date: string) => `Delete the time entry of ${date}?`,
+    left: (text: string) => `${text} left to place`,
+    nothingLeft: 'Nothing left to place',
+    steamHint:
+      'Steam already counts this total. Entries only place hours Steam counted before it started tracking this game, so they cannot add up to more than what is left.',
+    entriesHint: 'The total is the sum of the entries.',
+    saved: 'Time saved',
   },
   steam: {
     title: 'Steam',

@@ -62,3 +62,18 @@ test('searches the fake provider and adds its result to the library', async ({ p
   await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
   await expect(libraryLink(page, 'El faro de papel')).toBeVisible();
 });
+
+test('records time on a game by day and sees it in the total', async ({ page }, info) => {
+  await signIn(page, writeUser(info.project.name, info.retry));
+  await libraryLink(page, GAME).click();
+  await page.getByRole('button', { name: 'Añadir tiempo', exact: true }).click();
+  await page.getByRole('textbox', { name: /^Tiempo/ }).fill('1h 30m');
+  await page
+    .locator('[data-test="time-entry-form"]')
+    .getByRole('button', { name: 'Añadir tiempo', exact: true })
+    .click();
+  await expect(page.locator('[data-test="time-total"]')).toHaveText('Total 1 h 30 min');
+  await expect(page.locator('[data-test="time-entry"]')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Editar detalles' }).click();
+  await expect(page.getByRole('textbox', { name: 'Horas dedicadas' })).toBeDisabled();
+});

@@ -7,6 +7,7 @@ import type {
   SeasonEpisodesResponse,
   SeasonEpisodesUpdateResponse,
   SeriesDetail,
+  TimeEntriesResponse,
   UnmatchedEpisode,
   VideogameDetail,
 } from '@metrack/domain';
@@ -22,6 +23,7 @@ import ReviewPanel from '../components/ReviewPanel.vue';
 import SeasonEpisodes from '../components/SeasonEpisodes.vue';
 import SeasonOwnHistory from '../components/SeasonOwnHistory.vue';
 import SteamAchievements from '../components/SteamAchievements.vue';
+import TimeSpentSection from '../components/TimeSpentSection.vue';
 import SkipFiller from '../components/SkipFiller.vue';
 import RestartSeries from '../components/RestartSeries.vue';
 import SeasonList from '../components/SeasonList.vue';
@@ -76,6 +78,10 @@ const sourceLabel = computed(() => {
   if (props.collection === 'books') return messages.detail.viewOnOpenLibrary;
   return messages.detail.viewOnTmdb;
 });
+const timeCollection = computed(() =>
+  props.collection === 'games' || props.collection === 'books' ? props.collection : null,
+);
+const hasTimeEntries = ref(false);
 const seasonUnmatched = ref<UnmatchedEpisode[]>([]);
 
 const unmatchedSource = computed(() => {
@@ -119,6 +125,13 @@ async function load(): Promise<void> {
   }
 }
 
+function onTimeEntries(answer: TimeEntriesResponse): void {
+  hasTimeEntries.value = answer.entries.length > 0;
+  if (detail.value && 'timeSpentMinutes' in detail.value) {
+    detail.value.timeSpentMinutes = answer.totalMinutes;
+  }
+}
+
 function setFollowing(value: boolean): void {
   if (detail.value && 'follow' in detail.value) detail.value.follow = value;
 }
@@ -156,6 +169,7 @@ watch(
     detail.value = null;
     error.value = null;
     hasCatalog.value = null;
+    hasTimeEntries.value = false;
     void load();
   },
   { immediate: true },
@@ -200,6 +214,7 @@ watch(
           :collection="collection"
           :detail="detail"
           :episode-mode="hasCatalog === true"
+          :hours-locked="hasTimeEntries"
           @saved="onSaved"
         />
         <RouterLink :to="`/${collection}/${detail.id}/edit`" class="button">
@@ -220,6 +235,13 @@ watch(
         <ReviewPanel :collection="collection" :detail="detail" @saved="onSaved" />
       </template>
     </DetailHero>
+
+    <TimeSpentSection
+      v-if="timeCollection"
+      :id="detail.id"
+      :collection="timeCollection"
+      @changed="onTimeEntries"
+    />
 
     <GameDlcList
       v-if="game && game.dlcs.length > 0"

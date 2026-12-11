@@ -330,4 +330,37 @@ describe('MediaEditView', () => {
       expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     });
   });
+
+  describe('time spent', () => {
+    const game = { ...movie, id: 8, parentId: null, parent: null, dlcs: [], timeSpentMinutes: 90 };
+    const entry = { id: 1, kind: 'videogame', itemId: 8, date: '2024-05-01', minutes: 90 };
+    const answer = (entries: unknown[]) => ({ entries, totalMinutes: 90, unplacedMinutes: null });
+
+    it('locks the hours field and points to the entries when the game has some', async () => {
+      const { wrapper } = await open(
+        {
+          library: { getDetail: vi.fn().mockResolvedValue(game) },
+          timeEntries: { list: vi.fn().mockResolvedValue(answer([entry])) },
+        },
+        '/games/8/edit',
+        '/games/8',
+      );
+      const field = wrapper.get('#field-timeSpentMinutes');
+      expect(field.attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('follows the dated time entries');
+    });
+
+    it('keeps the hours field free without entries', async () => {
+      const { wrapper } = await open(
+        {
+          library: { getDetail: vi.fn().mockResolvedValue(game) },
+          timeEntries: { list: vi.fn().mockResolvedValue(answer([])) },
+        },
+        '/games/8/edit',
+        '/games/8',
+      );
+      expect(wrapper.get('#field-timeSpentMinutes').attributes('disabled')).toBeUndefined();
+      expect(wrapper.text()).not.toContain('follows the dated time entries');
+    });
+  });
 });

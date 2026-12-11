@@ -11,6 +11,7 @@ import { SteamApi } from './areas/SteamApi';
 import { AccountApi } from './areas/AccountApi';
 import { AdminApi } from './areas/AdminApi';
 import { WrappedApi } from './areas/WrappedApi';
+import { TimeEntriesApi } from './areas/TimeEntriesApi';
 
 /**
  * Typed access to the private editing API. The fetch function is injected so tests can fake the network.
@@ -28,6 +29,7 @@ export class ApiClient {
   readonly account: AccountApi;
   readonly admin: AdminApi;
   readonly wrapped: WrappedApi;
+  readonly timeEntries: TimeEntriesApi;
 
   constructor(
     fetchFn: typeof fetch = (...args) => fetch(...args),
@@ -47,5 +49,6 @@ export class ApiClient {
     this.account = new AccountApi(transport);
     this.admin = new AdminApi(transport);
     this.wrapped = new WrappedApi(transport);
+    this.timeEntries = new TimeEntriesApi(transport);
   }
 }
