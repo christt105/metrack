@@ -3,6 +3,7 @@ import type { Movie } from '../Movie.js';
 import type { Season } from '../Season.js';
 import type { SeasonEpisodes } from '../SeasonEpisodes.js';
 import type { Series } from '../Series.js';
+import type { TimeEntry } from '../timeSpent/TimeEntry.js';
 import type { Videogame } from '../Videogame.js';
 import type { WrappedPlaytime } from './WrappedPlaytime.js';
 import type { WrappedSeriesWatches } from './WrappedSeriesWatches.js';
@@ -19,4 +20,6 @@ export interface WrappedInput {
   episodeWatches: readonly WrappedSeriesWatches[];
   /** The monthly Steam playtime snapshots of the user's games. */
   playtime: readonly WrappedPlaytime[];
+  /** The time entries of the user's games and books. */
+  timeEntries: readonly TimeEntry[];
 }

@@ -1,7 +1,7 @@
 import type { WrappedTypeTime } from './WrappedTypeTime.js';
 
 /**
- * Time spent in a period. `books` are the minutes typed in for books finished in it. `games` are the Steam minutes played in it, null when the snapshots do not cover the period (see `WrappedGameHours`). `minutes` adds them all up.
+ * Time spent in a period. `books` are the minutes of books placed in it: their time entries of days in it, plus the rest of the books finished in it. `games` are the minutes of games placed in it, null when no game has any (see `WrappedGameHours`). `minutes` adds them all up.
  */
 export interface WrappedTime {
   minutes: number;

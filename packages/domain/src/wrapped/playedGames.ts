@@ -5,7 +5,7 @@ import { gameItem } from './itemRefs.js';
 import type { WrappedPeriod } from './WrappedPeriod.js';
 
 /**
- * The games played in the period: Steam last saw them played in it, they have a pass started or finished in it, an achievement unlocked in it or playtime in it. `perGame` is the playtime in the period, null when unknown.
+ * The games played in the period: Steam last saw them played in it, they have a pass started or finished in it, an achievement unlocked in it or playtime in it. `perGame` is the playtime placed in the period (see `gamePeriodMinutes`), null when unknown.
  */
 export function playedGames(
   facts: WrappedFacts,

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeWrapped, wrappedPeriodOf, type WrappedPlaytime } from '../../src/index.js';
+import {
+  computeWrapped,
+  wrappedPeriodOf,
+  type TimeEntry,
+  type WrappedPlaytime,
+} from '../../src/index.js';
 import { game, library } from './fixtures.js';
 
 const period = wrappedPeriodOf(2026);
@@ -71,7 +76,7 @@ describe('computeWrapped games', () => {
     });
   });
 
-  it('subtracts the snapshots around the period when both months have them', () => {
+  it('places only the rises of the snapshots, never the first one of a game', () => {
     const playtime: WrappedPlaytime[] = [
       { videogameId: 1, month: '2025-11', minutes: 5800 },
       { videogameId: 1, month: '2026-11', minutes: 6000 },
@@ -80,17 +85,17 @@ describe('computeWrapped games', () => {
       { videogameId: 3, month: '2026-11', minutes: 9000 },
     ];
     const summary = computeWrapped(library({ videogames: steamLibrary, playtime }), period);
-    expect(summary.games.hours).toEqual({ periodMinutes: 1100, lifetimeMinutes: 6900 });
-    expect(summary.time.games).toBe(1100);
-    expect(summary.time.minutes).toBe(1100);
+    expect(summary.games.hours).toEqual({ periodMinutes: 200, lifetimeMinutes: 6900 });
+    expect(summary.time.games).toBe(200);
+    expect(summary.time.minutes).toBe(200);
     expect(summary.games.gameOfYear).toEqual({
-      item: expect.objectContaining({ id: 2 }),
+      item: expect.objectContaining({ id: 1 }),
       reason: 'periodHours',
-      minutes: 900,
+      minutes: 200,
     });
     expect(summary.games.played.map((entry) => [entry.item.id, entry.periodMinutes])).toEqual([
-      [2, 900],
       [1, 200],
+      [2, 0],
     ]);
   });
 
@@ -110,7 +115,7 @@ describe('computeWrapped games', () => {
     expect(summary.games.hours.periodMinutes).toBe(300);
   });
 
-  it('does not cover the period with only one of the two months', () => {
+  it('does not count the lifetime of a game imported in the period as played in it', () => {
     const summary = computeWrapped(
       library({
         videogames: steamLibrary,
@@ -119,6 +124,79 @@ describe('computeWrapped games', () => {
       period,
     );
     expect(summary.games.hours.periodMinutes).toBeNull();
+    expect(summary.time.games).toBeNull();
+  });
+
+  it('counts the period from the rises after its first snapshot, without the month before it', () => {
+    const playtime: WrappedPlaytime[] = [
+      { videogameId: 1, month: '2026-12', minutes: 6000 },
+      { videogameId: 1, month: '2027-01', minutes: 6300 },
+      { videogameId: 1, month: '2027-11', minutes: 6500 },
+      { videogameId: 1, month: '2027-12', minutes: 6600 },
+      { videogameId: 2, month: '2027-03', minutes: 900 },
+      { videogameId: 2, month: '2027-04', minutes: 1000 },
+    ];
+    const videogames = [
+      game(1, { lastPlayedAt: '2027-12-20T20:00:00Z', timeSpentMinutes: 6600 }),
+      game(2, { lastPlayedAt: '2027-04-10T20:00:00Z', timeSpentMinutes: 1000 }),
+    ];
+    const summary = computeWrapped(library({ videogames, playtime }), wrappedPeriodOf(2027));
+    expect(summary.games.played.map((entry) => [entry.item.id, entry.periodMinutes])).toEqual([
+      [1, 500],
+      [2, 100],
+    ]);
+    expect(summary.time.games).toBe(600);
+    expect(
+      computeWrapped(library({ videogames, playtime }), wrappedPeriodOf(2028)).time.games,
+    ).toBe(100);
+  });
+
+  it('places the time entries of a game by the summary year of their day', () => {
+    const videogames = [game(6, { title: 'Switch game', timeSpentMinutes: 300 })];
+    const timeEntries: TimeEntry[] = [
+      { id: 1, kind: 'videogame', itemId: 6, date: '2025-12-20', minutes: 120 },
+      { id: 2, kind: 'videogame', itemId: 6, date: '2026-11-30', minutes: 60 },
+      { id: 3, kind: 'videogame', itemId: 6, date: '2026-12-01', minutes: 120 },
+      { id: 4, kind: 'book', itemId: 6, date: '2026-05-01', minutes: 999 },
+    ];
+    const summary = computeWrapped(library({ videogames, timeEntries }), period);
+    expect(summary.games.playedCount).toBe(1);
+    expect(summary.games.hours.periodMinutes).toBe(180);
+    expect(summary.time.games).toBe(180);
+    expect(summary.time.books).toBe(0);
+    expect(summary.games.gameOfYear).toMatchObject({ reason: 'periodHours', minutes: 180 });
+    expect(
+      computeWrapped(library({ videogames, timeEntries }), wrappedPeriodOf(2027)).time.games,
+    ).toBe(120);
+  });
+
+  it('places the time entries of a Steam game only in what the rises leave', () => {
+    const videogames = [game(1, { lastPlayedAt: '2027-03-01T20:00:00Z', timeSpentMinutes: 1100 })];
+    const playtime: WrappedPlaytime[] = [
+      { videogameId: 1, month: '2026-12', minutes: 1000 },
+      { videogameId: 1, month: '2027-03', minutes: 1100 },
+    ];
+    const timeEntries: TimeEntry[] = [
+      { id: 1, kind: 'videogame', itemId: 1, date: '2025-06-01', minutes: 300 },
+      { id: 2, kind: 'videogame', itemId: 1, date: '2026-12-10', minutes: 200 },
+    ];
+    const input = library({ videogames, playtime, timeEntries });
+    expect(computeWrapped(input, wrappedPeriodOf(2027)).time.games).toBe(300);
+    expect(computeWrapped(input, wrappedPeriodOf(2025)).time.games).toBe(300);
+    expect(computeWrapped(input, period).time.games).toBeNull();
+  });
+
+  it('never puts the rest of a game total in the year it finished', () => {
+    const summary = computeWrapped(
+      library({
+        videogames: [
+          game(1, { status: 'completed', finishedAt: '2026-05-01', timeSpentMinutes: 6000 }),
+        ],
+      }),
+      period,
+    );
+    expect(summary.games.hours).toEqual({ periodMinutes: null, lifetimeMinutes: 6000 });
+    expect(summary.time.games).toBeNull();
   });
 
   it('counts started and finished game passes', () => {
