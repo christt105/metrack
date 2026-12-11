@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   averageRuntime,
+  gameTimeSpent,
   manualTimeSpent,
   movieTimeSpent,
   seasonEpisodeViewings,
@@ -75,6 +76,111 @@ describe('manualTimeSpent', () => {
     expect(
       manualTimeSpent({ timeSpentMinutes: 30, finishedAt: '2026-12-01' }, wrappedYearOfDate),
     ).toEqual({ minutes: 30, byYear: { '2027': 30 } });
+  });
+});
+
+describe('gameTimeSpent', () => {
+  const snapshots = (...pairs: [string, number][]) =>
+    pairs.map(([month, minutes]) => ({ month, minutes }));
+
+  it('is manualTimeSpent without snapshots or with a single one', () => {
+    for (const finishedAt of ['2025-06-01', null]) {
+      const game = { timeSpentMinutes: 300, finishedAt };
+      expect(gameTimeSpent(game, [])).toEqual(manualTimeSpent(game));
+      expect(gameTimeSpent(game, snapshots(['2026-11', 300]))).toEqual(manualTimeSpent(game));
+    }
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: null, finishedAt: null },
+        snapshots(['2026-11', 9], ['2026-12', 20]),
+      ),
+    ).toBeNull();
+  });
+
+  it('places each rise in the year it was played and the time before the first snapshot nowhere for an unfinished game', () => {
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 200, finishedAt: null },
+        snapshots(['2026-12', 200], ['2026-10', 100], ['2026-11', 160]),
+      ),
+    ).toEqual({ minutes: 200, byYear: { '2026': 100 } });
+  });
+
+  it('places a rise over missing months when they fall in one year', () => {
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 160, finishedAt: null },
+        snapshots(['2026-03', 100], ['2026-07', 160]),
+      ),
+    ).toEqual({ minutes: 160, byYear: { '2026': 60 } });
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 150, finishedAt: null },
+        snapshots(['2025-12', 100], ['2026-03', 150]),
+      ),
+    ).toEqual({ minutes: 150, byYear: { '2026': 50 } });
+  });
+
+  it('leaves a rise whose months span two years to the finish year', () => {
+    const playtime = snapshots(['2025-11', 100], ['2026-01', 150]);
+    expect(gameTimeSpent({ timeSpentMinutes: 150, finishedAt: null }, playtime)).toEqual({
+      minutes: 150,
+      byYear: {},
+    });
+    expect(gameTimeSpent({ timeSpentMinutes: 150, finishedAt: '2024-05-01' }, playtime)).toEqual({
+      minutes: 150,
+      byYear: { '2024': 150 },
+    });
+  });
+
+  it('splits monthly snapshots across the year boundary', () => {
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 190, finishedAt: null },
+        snapshots(['2025-11', 100], ['2025-12', 130], ['2026-01', 190]),
+      ),
+    ).toEqual({ minutes: 190, byYear: { '2025': 30, '2026': 60 } });
+  });
+
+  it('never places a drop, and counts a later rise only above the highest snapshot', () => {
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 120, finishedAt: null },
+        snapshots(['2026-01', 100], ['2026-02', 50], ['2026-03', 120]),
+      ),
+    ).toEqual({ minutes: 120, byYear: { '2026': 20 } });
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 100, finishedAt: null },
+        snapshots(['2026-01', 100], ['2026-02', 50], ['2026-03', 80]),
+      ),
+    ).toEqual({ minutes: 100, byYear: {} });
+  });
+
+  it('keeps the time before the snapshots and typed by hand in the finish year of a finished game', () => {
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 360, finishedAt: '2025-06-01' },
+        snapshots(['2025-11', 200], ['2025-12', 240], ['2026-02', 300]),
+      ),
+    ).toEqual({ minutes: 360, byYear: { '2025': 300, '2026': 60 } });
+  });
+
+  it('is manualTimeSpent when the snapshots rise by more than the stored minutes', () => {
+    const game = { timeSpentMinutes: 30, finishedAt: '2026-04-01' };
+    expect(gameTimeSpent(game, snapshots(['2026-01', 10], ['2026-02', 50]))).toEqual(
+      manualTimeSpent(game),
+    );
+  });
+
+  it('places the months with the given year function', () => {
+    expect(
+      gameTimeSpent(
+        { timeSpentMinutes: 150, finishedAt: null },
+        snapshots(['2026-10', 60], ['2026-11', 100], ['2026-12', 150]),
+        wrappedYearOfDate,
+      ),
+    ).toEqual({ minutes: 150, byYear: { '2026': 40, '2027': 50 } });
   });
 });
 

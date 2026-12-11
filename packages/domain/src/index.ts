@@ -288,6 +288,7 @@ export { tallyTimeSpent } from './timeSpent/tallyTimeSpent.js';
 export { sumTimeSpent } from './timeSpent/sumTimeSpent.js';
 export { movieTimeSpent } from './timeSpent/movieTimeSpent.js';
 export { manualTimeSpent } from './timeSpent/manualTimeSpent.js';
+export { gameTimeSpent } from './timeSpent/gameTimeSpent.js';
 export { seasonTimeSpent } from './timeSpent/seasonTimeSpent.js';
 export { averageRuntime } from './timeSpent/averageRuntime.js';
 export { yearOfDate } from './timeSpent/yearOfDate.js';
