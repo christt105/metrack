@@ -188,6 +188,7 @@ export function library(overrides: Partial<WrappedInput> = {}): WrappedInput {
     seasonEpisodes: [],
     episodeWatches: [],
     playtime: [],
+    timeEntries: [],
     ...overrides,
   };
 }

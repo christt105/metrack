@@ -9,6 +9,6 @@ import type { WrappedPeriod } from './WrappedPeriod.js';
 export function datedInPeriod(facts: WrappedFacts, period: WrappedPeriod): number {
   return datedCount(
     calendarThings(facts, period),
-    playedGames(facts, period, gamePeriodMinutes(facts.playtime, period)),
+    playedGames(facts, period, gamePeriodMinutes(facts.gameTimes, period)),
   );
 }

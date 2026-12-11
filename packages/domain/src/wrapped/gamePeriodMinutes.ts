@@ -1,32 +1,18 @@
+import type { TimeSpent } from '../timeSpent/TimeSpent.js';
 import type { WrappedPeriod } from './WrappedPeriod.js';
-import type { WrappedPlaytime } from './WrappedPlaytime.js';
-
-function previousMonth(month: string): string {
-  const year = Number(month.slice(0, 4));
-  const number = Number(month.slice(5, 7));
-  return number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, '0')}`;
-}
 
 /**
- * The Steam minutes played in the period per game: the snapshot of the period's last month minus the one of the month before the period. Null unless the user has snapshots for both months. Snapshots are only kept for games with playtime, so a game missing from a covered month had none then.
+ * The minutes played in the period per game, from each game's minutes placed by summary year (see `wrappedGameTime`); games with none placed in it are left out. Null when no game has minutes placed in the period, so the period's playtime is unknown rather than zero.
  */
 export function gamePeriodMinutes(
-  playtime: readonly WrappedPlaytime[],
+  gameTimes: ReadonlyMap<number, TimeSpent | null>,
   period: WrappedPeriod,
 ): Map<number, number> | null {
-  const before = previousMonth(period.start.slice(0, 7));
-  const last = period.end.slice(0, 7);
-  const atStart = new Map<number, number>();
-  const atEnd = new Map<number, number>();
-  for (const snapshot of playtime) {
-    if (snapshot.month === before) atStart.set(snapshot.videogameId, snapshot.minutes);
-    if (snapshot.month === last) atEnd.set(snapshot.videogameId, snapshot.minutes);
-  }
-  if (atStart.size === 0 || atEnd.size === 0) return null;
+  const year = String(period.year);
   const minutes = new Map<number, number>();
-  for (const [videogameId, end] of atEnd) {
-    const played = end - (atStart.get(videogameId) ?? 0);
+  for (const [videogameId, time] of gameTimes) {
+    const played = time?.byYear[year] ?? 0;
     if (played > 0) minutes.set(videogameId, played);
   }
-  return minutes;
+  return minutes.size === 0 ? null : minutes;
 }

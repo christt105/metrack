@@ -53,6 +53,7 @@ beforeEach(async () => {
       'DELETE FROM public_render',
       'DELETE FROM api_token',
       'DELETE FROM videogame_playtime_snapshot',
+      'DELETE FROM time_entry',
       'DELETE FROM movie_entry',
       'DELETE FROM movie',
       'DELETE FROM user_setting',
@@ -125,8 +126,9 @@ describe('GET /api/wrapped/:year', () => {
   it('reads the library once, then serves the stored summary with a single read', async () => {
     await get('/api/wrapped/2026');
     const cold = reads.filter(notAuth);
-    expect(cold.filter((sql) => sql.startsWith('SELECT'))).toHaveLength(9);
-    expect(cold).toHaveLength(11);
+    expect(cold.filter((sql) => sql.startsWith('SELECT'))).toHaveLength(10);
+    expect(cold.filter((sql) => sql.includes('time_entry'))).toHaveLength(1);
+    expect(cold).toHaveLength(12);
     expect(await stored()).toEqual(['wrapped-2026.json@dev']);
     reads = [];
     const hit = await get('/api/wrapped/2026');
@@ -146,6 +148,32 @@ describe('GET /api/wrapped/:year', () => {
     expect(write.status).toBe(200);
     const summary = (await (await get('/api/wrapped/2026')).json()) as WrappedSummary;
     expect(summary.first?.item.rating).toBe(5);
+  });
+
+  it('places the time entries of a book and the rises of a game after a write', async () => {
+    await get('/api/wrapped/2026');
+    await DB.batch(
+      (
+        [
+          ['2025-11', 300],
+          ['2026-05', 420],
+        ] as const
+      ).map(([month, minutes]) =>
+        DB.prepare(
+          'INSERT INTO videogame_playtime_snapshot (user_id, videogame_id, month, minutes, recorded_at) VALUES (1, 1, ?, ?, ?)',
+        ).bind(month, minutes, `${month}-28T03:00:00.000Z`),
+      ),
+    );
+    const write = await app.request(`${BASE}/api/books/1/time-entries`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ date: '2026-03-01', minutes: 45 }),
+    });
+    expect(write.status).toBe(201);
+    const summary = (await (await get('/api/wrapped/2026')).json()) as WrappedSummary;
+    expect(summary.time.books).toBe(45);
+    expect(summary.time.games).toBe(120);
+    expect(summary.games.hours).toEqual({ periodMinutes: 120, lifetimeMinutes: 600 });
   });
 
   it('drops the rows another build stored for the same key', async () => {

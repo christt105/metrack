@@ -27,6 +27,9 @@ export function wrappedYears(
     const year = wrappedYearOfDate(date);
     if (year !== null) candidates.add(Number(year));
   }
+  for (const time of facts.gameTimes.values()) {
+    for (const year of Object.keys(time?.byYear ?? {})) candidates.add(Number(year));
+  }
   return [...candidates]
     .filter((year) => isWrappedAvailable(year, today))
     .filter((year) => datedInPeriod(facts, wrappedPeriodOf(year)) > 0)

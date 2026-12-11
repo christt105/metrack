@@ -161,7 +161,7 @@ describe('a public page', () => {
     expect(html.slice(html.indexOf('data-stats-year="2026"'))).toContain('10,0 h');
   });
 
-  it('places the time entries of a game by year on a miss, with one more statement', async () => {
+  it('places the time entries of a game by year on a miss, reading them for the page and the summary years', async () => {
     reads = [];
     await get('/u/test/stats');
     const before = reads.length;
@@ -185,7 +185,7 @@ describe('a public page', () => {
     const html = await (await get('/u/test/stats')).text();
     expect(reads.length).toBeLessThanOrEqual(50);
     expect(reads.length).toBeLessThanOrEqual(before);
-    expect(reads.filter((sql) => sql.includes('time_entry'))).toHaveLength(1);
+    expect(reads.filter((sql) => sql.includes('time_entry'))).toHaveLength(2);
     expect(html.slice(0, html.indexOf('data-stats-year="2026"'))).toContain('10,0 h');
     expect(html.slice(html.indexOf('data-stats-year="2026"'))).toContain('6,0 h');
   });

@@ -35,7 +35,7 @@ export function computeWrapped(
 ): WrappedSummary {
   const facts = collectWrappedFacts(input, options);
   const things = calendarThings(facts, period);
-  const perGame = gamePeriodMinutes(facts.playtime, period);
+  const perGame = gamePeriodMinutes(facts.gameTimes, period);
   const played = playedGames(facts, period, perGame);
   const runs = seasonRuns(facts, period);
   const dated = datedCount(things, played);

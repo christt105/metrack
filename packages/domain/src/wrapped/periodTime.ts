@@ -1,4 +1,3 @@
-import { manualTimeSpent } from '../timeSpent/manualTimeSpent.js';
 import { movieTimeSpent } from '../timeSpent/movieTimeSpent.js';
 import { seasonTimeSpent } from '../timeSpent/seasonTimeSpent.js';
 import { finishedIn } from './finishedIn.js';
@@ -20,10 +19,8 @@ export function periodTime(facts: WrappedFacts, period: WrappedPeriod): WrappedT
   const episodes = sum(
     facts.seasonTimes.map((input) => seasonTimeSpent(input, wrappedYearOfDate)?.byYear[year]),
   );
-  const books = sum(
-    facts.bookList.map((book) => manualTimeSpent(book, wrappedYearOfDate)?.byYear[year]),
-  );
-  const perGame = gamePeriodMinutes(facts.playtime, period);
+  const books = sum(facts.bookTimes.map((time) => time?.byYear[year]));
+  const perGame = gamePeriodMinutes(facts.gameTimes, period);
   const games = perGame === null ? null : sum([...perGame.values()]);
   return {
     minutes: movies + episodes + books + (games ?? 0),

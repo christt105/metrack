@@ -47,7 +47,7 @@ function gameOfYear(
     : null;
 }
 
-/** The game cards of a period from the games played in it. `covered` tells whether their period playtime is known. */
+/** The game cards of a period from the games played in it. `covered` tells whether their period playtime is known (see `WrappedGameHours`). */
 export function gameCards(
   facts: WrappedFacts,
   period: WrappedPeriod,

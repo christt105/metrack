@@ -1,7 +1,7 @@
 import type { WrappedTypeTime } from '../WrappedTypeTime.js';
 
 /**
- * Hours of the period by type. `games` are the Steam minutes played in the period, null when the snapshots do not cover it; `lifetimeGames` are the lifetime minutes of the games played, which never count in `minutes` and are only shown as lifetime. `missingRuntime` is how many movie viewings and episodes had no running time.
+ * Hours of the period by type. `games` are the minutes of games placed in the period, null when no game has any (see `WrappedGameHours`); `lifetimeGames` are the lifetime minutes of the games played, which never count in `minutes` and are only shown as lifetime. `missingRuntime` is how many movie viewings and episodes had no running time.
  */
 export interface WrappedTimeCard {
   kind: 'time';
