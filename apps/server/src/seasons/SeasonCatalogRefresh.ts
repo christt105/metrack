@@ -17,7 +17,7 @@ export const CATALOG_REFRESH_RETRY_MS = 24 * 60 * 60 * 1000;
  * season. Each due series costs one TMDB request for its details, which say when it is checked next (a day later
  * while it is active, 30 days otherwise, see `catalogRefreshDueAt`) and give its next episode, stored on the series
  * as the release watcher stores it unless some user follows another episode ordering of it. Then every tracked
- * regular season with a complete catalog that `needsCatalogRefresh` picks is fetched again through
+ * regular season with a complete catalog that TMDB still lists and `needsCatalogRefresh` picks is fetched again through
  * `SeasonCatalogUpdater`, as a user who has the season, the same way opening it does; seasons of an episode group are
  * left to the staleness rule of opening them. A batch stops at its caps: a series whose seasons do not all fit is
  * not marked as checked and is taken up again by the next batch, which skips the seasons fetched moments ago.
@@ -64,12 +64,7 @@ export class SeasonCatalogRefresh {
       try {
         airing = await this.deps.source.airing(candidate.tmdbId);
       } catch (error) {
-        this.fail(candidate, error);
-        await this.deps.store.markChecked(
-          candidate.seriesId,
-          now.toISOString(),
-          new Date(now.getTime() + CATALOG_REFRESH_RETRY_MS).toISOString(),
-        );
+        await this.retryLater(candidate, error, now);
         stopped = true;
         break;
       }
@@ -82,7 +77,7 @@ export class SeasonCatalogRefresh {
           break;
         }
       } catch (error) {
-        this.fail(candidate, error);
+        await this.retryLater(candidate, error, now);
         stopped = true;
         break;
       }
@@ -105,7 +100,9 @@ export class SeasonCatalogRefresh {
         continue;
       }
       const providerNumber = season.tmdbSeasonNumber ?? season.number;
-      const listed = airing.seasons.find((s) => s.number === providerNumber)?.episodeCount ?? null;
+      const provided = airing.seasons.find((s) => s.number === providerNumber);
+      if (!provided) continue;
+      const listed = provided.episodeCount;
       const providerEpisodeCount = listed !== null && listed > 0 ? listed : null;
       const due = needsCatalogRefresh(
         {
@@ -158,9 +155,28 @@ export class SeasonCatalogRefresh {
     return { finished: true, budget, refetched };
   }
 
-  private fail(candidate: CatalogRefreshCandidate, error: unknown): void {
+  /**
+   * Logs why the batch stopped at a series and leaves it for `CATALOG_REFRESH_RETRY_MS`, so a series that keeps
+   * failing does not hold up the ones due after it.
+   */
+  private async retryLater(
+    candidate: CatalogRefreshCandidate,
+    error: unknown,
+    now: Date,
+  ): Promise<void> {
     this.deps.logger.error(
       `season catalog refresh stopped at series ${candidate.seriesId}: ${error instanceof Error ? error.message : String(error)}`,
     );
+    try {
+      await this.deps.store.markChecked(
+        candidate.seriesId,
+        now.toISOString(),
+        new Date(now.getTime() + CATALOG_REFRESH_RETRY_MS).toISOString(),
+      );
+    } catch (markError) {
+      this.deps.logger.error(
+        `season catalog refresh could not postpone series ${candidate.seriesId}: ${markError instanceof Error ? markError.message : String(markError)}`,
+      );
+    }
   }
 }

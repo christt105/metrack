@@ -448,6 +448,46 @@ describe.each(backends)('$name season catalog refresh', (backend) => {
     expect(await refresh().runCatchUp(LIMITS)).toEqual({ processed: 1, more: false });
   });
 
+  it('postpones a series whose refresh fails so the next ones are not held up', async () => {
+    const broken = await addSeries(24);
+    await addSeason(broken, 1, weekly(2));
+    const fine = await addSeries(25);
+    await addSeason(fine, 1, weekly(2));
+    details(24, { seasons: [[1, 2]] });
+    details(25, { seasons: [[1, 2]] });
+    const store = repos.catalogRefresh;
+    const listSeasons = store.listSeasons.bind(store);
+    store.listSeasons = async (seriesId) => {
+      if (seriesId === broken) throw new Error('storage failed');
+      return listSeasons(seriesId);
+    };
+
+    expect(await refresh().runCatchUp(LIMITS)).toEqual({ processed: 0, more: true });
+    expect(errors).toHaveLength(1);
+    expect((await seriesRow(broken))?.catalog_refresh_at).toBe(
+      new Date(NOW.getTime() + DAY_MS).toISOString(),
+    );
+    expect(await refresh().runCatchUp(LIMITS)).toEqual({ processed: 1, more: false });
+    expect((await seriesRow(fine))?.catalog_refresh_at).not.toBeNull();
+  });
+
+  it('leaves a season TMDB no longer lists alone instead of failing to fetch it on every batch', async () => {
+    const seriesId = await addSeries(26);
+    const gone = await addSeason(seriesId, 1, [episode(1, '2015-01-01'), episode(2, null)]);
+    const airing = await addSeason(seriesId, 2, weekly(2));
+    details(26, { next: { season: 2, episode: 3, airDate: '2027-01-01' }, seasons: [[2, 3]] });
+    seasonAnswer(26, 2, weekly(3));
+
+    expect(await refresh().runCatchUp({ series: 5, requests: 21 })).toEqual({
+      processed: 1,
+      more: false,
+    });
+    expect(requested).toEqual(['/3/tv/26', '/3/tv/26/season/2']);
+    expect((await catalogOf(gone)).episodes).toHaveLength(2);
+    expect((await catalogOf(airing)).episodes).toHaveLength(3);
+    expect((await seriesRow(seriesId))?.catalog_refresh_at).not.toBeNull();
+  });
+
   it('keeps the stored catalog when TMDB cannot answer for the season', async () => {
     const seriesId = await addSeries(23);
     const seasonId = await addSeason(seriesId, 1, weekly(2));
