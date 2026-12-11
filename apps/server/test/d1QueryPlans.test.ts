@@ -201,6 +201,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   );
   await owner.steamLibrary.snapshots(1);
   await owner.steamLibrary.monthSnapshots(1, '2026-12');
+  await owner.steamLibrary.gameSnapshots(1, game.id);
   await owner.steamLibrary.achievementsBacklog('2026-12-01T00:00:00.000Z', 5);
   await owner.steamLibrary.dueUsers('2026-12-01T00:00:00.000Z', 1);
   await owner.steamLibrary.markRefreshed(1, '2026-12-01T00:00:00.000Z');
@@ -208,6 +209,12 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.books.findByOpenLibraryId('OL1M');
   await owner.books.findByIsbn('1');
   await owner.books.list();
+  await owner.timeEntries.add('book', book.id, '2026-01-01', 30);
+  await owner.timeEntries.add('videogame', game.id, '2026-01-01', 30);
+  const [entry] = await owner.timeEntries.listFor('book', book.id);
+  await owner.timeEntries.update({ ...entry!, date: '2026-01-02' });
+  await owner.timeEntries.list();
+  await owner.timeEntries.delete(entry!);
 
   const item = await owner.unlinked.create({
     mediaType: 'movie',

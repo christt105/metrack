@@ -3,6 +3,7 @@ import { achievementsCandidateFromRow } from '../mapping/achievementsCandidateFr
 import {
   ACHIEVEMENTS_BACKLOG_SQL,
   DUE_USERS_SQL,
+  GAME_SNAPSHOTS_SQL,
   LIST_SNAPSHOTS_SQL,
   MARK_REFRESHED_SQL,
   MONTH_SNAPSHOTS_SQL,
@@ -31,6 +32,10 @@ export class D1SteamLibraryRepository implements SteamLibraryRepository {
 
   async snapshots(userId: number): Promise<PlaytimeSnapshot[]> {
     return (await queryAll(this.db, LIST_SNAPSHOTS_SQL, userId)).map(snapshotFromRow);
+  }
+
+  async gameSnapshots(userId: number, videogameId: number): Promise<PlaytimeSnapshot[]> {
+    return (await queryAll(this.db, GAME_SNAPSHOTS_SQL, userId, videogameId)).map(snapshotFromRow);
   }
 
   async monthSnapshots(userId: number, month: string): Promise<Map<number, number>> {

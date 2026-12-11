@@ -56,6 +56,7 @@ import { SqliteAccountRepository } from '../../src/storage/sqlite/SqliteAccountR
 import { InviteService } from '../../src/invites/InviteService.js';
 import { SqliteInviteRepository } from '../../src/storage/sqlite/SqliteInviteRepository.js';
 import { SqliteSteamLibraryRepository } from '../../src/storage/sqlite/SqliteSteamLibraryRepository.js';
+import { SqliteTimeEntryRepository } from '../../src/storage/sqlite/SqliteTimeEntryRepository.js';
 import { SqliteApiTokenRepository } from '../../src/storage/sqlite/SqliteApiTokenRepository.js';
 import { SqliteHandAddedCatalogRepository } from '../../src/storage/sqlite/SqliteHandAddedCatalogRepository.js';
 import { WatchlistService } from '../../src/alerts/WatchlistService.js';
@@ -222,6 +223,7 @@ export async function createTestApi(
           seasons,
           videogames,
           steamLibrary: new SqliteSteamLibraryRepository(db),
+          timeEntries: new SqliteTimeEntryRepository(db, scope),
           books,
           episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
           unlinked,

@@ -22,6 +22,7 @@ import type { SeasonRepository } from './SeasonRepository.js';
 import type { SessionRepository } from './SessionRepository.js';
 import type { SeriesRepository } from './SeriesRepository.js';
 import type { SteamLibraryRepository } from './SteamLibraryRepository.js';
+import type { TimeEntryRepository } from './TimeEntryRepository.js';
 import type { TransactionRunner } from './TransactionRunner.js';
 import type { UnlinkedTitleRepository } from './UnlinkedTitleRepository.js';
 import type { UserRepository } from './UserRepository.js';
@@ -37,6 +38,7 @@ export interface Repositories {
   books: BookRepository;
   gameArtwork: GameArtworkRepository;
   steamLibrary: SteamLibraryRepository;
+  timeEntries: TimeEntryRepository;
   movieRuntimes: MovieRuntimeRepository;
   movieDates: MovieDateRepository;
   releaseDateAlerts: ReleaseDateAlertRepository;

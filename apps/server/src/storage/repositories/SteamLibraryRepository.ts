@@ -14,6 +14,8 @@ export interface SteamLibraryRepository {
    */
   apply(userId: number, updates: readonly SteamLibraryUpdate[], at: string): Promise<void>;
   snapshots(userId: number): Promise<PlaytimeSnapshot[]>;
+  /** The snapshots of one game of `userId`, oldest month first. */
+  gameSnapshots(userId: number, videogameId: number): Promise<PlaytimeSnapshot[]>;
   /** The minutes stored for `userId` in `month` (`YYYY-MM`), by game id, in one query. */
   monthSnapshots(userId: number, month: string): Promise<Map<number, number>>;
   /** Up to `limit` users with a Steam id never refreshed or last refreshed before `before`, oldest first. */

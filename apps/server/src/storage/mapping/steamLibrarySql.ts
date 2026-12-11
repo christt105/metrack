@@ -13,6 +13,9 @@ export const UPSERT_SNAPSHOT_SQL = `INSERT INTO videogame_playtime_snapshot (use
 export const LIST_SNAPSHOTS_SQL = `SELECT videogame_id, month, minutes, recorded_at FROM videogame_playtime_snapshot
   WHERE user_id = ? ORDER BY videogame_id, month`;
 
+export const GAME_SNAPSHOTS_SQL = `SELECT videogame_id, month, minutes, recorded_at FROM videogame_playtime_snapshot
+  WHERE user_id = ? AND videogame_id = ? ORDER BY month`;
+
 export const MONTH_SNAPSHOTS_SQL = `SELECT videogame_id, minutes FROM videogame_playtime_snapshot
   WHERE user_id = ? AND month = ?`;
 
