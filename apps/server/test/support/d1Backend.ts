@@ -43,9 +43,18 @@ export function createD1Backend(): StorageBackend {
           )
           .all()
       ).results.map((row) => String(row.name));
+      const populated = (
+        await db
+          .prepare(
+            `SELECT ${tables.map((name, index) => `EXISTS (SELECT 1 FROM "${name}") AS t${index}`).join(', ')}`,
+          )
+          .all()
+      ).results[0]!;
       await db.batch([
         db.prepare('PRAGMA defer_foreign_keys = true'),
-        ...tables.map((name) => db.prepare(`DELETE FROM "${name}"`)),
+        ...tables
+          .filter((name, index) => name === 'user' || populated[`t${index}`] === 1)
+          .map((name) => db.prepare(`DELETE FROM "${name}"`)),
         db.prepare(D1_OWNER),
       ]);
       return new D1Harness(db);
