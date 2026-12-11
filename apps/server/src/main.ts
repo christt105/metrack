@@ -214,6 +214,7 @@ const siteSources = {
   books,
   seasonEpisodes: repositories.seasonEpisodes,
   episodeWatches: repositories.episodeWatches,
+  steamLibrary: repositories.steamLibrary,
 };
 
 const { config: syncConfig, missing: syncMissing } = loadSyncConfig(process.env);
@@ -413,11 +414,7 @@ const app = buildApp({
     trustForwardedHeaders: true,
     contactEmail: config.contactEmail,
   },
-  wrapped: new WrappedService(
-    { ...siteSources, steamLibrary: repositories.steamLibrary },
-    scope,
-    null,
-  ),
+  wrapped: new WrappedService(siteSources, scope, null),
   watch: {
     watchlist: new WatchlistService(edit.editor, movies, series, seasons),
     alerts: releaseAlerts,

@@ -52,6 +52,7 @@ export function createWorkerApp(
     books,
     seasonEpisodes: repositories.seasonEpisodes,
     episodeWatches: repositories.episodeWatches,
+    steamLibrary: repositories.steamLibrary,
   };
   return buildApp({
     appVersion: config.appVersion,
@@ -110,7 +111,7 @@ export function createWorkerApp(
     },
     contentVersions,
     wrapped: new WrappedService(
-      { ...siteSources, steamLibrary: repositories.steamLibrary },
+      siteSources,
       scope,
       new D1WrappedCache(env.DB, config.appVersion, now),
       now,
