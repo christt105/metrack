@@ -17,6 +17,7 @@ export interface TmdbReleaseResponse {
     air_date?: string;
     name?: string | null;
   } | null;
+  last_episode_to_air?: { air_date?: string | null } | null;
   'watch/providers'?: {
     results?: Record<
       string,

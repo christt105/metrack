@@ -81,29 +81,20 @@ describe('needsCatalogRefresh', () => {
     expect(needsCatalogRefresh({ ...aired, holdsNextEpisode: true }, NOW)).toBe(true);
   });
 
-  it('fetches again while an episode has no date or a date after today', () => {
-    expect(
-      needsCatalogRefresh(
-        { ...aired, episodes: [...aired.episodes, episode(3, null)], providerEpisodeCount: 3 },
-        NOW,
-      ),
-    ).toBe(true);
-    expect(
-      needsCatalogRefresh(
-        {
-          ...aired,
-          episodes: [...aired.episodes, episode(3, '2026-12-12')],
-          providerEpisodeCount: 3,
-        },
-        NOW,
-      ),
-    ).toBe(true);
-    expect(
-      needsCatalogRefresh(
-        { ...aired, episodes: [...aired.episodes, episode(3, TODAY)], providerEpisodeCount: 3 },
-        NOW,
-      ),
-    ).toBe(false);
+  it('fetches again while an episode has no date or had not aired when the catalog was fetched', () => {
+    const withThird = (airDate: string | null, fetchedAt = aired.fetchedAt) => ({
+      ...aired,
+      fetchedAt,
+      episodes: [...aired.episodes, episode(3, airDate)],
+      providerEpisodeCount: 3,
+    });
+    expect(needsCatalogRefresh(withThird(null), NOW)).toBe(true);
+    expect(needsCatalogRefresh(withThird('2027-01-09'), NOW)).toBe(true);
+    expect(needsCatalogRefresh(withThird('2026-12-05'), NOW)).toBe(true);
+    expect(needsCatalogRefresh(withThird('2026-12-01'), NOW)).toBe(false);
+    expect(needsCatalogRefresh(withThird('2026-12-05', '2026-12-06T08:00:00.000Z'), NOW)).toBe(
+      false,
+    );
   });
 
   it('never fetches a catalog fetched in the last 12 hours', () => {

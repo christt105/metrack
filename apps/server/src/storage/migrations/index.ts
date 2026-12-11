@@ -47,6 +47,7 @@ import { seasonCatalogAttemptMigration } from './0045-season-catalog-attempt.js'
 import { catalogVersionMigration } from './0046-catalog-version.js';
 import { movieReleaseDatesMigration } from './0047-movie-release-dates.js';
 import { reviewAlertsMigration } from './0048-review-alerts.js';
+import { catalogRefreshMigration } from './0049-catalog-refresh.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -97,4 +98,5 @@ export const migrations: readonly Migration[] = [
   catalogVersionMigration,
   movieReleaseDatesMigration,
   reviewAlertsMigration,
+  catalogRefreshMigration,
 ];

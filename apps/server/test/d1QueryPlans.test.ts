@@ -142,6 +142,14 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     [{ userId: 1, seriesId: series.id, watched: {}, skipped: [] }],
     2,
   );
+  await owner.catalogRefresh.listDue('2000-01-01', 5);
+  await owner.catalogRefresh.listSeasons(series.id);
+  await owner.catalogRefresh.markChecked(series.id, 'now', 'later', {
+    seasonNumber: 1,
+    episodeNumber: 2,
+    airDate: '2027-01-01',
+    name: null,
+  });
   await owner.movieRuntimes.listMissing(5);
   await owner.movieRuntimes.set(1, 100);
   await owner.seasonFiller.replaceForOrdering(series.id, null, [
@@ -381,6 +389,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT s\.id AS season_id, s\.series_id, s\.number/,
     scan: /^SCAN s/,
     why: 'season catalog backfill candidates, a tick job over the shared seasons',
+  },
+  {
+    sql: /^SELECT sr\.id AS series_id, sr\.tmdb_id, EXISTS/,
+    scan: /^SCAN sr/,
+    why: 'the background catalog refresh picks the series due, one row per series, once per batch',
   },
   {
     sql: /^SELECT id, tmdb_id FROM movie WHERE runtime IS NULL/,

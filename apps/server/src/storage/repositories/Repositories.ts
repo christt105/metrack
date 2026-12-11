@@ -15,6 +15,7 @@ import type { ReleaseDateAlertRepository } from './ReleaseDateAlertRepository.js
 import type { ReleaseAlertRepository } from './ReleaseAlertRepository.js';
 import type { EpisodeWatchRepository } from './EpisodeWatchRepository.js';
 import type { SeasonCatalogBackfillRepository } from './SeasonCatalogBackfillRepository.js';
+import type { CatalogRefreshRepository } from './CatalogRefreshRepository.js';
 import type { SeasonEpisodesRepository } from './SeasonEpisodesRepository.js';
 import type { SeasonFillerRepository } from './SeasonFillerRepository.js';
 import type { SeasonRepository } from './SeasonRepository.js';
@@ -41,6 +42,7 @@ export interface Repositories {
   releaseDateAlerts: ReleaseDateAlertRepository;
   seasonEpisodes: SeasonEpisodesRepository;
   seasonCatalogBackfill: SeasonCatalogBackfillRepository;
+  catalogRefresh: CatalogRefreshRepository;
   seasonFiller: SeasonFillerRepository;
   episodeWatches: EpisodeWatchRepository;
   unlinked: UnlinkedTitleRepository;

@@ -8,6 +8,7 @@ export const CATALOG_BOOKKEEPING_COLUMNS: ReadonlySet<string> = new Set([
   'metadata_hash',
   'next_episode_checked_at',
   'artwork_pending',
+  'catalog_refresh_at',
 ]);
 
 export const SELECT_CATALOG_VERSION_SQL = 'SELECT version FROM catalog_version WHERE id = 1';
