@@ -207,6 +207,9 @@ export const es: Messages = {
     viewOnOpenLibrary: 'Ver en Open Library',
     seasonOf: 'Temporada de',
     noSeasons: 'Aún no hay temporadas.',
+    sectionDlcs: 'DLC',
+    dlcOf: 'DLC de',
+    gameTypes: { dlc: 'DLC', expansion: 'Expansión' },
     openLink: 'Abrir',
   },
   unmatched: {
@@ -352,6 +355,14 @@ export const es: Messages = {
     imagesHint: 'Elige o sube la portada y el banner',
     metadata: 'Metadatos',
     dangerZone: 'Zona de peligro',
+    baseGame: 'Juego base',
+    baseGameHint: 'Enlaza este DLC o expansión con el juego al que pertenece',
+    baseGameLinked: (title: string) => `DLC de ${title}.`,
+    baseGameNone: 'No está enlazado a ningún juego.',
+    baseGameHasDlcs: 'Este juego tiene DLC propios, así que no puede ser un DLC.',
+    baseGameSearch: 'Busca en tus juegos',
+    baseGameNoResults: 'Ningún juego de tu biblioteca coincide.',
+    baseGameUnlink: 'Quitar enlace',
     delete: (title: string) => `Eliminar ${title}…`,
     deleteWarning: (series: boolean) =>
       series
@@ -824,6 +835,7 @@ export const es: Messages = {
         'Steam dice que los detalles de tus juegos son privados, así que no se pueden listar los logros.',
       unavailable: 'Steam no ha respondido, inténtalo más tarde.',
       none: 'Este juego no tiene logros',
+      baseSection: 'Juego base',
       unknown: 'Sin comprobar',
       refresh: 'Actualizar logros',
       refreshAll: 'Actualizar los logros de todos mis juegos',

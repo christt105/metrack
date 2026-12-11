@@ -34,7 +34,15 @@ async function targetOf(
     }
     case 'videogame': {
       const game = await sources.videogames.get(id);
-      return game && { review: game.review, pendingReview: game.pendingReview, videogames: [game] };
+      if (!game) return undefined;
+      const parent =
+        game.parentId === null ? undefined : await sources.videogames.get(game.parentId);
+      const relatives = parent ? [parent] : await sources.videogames.listDlcs(game.id);
+      return {
+        review: game.review,
+        pendingReview: game.pendingReview,
+        videogames: [game, ...relatives],
+      };
     }
     case 'book': {
       const book = await sources.books.get(id);
@@ -59,7 +67,7 @@ function byId<T extends { id: number }>(...lists: T[][]): T[] {
 
 /**
  * The library of one item page: the item, what its page links to (the seasons of a series, the series
- * of a season, the items its review links to by file name) and nothing else, so the page renders the same
+ * of a season, the base game of a DLC or the DLC of a game, the items its review links to by file name) and nothing else, so the page renders the same
  * as from the whole library without reading it. Null when the user has no such item or it is pending review.
  */
 export async function loadItemLibrary(

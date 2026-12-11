@@ -146,6 +146,7 @@ export class MediaEditor {
     }
     if (Object.keys(changes).length === 0)
       return this.describe(collection, await this.require(collection, id));
+    await kind.checkChanges?.(id, changes);
 
     const edits: Record<string, unknown> = {};
     const others: Record<string, unknown> = {};

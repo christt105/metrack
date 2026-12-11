@@ -1,6 +1,8 @@
 /** One achievement of a game for the signed-in user, in the language of the request. */
 export interface SteamAchievement {
   apiName: string;
+  /** Steam's achievement group: 0 for the base game, another number for the achievements of a DLC. */
+  groupId: number;
   name: string;
   /** Null for a hidden achievement that is still locked: Steam does not reveal what it asks for. */
   description: string | null;

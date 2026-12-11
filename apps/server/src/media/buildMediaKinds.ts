@@ -1,8 +1,10 @@
 import {
   hasAllAchievements,
+  parentLinkProblem,
   sumTimeSpent,
   type Book,
   type Collection,
+  type GameRelative,
   type MediaSummary,
   type Movie,
   type Season,
@@ -55,6 +57,39 @@ function trackingOf(
     finishedAt: t.finishedAt,
     pendingReview: t.pendingReview,
   };
+}
+
+function relativeOf(game: Videogame): GameRelative {
+  return {
+    id: game.id,
+    title: game.title,
+    steamAppId: game.steamAppId,
+    cover: game.cover,
+    releaseDate: game.releaseDate,
+    gameType: game.gameType,
+    status: game.status,
+    rating: game.rating,
+    pendingReview: game.pendingReview,
+    achievementsUnlocked: game.achievementsUnlocked,
+    achievementsTotal: game.achievementsTotal,
+  };
+}
+
+const PARENT_PROBLEMS = {
+  missing: 'The base game is not in the library',
+  self: 'A game cannot be a DLC of itself',
+  nested: 'The base game is a DLC itself',
+  has_dlcs: 'A game with DLC of its own cannot be a DLC',
+} as const;
+
+async function checkParent(
+  games: MediaKindSources['videogames'],
+  game: { id: number; parentId: number | null },
+  hasDlcs: boolean,
+): Promise<void> {
+  if (game.parentId === null) return;
+  const problem = parentLinkProblem(game, await games.get(game.parentId), hasDlcs);
+  if (problem) throw ApiError.badRequest('invalid_parent', PARENT_PROBLEMS[problem]);
 }
 
 function isWatching(t: Tracking & { wantsRewatch?: boolean }): boolean {
@@ -200,6 +235,26 @@ export function buildMediaKinds(
       metadataFields: ['title', 'releaseDate', 'overview', 'genres', 'developer', 'platforms'],
       imageKinds: ['cover', 'banner'],
       defaults: () => ({ ...emptyVideogame() }),
+      checkReferences: async (values) => {
+        const parentId = values.parentId === undefined ? null : (values.parentId as number | null);
+        await checkParent(sources.videogames, { id: 0, parentId }, false);
+      },
+      checkChanges: async (id, changes) => {
+        if (!('parentId' in changes) || changes.parentId === null) return;
+        const dlcs = await sources.videogames.listDlcs(id);
+        await checkParent(
+          sources.videogames,
+          { id, parentId: changes.parentId as number },
+          dlcs.length > 0,
+        );
+      },
+      extend: async (entity) => {
+        const game = entity as Videogame;
+        const parent =
+          game.parentId === null ? undefined : await sources.videogames.get(game.parentId);
+        const dlcs = game.parentId === null ? await sources.videogames.listDlcs(game.id) : [];
+        return { parent: parent ? relativeOf(parent) : null, dlcs: dlcs.map(relativeOf) };
+      },
       summarize: (entity) => {
         const g = entity as Videogame;
         return {

@@ -16,7 +16,7 @@ function job(answer: CatchUpBatch) {
 const ROUTES = [
   ['season-catalogs', 'seasonCatalogs', 2],
   ['steam-library', 'steamLibrary', undefined],
-  ['steam-achievements', 'steamAchievements', 5],
+  ['steam-achievements', 'steamAchievements', 4],
 ] as const;
 
 describe.each(ROUTES)('POST /api/connector/maintenance/%s', (path, key, cap) => {

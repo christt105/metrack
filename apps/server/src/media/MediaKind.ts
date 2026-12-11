@@ -19,6 +19,8 @@ export interface MediaKind {
   summarize(entity: MediaEntity, context: SummaryContext): MediaSummary;
   /** Rejects values that reference records that do not exist. Runs before an entity is created. */
   checkReferences?(values: Record<string, unknown>): Promise<void>;
+  /** Rejects the changes a patch would write to an entity when they break a rule of the collection. */
+  checkChanges?(id: number, changes: Record<string, unknown>): Promise<void>;
   /** Extra properties the detail response carries on top of the entity. */
   extend?(entity: MediaEntity): Promise<Record<string, unknown>>;
 }

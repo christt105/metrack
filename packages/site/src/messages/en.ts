@@ -83,6 +83,8 @@ export const en: SiteMessages = {
     rewatches: 'Rewatches:',
     seasons: 'Seasons',
     series: 'Series',
+    dlcs: 'DLC',
+    baseGame: 'Base game',
     synopsis: 'Synopsis',
     banner: 'Banner',
   },

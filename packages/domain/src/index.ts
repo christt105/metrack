@@ -79,6 +79,11 @@ export type { SeasonEpisodesUpdateResponse } from './api/SeasonEpisodesUpdateRes
 export type { SeasonEpisodeItem } from './api/SeasonEpisodeItem.js';
 export type { SeasonEpisodesResponse } from './api/SeasonEpisodesResponse.js';
 export type { Videogame } from './Videogame.js';
+export type { GameType } from './GameType.js';
+export type { AchievementGroup } from './dlc/AchievementGroup.js';
+export type { DlcCandidate } from './dlc/DlcCandidate.js';
+export { matchAchievementGroups } from './dlc/matchAchievementGroups.js';
+export { parentLinkProblem } from './dlc/parentLinkProblem.js';
 export type { Book } from './Book.js';
 export type { UnlinkedTitle } from './UnlinkedTitle.js';
 export type { SeasonSource } from './SeasonSource.js';
@@ -149,6 +154,9 @@ export type { SteamAchievementsResponse } from './api/SteamAchievementsResponse.
 export type { SteamAchievement } from './api/SteamAchievement.js';
 export type { SteamAchievementsState } from './api/SteamAchievementsState.js';
 export type { SteamAchievementsDetail } from './api/SteamAchievementsDetail.js';
+export type { SteamAchievementSection } from './api/SteamAchievementSection.js';
+export type { GameRelative } from './api/GameRelative.js';
+export type { VideogameDetail } from './api/VideogameDetail.js';
 export { hasAllAchievements } from './hasAllAchievements.js';
 export { LANGUAGES } from './settings/LANGUAGES.js';
 export type { EditableSetting } from './settings/EditableSetting.js';

@@ -4,11 +4,12 @@ import type { SteamSchemaAchievement } from '../providers/steam/SteamSchemaAchie
 
 /**
  * Joins what a game defines with what the player unlocked. The schema decides which achievements exist and their
- * order; an achievement the player list lacks counts as locked. Unlocked ones come first, the latest unlock first.
+ * order; an achievement the player list lacks counts as locked, and one `groupOf` lacks is the base game's (group 0). Unlocked ones come first, the latest unlock first.
  */
 export function mergeAchievements(
   schema: SteamSchemaAchievement[],
   player: SteamPlayerAchievement[],
+  groupOf: ReadonlyMap<string, number> = new Map(),
 ): SteamAchievement[] {
   const byName = new Map(player.map((entry) => [entry.apiname, entry]));
   const merged = schema.map((definition, order) => {
@@ -20,6 +21,7 @@ export function mergeAchievements(
     const icon = unlocked ? definition.icon : definition.icongray;
     const achievement: SteamAchievement = {
       apiName: definition.name,
+      groupId: groupOf.get(definition.name) ?? 0,
       name: definition.displayName || entry?.name || definition.name,
       description: hidden && !unlocked ? null : description || null,
       hidden,

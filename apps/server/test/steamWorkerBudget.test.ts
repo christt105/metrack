@@ -68,6 +68,20 @@ async function network(input: string | URL | Request, init?: RequestInit): Promi
       },
     });
   }
+  if (url.endsWith('/GetGameAchievements/v1/')) {
+    return Response.json({
+      response: {
+        achievements: [
+          { internal_name: 'A', groupid: 0 },
+          { internal_name: 'B', groupid: 1 },
+        ],
+        groups: [
+          { groupid: 0, localized_name: '', dlcappid: 0 },
+          { groupid: 1, localized_name: 'Expansion', dlcappid: 0 },
+        ],
+      },
+    });
+  }
   if (url === 'https://id.twitch.tv/oauth2/token') {
     return Response.json({ access_token: 't', expires_in: 3600 });
   }
@@ -375,6 +389,33 @@ describe('Steam achievements against the Workers free plan subrequest limit', ()
     );
   });
 
+  it('keeps a game with a linked DLC within the cost of the game and its DLC', async () => {
+    const answered = (
+      (await rawDb.prepare('SELECT id, steam_appid FROM videogame ORDER BY id').all()).results as {
+        id: number;
+        steam_appid: string | null;
+      }[]
+    ).find((row) => row.steam_appid !== null && Number(row.steam_appid) % 3 === 2);
+    expect(answered).toBeTruthy();
+    await rawDb.batch(
+      [
+        "INSERT INTO videogame (id, igdb_id, title) VALUES (8800, 880000, 'Expansion')",
+        `INSERT INTO videogame_entry (user_id, videogame_id, status, parent_id) VALUES (1, 8800, 'planned', ${answered?.id})`,
+      ].map((sql) => rawDb.prepare(sql)),
+    );
+    const checked = await refresh({ gameId: answered?.id });
+    expect(checked.failed).toBe(0);
+    expect(checked.subrequests).toBeLessThanOrEqual(
+      STEAM_ACHIEVEMENTS_BUDGET.overhead +
+        STEAM_ACHIEVEMENTS_BUDGET.game +
+        STEAM_ACHIEVEMENTS_BUDGET.dlc,
+    );
+    const dlc = await rawDb
+      .prepare('SELECT achievements_total FROM videogame_entry WHERE videogame_id = 8800')
+      .first();
+    expect(dlc?.achievements_total).toBe(1);
+  });
+
   it('checks the whole library in passes that never go over the limit', async () => {
     let asOf: string | undefined;
     const sizes: string[] = [];
@@ -389,7 +430,7 @@ describe('Steam achievements against the Workers free plan subrequest limit', ()
       if (next.remaining === 0) break;
     }
     const total = await rawDb
-      .prepare('SELECT COUNT(*) AS n FROM videogame_entry WHERE user_id = 1')
+      .prepare('SELECT COUNT(*) AS n FROM videogame_entry WHERE user_id = 1 AND parent_id IS NULL')
       .first();
     expect(checked).toBe(Number(total?.n));
     const unchecked = await rawDb

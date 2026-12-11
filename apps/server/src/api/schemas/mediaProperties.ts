@@ -84,6 +84,7 @@ export const MEDIA_PROPERTIES: Record<Collection, Properties> = {
     igdbId: nullableInteger,
     steamAppId: nullableString,
     steamGridDbId: nullableInteger,
+    parentId: nullableInteger,
     title,
     releaseDate: nullableDate,
     overview: nullableString,

@@ -31,7 +31,7 @@ export const ACHIEVEMENTS_BACKLOG_SQL = `SELECT e.user_id, e.videogame_id, v.ste
   JOIN videogame v ON v.id = e.videogame_id
   JOIN user_setting s ON s.user_id = e.user_id
   JOIN user u ON u.id = e.user_id
-  WHERE v.steam_appid IS NOT NULL AND s.steam_id IS NOT NULL AND u.deletion_requested_at IS NULL
+  WHERE v.steam_appid IS NOT NULL AND e.parent_id IS NULL AND s.steam_id IS NOT NULL AND u.deletion_requested_at IS NULL
     AND (
       e.achievements_checked_at IS NULL
       OR e.last_played_at > e.achievements_checked_at

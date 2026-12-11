@@ -9,6 +9,7 @@ import type { ImageStore } from '../images/ImageStore.js';
 import { emptyVideogame } from '../media/emptyEntities.js';
 import type { IgdbClient } from '../providers/igdb/IgdbClient.js';
 import type { IgdbGame } from '../providers/igdb/IgdbGame.js';
+import { igdbGameType } from '../providers/igdb/igdbGameType.js';
 import { igdbImageUrl } from '../providers/igdb/igdbImageUrl.js';
 import { steamArtwork } from '../providers/igdb/steamArtwork.js';
 import type { SteamGridDbClient } from '../providers/steamgriddb/SteamGridDbClient.js';
@@ -43,6 +44,10 @@ function names(items: { name?: string }[] | undefined): string[] {
  * artwork: the official Steam library art when the game is on Steam, else the IGDB cover and first
  * screenshot. With SteamGridDB configured, the game is also linked to its SteamGridDB id so the
  * artwork picker can offer community art. The Steam import adds games with deferred artwork instead.
+ *
+ * A DLC or expansion keeps what IGDB says about it (its kind and base game) and is linked to its base game when the
+ * user has it. Adding a base game by hand also links the DLC of the library IGDB names for it; the Steam import, which
+ * only adds base games and must stay within its subrequest budget, does not look for them.
  */
 export class IgdbGameProvider implements TitleProvider {
   readonly type = 'videogame';
@@ -92,12 +97,14 @@ export class IgdbGameProvider implements TitleProvider {
     const banner =
       (await this.download(steam?.banner, 'banner')) ??
       (await this.download(igdbImageUrl(game.screenshots?.[0]?.url, 'screenshot_huge'), 'banner'));
-    return this.store(igdbId, game, steamAppId, {
+    const ref = await this.store(igdbId, game, steamAppId, {
       cover,
       banner,
       steamGridDbId: steamAppId ? await this.steamGridDbId(steamAppId) : null,
       entry,
     });
+    if (igdbGameType(game) === null) await this.linkDlcs(ref.id, igdbId);
+    return ref;
   }
 
   /**
@@ -119,6 +126,19 @@ export class IgdbGameProvider implements TitleProvider {
     });
     await this.artwork.markPending(ref.id);
     return ref;
+  }
+
+  /** Links to the new base game the DLC of the library IGDB names for it that are not linked to any game yet. */
+  private async linkDlcs(baseId: number, igdbId: number): Promise<void> {
+    for (const dlc of await this.games.listUnlinkedDlcsOf(igdbId)) {
+      if (dlc.id !== baseId) await this.games.update(dlc.id, { parentId: baseId });
+    }
+  }
+
+  private async parentOf(game: IgdbGame): Promise<number | null> {
+    if (igdbGameType(game) === null || !game.parent_game) return null;
+    const parent = await this.games.findByIgdbId(game.parent_game);
+    return parent && parent.parentId === null ? parent.id : null;
   }
 
   private async requireNew(igdbId: number): Promise<void> {
@@ -151,12 +171,16 @@ export class IgdbGameProvider implements TitleProvider {
       platforms?: string[];
     },
   ): Promise<EntityRef> {
+    const gameType = igdbGameType(game);
     const created = await this.games.create({
       ...emptyVideogame(),
       igdbId,
       steamAppId,
       steamGridDbId: artwork.steamGridDbId,
       title: game.name ?? `IGDB ${igdbId}`,
+      gameType,
+      parentIgdbId: gameType === null ? null : (game.parent_game ?? null),
+      parentId: await this.parentOf(game),
       releaseDate: dateOf(game),
       overview: textOf(game.storyline) ?? textOf(game.summary),
       genres: names(game.genres),

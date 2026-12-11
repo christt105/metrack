@@ -8,13 +8,14 @@ import type {
   SeasonEpisodesUpdateResponse,
   SeriesDetail,
   UnmatchedEpisode,
-  Videogame,
+  VideogameDetail,
 } from '@metrack/domain';
 import type { AnyDetail } from '../api/AnyDetail';
 import AppIcon from '../components/AppIcon.vue';
 import DetailHero from '../components/DetailHero.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import FollowToggle from '../components/FollowToggle.vue';
+import GameDlcList from '../components/GameDlcList.vue';
 import ManagePanel from '../components/ManagePanel.vue';
 import QuickActions from '../components/QuickActions.vue';
 import ReviewPanel from '../components/ReviewPanel.vue';
@@ -49,11 +50,15 @@ const series = computed(() =>
   props.collection === 'series' ? (detail.value as SeriesDetail | null) : null,
 );
 const animated = computed(() => series.value !== null && isAnimatedGenres(series.value.genres));
-const steamGame = computed(() =>
-  props.collection === 'games' && detail.value && (detail.value as Videogame).steamAppId
-    ? (detail.value as Videogame)
-    : null,
+const game = computed(() =>
+  props.collection === 'games' ? (detail.value as unknown as VideogameDetail | null) : null,
 );
+const steamGame = computed(() => {
+  const shown = game.value;
+  if (!shown) return null;
+  const base = shown.parentId === null ? shown : shown.parent;
+  return base?.steamAppId ? shown : null;
+});
 const seasonOf = computed(() =>
   props.collection === 'seasons' ? (detail.value as unknown as Season | null) : null,
 );
@@ -172,6 +177,15 @@ watch(
           <AppIcon name="back" :size="18" />
           {{ parent?.title ?? `${messages.detail.seasonOf} #${seasonOf.seriesId}` }}
         </RouterLink>
+        <RouterLink
+          v-else-if="game?.parent"
+          :to="`/games/${game.parent.id}`"
+          class="back"
+          data-test="game-base-link"
+        >
+          <AppIcon name="back" :size="18" />
+          {{ `${messages.detail.dlcOf} ${game.parent.title}` }}
+        </RouterLink>
       </template>
       <template #actions>
         <FollowToggle
@@ -206,6 +220,12 @@ watch(
         <ReviewPanel :collection="collection" :detail="detail" @saved="onSaved" />
       </template>
     </DetailHero>
+
+    <GameDlcList
+      v-if="game && game.dlcs.length > 0"
+      :dlcs="game.dlcs"
+      :title="messages.detail.sectionDlcs"
+    />
 
     <SteamAchievements v-if="steamGame" :game="steamGame" @refreshed="load" />
 

@@ -191,6 +191,8 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.videogames.findByIgdbId(4);
   await owner.videogames.findBySteamAppId('7');
   await owner.videogames.listCatalogSteamGames();
+  await owner.videogames.listDlcs(4);
+  await owner.videogames.listUnlinkedDlcsOf(4);
   await owner.videogames.list();
   await owner.steamLibrary.apply(
     1,
@@ -352,6 +354,9 @@ function emptyBookLike() {
     igdbId: null,
     steamAppId: null,
     steamGridDbId: null,
+    gameType: null,
+    parentIgdbId: null,
+    parentId: null,
     title: 'G',
     releaseDate: null,
     overview: null,

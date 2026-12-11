@@ -10,6 +10,7 @@ import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 
 const STEAM_ID = '76561198012345678';
 const ACHIEVEMENTS = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/';
+const GROUPS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/';
 const UNLOCK = 1_700_000_000;
 
 type Answer = { status: number; body: unknown };
@@ -40,9 +41,13 @@ const answers: Record<string, Answer> = {
 let api: TestApi;
 let calls: URL[];
 let overrides: Record<string, Answer>;
+let groups: Record<string, unknown>;
 
 const network = (async (input: string | URL | Request) => {
   const target = new URL(input instanceof Request ? input.url : input.toString());
+  if (`${target.origin}${target.pathname}` === GROUPS) {
+    return Response.json({ response: groups[target.searchParams.get('appid') ?? ''] ?? {} });
+  }
   if (`${target.origin}${target.pathname}` !== ACHIEVEMENTS)
     return new Response('x', { status: 404 });
   calls.push(target);
@@ -53,6 +58,7 @@ const network = (async (input: string | URL | Request) => {
 beforeEach(async () => {
   calls = [];
   overrides = { ...answers };
+  groups = {};
   api = await createTestApi(network, {
     extend: ({ db, scope }) => {
       const steam = createSteamServices(
@@ -181,5 +187,58 @@ describe('POST /api/steam/achievements', () => {
       payload: {},
     });
     expect(response.statusCode).toBe(501);
+  });
+
+  describe('with the achievements of a DLC in a group of their own', () => {
+    beforeEach(() => {
+      groups['10'] = {
+        achievements: ['A0', 'A1', 'A2', 'A3', 'A4'].map((name, index) => ({
+          internal_name: name,
+          groupid: index < 3 ? 0 : 1,
+        })),
+        groups: [
+          { groupid: 0, localized_name: '', dlcappid: 0 },
+          { groupid: 1, localized_name: 'Sea of Sorrow', dlcappid: 0 },
+        ],
+      };
+      api.db.exec(
+        "INSERT INTO videogame (id, igdb_id, steam_appid, title) VALUES (9, 2009, '4000000', 'Sea of Sorrow')",
+      );
+      api.db.exec(
+        "INSERT INTO videogame_entry (user_id, videogame_id, status, parent_id) VALUES (1, 9, 'planned', 1)",
+      );
+    });
+
+    it('counts only group 0 for the base game and the group for its DLC, which Steam is never asked about', async () => {
+      await link();
+      expect((await post()).json()).toMatchObject({ processed: 6, remaining: 0 });
+      expect(await game(1)).toMatchObject({ achievementsUnlocked: 3, achievementsTotal: 3 });
+      expect(await game(9)).toMatchObject({
+        achievementsUnlocked: 0,
+        achievementsTotal: 2,
+        achievementUnlocks: [],
+      });
+      expect(calls.map((url) => url.searchParams.get('appid'))).not.toContain('4000000');
+      expect(
+        (await api.app.inject({ method: 'GET', url: '/api/media?type=videogame' })).json(),
+      ).toMatchObject({
+        items: expect.arrayContaining([expect.objectContaining({ id: 1, allAchievements: true })]),
+      });
+    });
+
+    it('checks the base game when asked about its DLC', async () => {
+      await link();
+      expect((await post({ gameId: 9 })).json()).toMatchObject({ processed: 1, failed: 0 });
+      expect(calls.map((url) => url.searchParams.get('appid'))).toEqual(['10']);
+      expect(await game(9)).toMatchObject({ achievementsUnlocked: 0, achievementsTotal: 2 });
+    });
+
+    it('gives a linked DLC no achievements when Steam keeps none apart for it', async () => {
+      delete groups['10'];
+      await link();
+      await post({ gameId: 1 });
+      expect(await game(1)).toMatchObject({ achievementsUnlocked: 3, achievementsTotal: 5 });
+      expect(await game(9)).toMatchObject({ achievementsUnlocked: 0, achievementsTotal: 0 });
+    });
   });
 });

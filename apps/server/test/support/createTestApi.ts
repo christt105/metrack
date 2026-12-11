@@ -26,7 +26,7 @@ import { SeasonRefresher } from '../../src/seasons/SeasonRefresher.js';
 import { TmdbSeriesSource } from '../../src/providers/tmdb/TmdbSeriesSource.js';
 import { MigrationRunner } from '../../src/storage/MigrationRunner.js';
 import { migrations } from '../../src/storage/migrations/index.js';
-import { openDatabase } from '../../src/storage/sqlite/openDatabase.js';
+import { openMigratedDatabase } from './openMigratedDatabase.js';
 import { OpenLibraryClient } from '../../src/providers/openlibrary/OpenLibraryClient.js';
 import { SqliteBookRepository } from '../../src/storage/sqlite/SqliteBookRepository.js';
 import type { BookRepository } from '../../src/storage/repositories/BookRepository.js';
@@ -120,9 +120,8 @@ export async function createTestApi(
 ): Promise<TestApi> {
   const scope = options.scope ?? OWNER_SCOPE;
   const dir = mkdtempSync(join(tmpdir(), 'metrack-api-'));
-  const db = openDatabase(join(dir, 'metrack.db'));
+  const db = openMigratedDatabase(join(dir, 'metrack.db'));
   const runner = new MigrationRunner(db, migrations);
-  runner.run();
 
   const movies = new SqliteMovieRepository(db, scope);
   const series = new SqliteSeriesRepository(db, scope);

@@ -71,6 +71,7 @@ describe('SteamAchievements', () => {
     achievements: [
       {
         apiName: 'A',
+        groupId: 0,
         name: 'First',
         description: 'Do it',
         hidden: false,
@@ -80,6 +81,7 @@ describe('SteamAchievements', () => {
       },
       {
         apiName: 'B',
+        groupId: 0,
         name: 'Secret',
         description: null,
         hidden: true,
@@ -88,6 +90,7 @@ describe('SteamAchievements', () => {
         unlockedAt: null,
       },
     ],
+    sections: [{ groupId: 0, name: null, gameId: null, unlocked: 1, total: 2 }],
   };
   const counts = { achievementsUnlocked: 1, achievementsTotal: 2 };
 
@@ -131,7 +134,13 @@ describe('SteamAchievements', () => {
   it('explains a private profile and a failed answer', async () => {
     const steamAchievements = vi
       .fn()
-      .mockResolvedValueOnce({ state: 'private', unlocked: 0, total: 0, achievements: [] })
+      .mockResolvedValueOnce({
+        state: 'private',
+        unlocked: 0,
+        total: 0,
+        achievements: [],
+        sections: [],
+      })
       .mockRejectedValueOnce(new Error('boom'));
     const { wrapper } = await mountWithApi(
       SteamAchievements,
@@ -150,5 +159,36 @@ describe('SteamAchievements', () => {
       { game: game({ achievementsUnlocked: 0, achievementsTotal: 0 }) },
     );
     expect(wrapper.find('[data-test="achievements-toggle"]').exists()).toBe(false);
+  });
+
+  it('splits the list in sections like Steam when the game has DLC achievements', async () => {
+    const steamAchievements = vi.fn().mockResolvedValue({
+      ...detail,
+      achievements: [
+        ...detail.achievements,
+        { ...detail.achievements[0], apiName: 'C', groupId: 1, name: 'Voyager' },
+      ],
+      sections: [
+        { groupId: 0, name: null, gameId: null, unlocked: 1, total: 2 },
+        { groupId: 1, name: 'Sea of Sorrow', gameId: 12, unlocked: 1, total: 1 },
+      ],
+    });
+    const { wrapper } = await mountWithApi(
+      SteamAchievements,
+      { steam: { steamAchievements } },
+      { game: game(counts) },
+    );
+    await flushPromises();
+    const sections = wrapper.findAll('[data-test="achievement-section"]');
+    expect(sections).toHaveLength(2);
+    expect(sections[0]?.find('h3').text()).toBe('Base game');
+    expect(sections[0]?.find('[data-test="achievement-section-progress"]').text()).toBe('1 of 2');
+    expect(sections[0]?.findAll('[data-test="achievement"]')).toHaveLength(2);
+    expect(sections[1]?.find('h3').text()).toBe('Sea of Sorrow');
+    expect(sections[1]?.find('a').attributes('href')).toBe('/games/12');
+    expect(sections[1]?.find('[data-test="achievement-section-progress"]').text()).toBe('1 of 1');
+    expect(sections[1]?.findAll('[data-test="achievement"]').map((item) => item.text())).toEqual([
+      expect.stringContaining('Voyager'),
+    ]);
   });
 });
