@@ -1,11 +1,13 @@
 import { escapeHtml } from '@metrack/export';
 import { entryStatus } from './entryStatus.js';
 import { formatDate } from './formatDate.js';
+import { formatHours } from './formatHours.js';
 import { icon } from './icon.js';
 import { coverSrc } from './imageOrDefault.js';
 import type { Library } from './Library.js';
 import type { PublicEntry } from './PublicEntry.js';
 import { ratingClass, ratingTheme } from './ratingTheme.js';
+import { showsHours } from './showsHours.js';
 import { entryPath } from './sitePaths.js';
 import { TYPE_ICONS, themeType } from './themeType.js';
 import { yearOf } from './yearOf.js';
@@ -52,5 +54,8 @@ export function renderCard(library: Library, entry: PublicEntry, date: string | 
           ? ''
           : formatDate(shownDate, messages)
         : (messages.statusLabels[status] ?? '');
-  return `<article class="card" data-title="${escapeHtml(entry.title.toLowerCase())}" data-year="${year}" data-type="${type}" data-status="${status}" data-rating="${entry.rating ?? ''}" data-genres="${pipe(entry.genres)}" data-tags="${pipe(entry.tags)}" data-platforms="${pipe(entry.platforms)}"><a class="card-link" href="${href}"><div class="card-poster"><img src="${escapeHtml(coverSrc(entry.cover, handle, 'thumb'))}" alt="" loading="lazy" decoding="async" width="300" height="450">${badges}</div><h3 class="card-title">${escapeHtml(entry.title)}</h3><p class="card-caption">${escapeHtml(caption)}</p></a></article>`;
+  const hours = showsHours(entry)
+    ? ` <span class="card-hours" title="${escapeHtml(messages.card.timeSpent)}">${caption === '' ? '' : '· '}${formatHours(entry.timeSpent.minutes, messages)}</span>`
+    : '';
+  return `<article class="card" data-title="${escapeHtml(entry.title.toLowerCase())}" data-year="${year}" data-type="${type}" data-status="${status}" data-rating="${entry.rating ?? ''}" data-genres="${pipe(entry.genres)}" data-tags="${pipe(entry.tags)}" data-platforms="${pipe(entry.platforms)}"><a class="card-link" href="${href}"><div class="card-poster"><img src="${escapeHtml(coverSrc(entry.cover, handle, 'thumb'))}" alt="" loading="lazy" decoding="async" width="300" height="450">${badges}</div><h3 class="card-title">${escapeHtml(entry.title)}</h3><p class="card-caption">${escapeHtml(caption)}${hours}</p></a></article>`;
 }

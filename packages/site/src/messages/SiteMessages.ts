@@ -54,7 +54,12 @@ export interface SiteMessages {
     search: string;
     noResults: string;
   };
-  card: { hasReview: string; allAchievements: string; seasonCount: (count: number) => string };
+  card: {
+    hasReview: string;
+    allAchievements: string;
+    timeSpent: string;
+    seasonCount: (count: number) => string;
+  };
   detail: {
     developer: string;
     achievements: string;

@@ -21,6 +21,9 @@ import { reviewHtml } from './reviewHtml.js';
 import { homePath } from './sitePaths.js';
 import { TYPE_ICONS, themeType } from './themeType.js';
 
+import { showsHours } from './showsHours.js';
+import { formatHours } from './formatHours.js';
+
 function facts(messages: SiteMessages, entry: PublicEntry): string {
   const type = themeType(entry.kind);
   const status = entryStatus(entry);
@@ -41,6 +44,11 @@ function facts(messages: SiteMessages, entry: PublicEntry): string {
   if (entry.finishedAt !== null) {
     parts.push(
       `<span class="pill">${icon('calendar', 16)} ${escapeHtml(formatDate(entry.finishedAt, messages))}</span>`,
+    );
+  }
+  if (showsHours(entry)) {
+    parts.push(
+      `<span class="pill">${icon('clock', 16)} ${formatHours(entry.timeSpent.minutes, messages)}</span>`,
     );
   }
   if (entry.allAchievements) {

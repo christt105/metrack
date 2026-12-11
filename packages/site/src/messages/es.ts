@@ -74,6 +74,7 @@ export const es: SiteMessages = {
   card: {
     hasReview: 'Contiene reseña/notas personales',
     allAchievements: 'Todos los logros',
+    timeSpent: 'Tiempo dedicado',
     seasonCount: (count: number): string => (count === 1 ? '1 temporada' : `${count} temporadas`),
   },
   detail: {
