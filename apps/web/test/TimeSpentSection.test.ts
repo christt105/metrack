@@ -22,12 +22,14 @@ const plain: TimeEntriesResponse = {
   entries: [entry(1, '2024-05-01', 90), entry(2, '2024-06-10', 30)],
   totalMinutes: 120,
   unplacedMinutes: null,
+  undatedMinutes: 0,
 };
 
 const steam: TimeEntriesResponse = {
   entries: [entry(1, '2024-05-01', 90)],
   totalMinutes: 600,
   unplacedMinutes: 120,
+  undatedMinutes: 120,
 };
 
 const mounted: { unmount: () => void }[] = [];

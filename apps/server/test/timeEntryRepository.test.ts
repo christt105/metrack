@@ -85,6 +85,38 @@ describe.each(backends)('$name: time entries', (backend) => {
     expect((await owner.videogames.get(gameId))?.timeSpentMinutes).toBeNull();
   });
 
+  it('keeps the undated part of the total through entry writes and sets it apart', async () => {
+    await owner.books.update(bookId, { timeSpentMinutes: 100 });
+    await owner.timeEntries.add('book', bookId, '2026-01-10', 20);
+    await owner.timeEntries.add('book', bookId, '2026-01-12', 40);
+    expect((await owner.books.get(bookId))?.timeSpentMinutes).toBe(160);
+    const [first, second] = await owner.timeEntries.listFor('book', bookId);
+    await owner.timeEntries.update({ ...first!, minutes: 50 });
+    expect((await owner.books.get(bookId))?.timeSpentMinutes).toBe(190);
+    await owner.timeEntries.update({ ...first!, date: '2026-01-12', minutes: 50 });
+    expect((await owner.books.get(bookId))?.timeSpentMinutes).toBe(190);
+    await owner.timeEntries.delete(second!);
+    expect(await owner.timeEntries.listFor('book', bookId)).toEqual([]);
+    expect((await owner.books.get(bookId))?.timeSpentMinutes).toBe(100);
+    await owner.timeEntries.setUndated('book', bookId, 0);
+    expect((await owner.books.get(bookId))?.timeSpentMinutes).toBeNull();
+    await owner.timeEntries.add('book', bookId, '2026-01-10', 20);
+    await owner.timeEntries.setUndated('book', bookId, 15);
+    expect((await owner.books.get(bookId))?.timeSpentMinutes).toBe(35);
+    await owner.timeEntries.setUndated('book', bookId, 0);
+    expect((await owner.books.get(bookId))?.timeSpentMinutes).toBe(20);
+    await owner.timeEntries.setUndated('videogame', gameId, 90);
+    await owner.timeEntries.add('videogame', gameId, '2026-03-02', 10);
+    expect((await owner.videogames.get(gameId))?.timeSpentMinutes).toBe(100);
+  });
+
+  it('leaves a game with Steam playtime snapshots alone when setting its undated time', async () => {
+    const update = { videogameId: gameId, lastPlayedAt: null, entry: true, snapshot: true };
+    await owner.steamLibrary.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-12-05T03:00:00Z');
+    await owner.timeEntries.setUndated('videogame', gameId, 5);
+    expect((await owner.videogames.get(gameId))?.timeSpentMinutes).toBe(600);
+  });
+
   it('never touches the time of a game with Steam playtime snapshots', async () => {
     const update = { videogameId: gameId, lastPlayedAt: null, entry: true, snapshot: true };
     await owner.steamLibrary.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-12-05T03:00:00Z');

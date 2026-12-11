@@ -10,6 +10,7 @@ describe('timeEntryRoom', () => {
       entries: [entry],
       totalMinutes: 90,
       unplacedMinutes: null,
+      undatedMinutes: 0,
     };
     expect(timeEntryRoom(response)).toBeNull();
     expect(timeEntryRoom(response, entry)).toBeNull();
@@ -20,6 +21,7 @@ describe('timeEntryRoom', () => {
       entries: [entry],
       totalMinutes: 600,
       unplacedMinutes: 120,
+      undatedMinutes: 120,
     };
     expect(timeEntryRoom(response)).toBe(120);
     expect(timeEntryRoom(response, entry)).toBe(210);

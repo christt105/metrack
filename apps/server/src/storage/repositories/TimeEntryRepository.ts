@@ -1,9 +1,10 @@
 import type { TimeEntry, TimeEntryKind } from '@metrack/domain';
 
 /**
- * The time entries of the user in scope on their games and books. Each write is one atomic step that also rewrites
- * the item's `time_spent_minutes` with the sum of its entries (null once it has none), except on a game with Steam
- * playtime snapshots, whose time Steam keeps.
+ * The time entries of the user in scope on their games and books. Each write is one atomic step that also shifts the
+ * item's `time_spent_minutes` by what the entries gained or lost, so the part of the total that no entry holds (the
+ * undated time) stays, and leaves it null once the total is 0 with no entries, except on a game with Steam playtime
+ * snapshots, whose time Steam keeps.
  */
 export interface TimeEntryRepository {
   /** Every entry of the user in scope, by kind, item and day. */
@@ -18,4 +19,9 @@ export interface TimeEntryRepository {
    */
   update(entry: TimeEntry): Promise<void>;
   delete(entry: Pick<TimeEntry, 'id' | 'kind' | 'itemId'>): Promise<void>;
+  /**
+   * Sets the undated time of an item without Steam snapshots: its total becomes `minutes` plus the sum of its
+   * entries, null when that is 0 and it has no entries. Does nothing on a game with snapshots.
+   */
+  setUndated(kind: TimeEntryKind, itemId: number, minutes: number): Promise<void>;
 }

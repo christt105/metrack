@@ -215,6 +215,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.timeEntries.update({ ...entry!, date: '2026-01-02' });
   await owner.timeEntries.list();
   await owner.timeEntries.delete(entry!);
+  await owner.timeEntries.setUndated('videogame', game.id, 15);
 
   const item = await owner.unlinked.create({
     mediaType: 'movie',

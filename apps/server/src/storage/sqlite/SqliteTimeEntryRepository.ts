@@ -36,6 +36,10 @@ export class SqliteTimeEntryRepository implements TimeEntryRepository {
     this.run(timeEntryStatements.delete(this.scope.userId(), entry));
   }
 
+  async setUndated(kind: TimeEntryKind, itemId: number, minutes: number): Promise<void> {
+    this.run(timeEntryStatements.setUndated(this.scope.userId(), kind, itemId, minutes));
+  }
+
   private run(statements: readonly SqlStatement[]): void {
     this.db.exec('SAVEPOINT time_entry');
     try {

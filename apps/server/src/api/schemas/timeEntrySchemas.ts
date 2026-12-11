@@ -23,3 +23,10 @@ export const timeEntryPatchBody = {
   additionalProperties: false,
   minProperties: 1,
 } as const;
+
+export const undatedTimeBody = {
+  type: 'object',
+  properties: { minutes: { type: 'integer', minimum: 0, maximum: MAX_TIME_SPENT_MINUTES } },
+  required: ['minutes'],
+  additionalProperties: false,
+} as const;
