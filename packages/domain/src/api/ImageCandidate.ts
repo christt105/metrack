@@ -10,4 +10,6 @@ export interface ImageCandidate {
   height: number | null;
   score: number | null;
   language: string | null;
+  /** True for an image of the base game, offered as an alternative for a DLC or expansion. */
+  baseGame?: boolean;
 }

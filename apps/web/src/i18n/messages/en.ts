@@ -443,12 +443,16 @@ export const en = {
       tvdb: 'TheTVDB',
       steam: 'Steam',
       steamgriddb: 'SteamGridDB',
+      igdb: 'IGDB',
       openlibrary: 'Open Library',
       hardcover: 'Hardcover',
       metrack: 'From other users',
     } as Record<string, string>,
     providerLabel(provider: string): string {
       return this.providers[provider] ?? provider;
+    },
+    baseGameProviderLabel(provider: string): string {
+      return `${this.providerLabel(provider)} · base game`;
     },
     providerFailed(provider: string, error: string): string {
       return `${this.providerLabel(provider)}: ${error}`;

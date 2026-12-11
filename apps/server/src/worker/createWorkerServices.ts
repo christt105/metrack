@@ -1,6 +1,7 @@
 import { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
 import { AccountDeletionService } from '../account/AccountDeletionService.js';
 import { createEditServices } from '../api/createEditServices.js';
+import { IgdbImageProvider } from '../artwork/IgdbImageProvider.js';
 import { SteamGridDbImageProvider } from '../artwork/SteamGridDbImageProvider.js';
 import { loadConfig } from '../config/loadConfig.js';
 import type { FetchFn } from '../http/FetchFn.js';
@@ -93,7 +94,10 @@ export function createWorkerServices(
     imageStore,
     {
       title: igdbGames,
-      image: steamGridDb ? new SteamGridDbImageProvider(steamGridDb) : undefined,
+      images: [
+        ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
+        ...(igdbClient ? [new IgdbImageProvider(igdbClient)] : []),
+      ],
     },
     fakeProviders ? new FakeMovieProvider(movies) : undefined,
   );
