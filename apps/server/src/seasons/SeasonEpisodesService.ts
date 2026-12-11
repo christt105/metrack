@@ -26,12 +26,12 @@ import {
   type Series,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
-import { CatalogConflictError } from '../storage/CatalogConflictError.js';
 import type { SeasonEpisodesDeps } from './SeasonEpisodesDeps.js';
 import type { SeasonEpisodesResult } from './SeasonEpisodesResult.js';
 import type { ResolvedSeason } from './ResolvedSeason.js';
+import { CatalogWatchRekeyer } from './CatalogWatchRekeyer.js';
 import { SeasonCatalogFetcher } from './SeasonCatalogFetcher.js';
-import { PremiereReopener } from './PremiereReopener.js';
+import { SeasonCatalogUpdater } from './SeasonCatalogUpdater.js';
 import { SeriesWatchTracker } from './SeriesWatchTracker.js';
 
 function operationKeys(operation: EpisodeOperation): string[] {
@@ -46,21 +46,26 @@ function operationKeys(operation: EpisodeOperation): string[] {
  * following the ordering of the season's row: one request for the season of its episode group, one for a regular season, or,
  * when a regular season is over 1 MB, a chunk of single episodes per call until it is complete. A complete
  * catalog sets the season's episode count. Without a catalog the answer lists bare episode numbers and stores
- * nothing, so the next visit tries again. When the catalog has TMDB ids, the user's watches of the season that
- * were stored under numbering keys move to the ids. A complete catalog that went stale and is over 1 MB is
+ * nothing, so the next visit tries again. Fetching goes through `SeasonCatalogUpdater`, which moves every user's watches of the
+ * season stored under numbering keys to the TMDB ids of the new catalog, reopens completed entries that now owe an
+ * aired episode and writes the episode count; watches of the user in scope still under numbering keys move when read. A complete catalog that went stale and is over 1 MB is
  * refetched in chunks kept apart (`refill`) while the old one is still served. Changing the watches of an episode
  * writes them with the season entries of the whole series (see `SeriesWatchTracker`).
  */
 export class SeasonEpisodesService {
   private readonly now: () => Date;
   private readonly tracker: SeriesWatchTracker;
-  private readonly premieres: PremiereReopener;
-  private readonly fetcher: SeasonCatalogFetcher;
+  private readonly updater: SeasonCatalogUpdater;
 
   constructor(private readonly deps: SeasonEpisodesDeps) {
     this.now = deps.now ?? (() => new Date());
-    this.fetcher = new SeasonCatalogFetcher(deps.tmdb, this.now);
-    this.premieres = new PremiereReopener(deps.seasons, this.now);
+    this.updater = new SeasonCatalogUpdater({
+      fetcher: new SeasonCatalogFetcher(deps.tmdb, this.now),
+      store: deps.catalogStore,
+      rekeyer: new CatalogWatchRekeyer(deps.catalogStore, deps.watches),
+      seasons: deps.seasons,
+      now: this.now,
+    });
     this.tracker = new SeriesWatchTracker({
       seasons: deps.seasons,
       catalog: deps.catalog,
@@ -321,23 +326,10 @@ export class SeasonEpisodesService {
     let catalog = await this.deps.catalog.get(seasonId);
     let episodeCountChanged = false;
     if (series && series.tmdbId !== null && this.needsFetch(season, series, catalog)) {
-      const fetched = await this.fetcher.fetch(season, series, catalog);
-      if (fetched) {
-        const previous = catalog;
-        catalog = fetched;
-        await this.deps.catalog.put(fetched);
-        if (previous?.complete && fetched.complete && fetched.refill === undefined) {
-          const reopened = await this.premieres.reopen(season, previous.episodes, fetched.episodes);
-          if (reopened > 0) episodeCountChanged = true;
-        }
-        if (
-          fetched.complete &&
-          fetched.refill === undefined &&
-          season.episodeCount !== fetched.episodes.length &&
-          (await this.storeEpisodeCount(season, fetched.episodes.length))
-        ) {
-          episodeCountChanged = true;
-        }
+      const updated = await this.updater.refetch(season, series, catalog);
+      if (updated) {
+        catalog = updated.catalog;
+        episodeCountChanged = updated.changed;
       }
     }
     const episodes =
@@ -345,29 +337,6 @@ export class SeasonEpisodesService {
         ? catalog.episodes
         : numberedEpisodes(season.episodeCount);
     return { season, catalog, episodes, episodeCountChanged };
-  }
-
-  /**
-   * Gives the shared season row the episode count of its complete catalog. When the row changed since it was read,
-   * it is read again and the write is tried once more; a second conflict leaves the count for the next fetch of the
-   * catalog. Returns whether the count was written.
-   */
-  private async storeEpisodeCount(read: Season, count: number): Promise<boolean> {
-    let season: Season | undefined = read;
-    for (let attempt = 0; attempt < 2 && season && season.episodeCount !== count; attempt += 1) {
-      try {
-        await this.deps.seasons.updateCatalog(
-          season.id,
-          { episodeCount: count },
-          { expected: season },
-        );
-        return true;
-      } catch (error) {
-        if (!(error instanceof CatalogConflictError)) throw error;
-        season = await this.deps.seasons.get(read.id);
-      }
-    }
-    return false;
   }
 
   private needsFetch(season: Season, series: Series, stored: SeasonEpisodes | undefined): boolean {

@@ -22,6 +22,7 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
     seasons: sources.seasons,
     series: sources.series,
     catalog: deps.seasonEpisodes,
+    catalogStore: deps.seasonCatalogStore,
     filler: deps.seasonFiller,
     watches: deps.episodeWatches,
     ...(deps.tmdb ? { tmdb: deps.tmdb } : {}),

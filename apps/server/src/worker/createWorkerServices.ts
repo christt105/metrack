@@ -22,6 +22,7 @@ import { OWNER_ID } from '../users/OWNER_ID.js';
 import { AsyncUserScope } from '../users/AsyncUserScope.js';
 import { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
 import { SeasonCatalogBackfill } from '../seasons/SeasonCatalogBackfill.js';
+import { CatalogWatchRekeyer } from '../seasons/CatalogWatchRekeyer.js';
 import { SeasonCatalogFetcher } from '../seasons/SeasonCatalogFetcher.js';
 import { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
 import { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
@@ -127,6 +128,7 @@ export function createWorkerServices(
     cache: metadataCache,
     ...(tmdb ? { tmdb } : {}),
     seasonEpisodes: repositories.seasonEpisodes,
+    seasonCatalogStore: repositories.seasonCatalogBackfill,
     seasonFiller: repositories.seasonFiller,
     episodeWatches: repositories.episodeWatches,
     titleProviders,
@@ -164,7 +166,7 @@ export function createWorkerServices(
     ? new SeasonCatalogBackfill(
         repositories.seasonCatalogBackfill,
         repositories.seasonEpisodes,
-        repositories.episodeWatches,
+        new CatalogWatchRekeyer(repositories.seasonCatalogBackfill, repositories.episodeWatches),
         new SeasonCatalogFetcher(tmdb, () => new Date()),
         logger,
       )

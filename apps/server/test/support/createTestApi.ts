@@ -35,6 +35,7 @@ import type { MovieRepository } from '../../src/storage/repositories/MovieReposi
 import { SqliteReleaseAlertRepository } from '../../src/storage/sqlite/SqliteReleaseAlertRepository.js';
 import type { ReleaseAlertRepository } from '../../src/storage/repositories/ReleaseAlertRepository.js';
 import { SqliteEpisodeWatchRepository } from '../../src/storage/sqlite/SqliteEpisodeWatchRepository.js';
+import { SqliteSeasonCatalogBackfillRepository } from '../../src/storage/sqlite/SqliteSeasonCatalogBackfillRepository.js';
 import { SqliteSeasonEpisodesRepository } from '../../src/storage/sqlite/SqliteSeasonEpisodesRepository.js';
 import { SqliteSeasonFillerRepository } from '../../src/storage/sqlite/SqliteSeasonFillerRepository.js';
 import { SqliteSeasonRepository } from '../../src/storage/sqlite/SqliteSeasonRepository.js';
@@ -174,6 +175,7 @@ export async function createTestApi(
     cache,
     tmdb,
     seasonEpisodes,
+    seasonCatalogStore: new SqliteSeasonCatalogBackfillRepository(db),
     seasonFiller,
     episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
     titleProviders,

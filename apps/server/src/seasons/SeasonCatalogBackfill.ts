@@ -1,11 +1,9 @@
-import { idEpisodeWatches, type Episode } from '@metrack/domain';
 import type { Logger } from '../notify/Logger.js';
 import type { CatchUpBatch } from '../sync/CatchUpBatch.js';
 import type { CatalogCandidate } from '../storage/repositories/CatalogCandidate.js';
-import type { EpisodeWatchRepository } from '../storage/repositories/EpisodeWatchRepository.js';
-import type { RekeyedWatches } from '../storage/repositories/RekeyedWatches.js';
 import type { SeasonCatalogBackfillRepository } from '../storage/repositories/SeasonCatalogBackfillRepository.js';
 import type { SeasonEpisodesRepository } from '../storage/repositories/SeasonEpisodesRepository.js';
+import type { CatalogWatchRekeyer } from './CatalogWatchRekeyer.js';
 import type { SeasonCatalogFetcher } from './SeasonCatalogFetcher.js';
 
 /**
@@ -29,7 +27,7 @@ export class SeasonCatalogBackfill {
   constructor(
     private readonly store: SeasonCatalogBackfillRepository,
     private readonly catalogs: Pick<SeasonEpisodesRepository, 'get'>,
-    private readonly watches: Pick<EpisodeWatchRepository, 'listForSeries'>,
+    private readonly rekeyer: CatalogWatchRekeyer,
     private readonly fetcher: SeasonCatalogFetcher,
     private readonly logger: Logger,
     private readonly now: () => Date = () => new Date(),
@@ -88,37 +86,19 @@ export class SeasonCatalogBackfill {
       await this.store.markAttempted(candidate.seasonId, this.now().toISOString());
       return false;
     }
-    const rekeyed = await this.rekey(candidate, fetched.episodes);
+    const rekeyed = await this.rekeyer.rekey(
+      {
+        seriesId: candidate.seriesId,
+        number: candidate.number,
+        episodeGroup: candidate.episodeGroup,
+      },
+      fetched.episodes,
+    );
     const setsCount =
       fetched.complete &&
       fetched.refill === undefined &&
       candidate.episodeCount !== fetched.episodes.length;
     await this.store.store(fetched, rekeyed, setsCount ? fetched.episodes.length : undefined);
     return true;
-  }
-
-  private async rekey(
-    candidate: CatalogCandidate,
-    episodes: readonly Episode[],
-  ): Promise<RekeyedWatches[]> {
-    const moves = new Map<string, string>();
-    for (const episode of episodes) {
-      if (episode.tmdbId !== null) {
-        moves.set(`s${candidate.number}e${episode.number}`, String(episode.tmdbId));
-      }
-    }
-    const result: RekeyedWatches[] = [];
-    const sameOrdering = new Set(
-      await this.store.listOrderingUsers(candidate.seriesId, candidate.episodeGroup),
-    );
-    for (const row of await this.watches.listForSeries(candidate.seriesId)) {
-      if (!sameOrdering.has(row.userId)) continue;
-      const watched = idEpisodeWatches(episodes, candidate.number, row.watched);
-      const skipped = [...new Set(row.skipped.map((key) => moves.get(key) ?? key))];
-      const skippedMoved = row.skipped.some((key) => moves.has(key));
-      if (watched === row.watched && !skippedMoved) continue;
-      result.push({ userId: row.userId, seriesId: row.seriesId, watched, skipped });
-    }
-    return result;
   }
 }

@@ -34,6 +34,7 @@ import { TmdbReleaseSource } from './providers/tmdb/TmdbReleaseSource.js';
 import { GameArtworkBackfill } from './backfill/GameArtworkBackfill.js';
 import { SteamLibraryRefreshScheduler } from './steam/SteamLibraryRefreshScheduler.js';
 import { GameArtworkScheduler } from './backfill/GameArtworkScheduler.js';
+import { CatalogWatchRekeyer } from './seasons/CatalogWatchRekeyer.js';
 import { SeasonCatalogBackfill } from './seasons/SeasonCatalogBackfill.js';
 import { SeasonCatalogBackfillScheduler } from './seasons/SeasonCatalogBackfillScheduler.js';
 import { SeasonCatalogFetcher } from './seasons/SeasonCatalogFetcher.js';
@@ -199,6 +200,7 @@ const edit = createEditServices({
   cache: metadataCache,
   ...(tmdb ? { tmdb } : {}),
   seasonEpisodes: repositories.seasonEpisodes,
+  seasonCatalogStore: repositories.seasonCatalogBackfill,
   seasonFiller: repositories.seasonFiller,
   episodeWatches: repositories.episodeWatches,
   titleProviders,
@@ -296,7 +298,7 @@ const seasonCatalogBackfill = tmdb
   ? new SeasonCatalogBackfill(
       repositories.seasonCatalogBackfill,
       repositories.seasonEpisodes,
-      repositories.episodeWatches,
+      new CatalogWatchRekeyer(repositories.seasonCatalogBackfill, repositories.episodeWatches),
       new SeasonCatalogFetcher(tmdb, () => new Date()),
       logger,
     )

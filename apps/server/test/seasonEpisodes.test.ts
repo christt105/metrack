@@ -10,8 +10,10 @@ import { SeasonEpisodesService } from '../src/seasons/SeasonEpisodesService.js';
 import { TmdbClient } from '../src/providers/tmdb/TmdbClient.js';
 import { SqliteEpisodeWatchRepository } from '../src/storage/sqlite/SqliteEpisodeWatchRepository.js';
 import { SqliteSeasonEpisodesRepository } from '../src/storage/sqlite/SqliteSeasonEpisodesRepository.js';
+import { SqliteSeasonCatalogBackfillRepository } from '../src/storage/sqlite/SqliteSeasonCatalogBackfillRepository.js';
 import { SqliteSeasonFillerRepository } from '../src/storage/sqlite/SqliteSeasonFillerRepository.js';
 import type { SeasonEpisodesRepository } from '../src/storage/repositories/SeasonEpisodesRepository.js';
+import type { SeasonCatalogBackfillRepository } from '../src/storage/repositories/SeasonCatalogBackfillRepository.js';
 import type { SeasonRepository } from '../src/storage/repositories/SeasonRepository.js';
 import { createTestApi, NOW, type TestApi } from './support/createTestApi.js';
 
@@ -513,7 +515,7 @@ describe('GET /api/seasons/:id/episodes', () => {
     expect((await episodes(normal, season.id)).body.watchedCount).toBe(0);
   });
 
-  it('moves the numbering keys of the season to TMDB ids once the catalog has them', async () => {
+  it('moves the numbering keys of the season to TMDB ids for every user once the catalog has them', async () => {
     const season = addSeason({ users: [1, 2], episodeCount: 3 });
     storeWatches(1, season.seriesId, { s1e1: [viewing], s2e1: [], s1e9: [] });
     storeWatches(2, season.seriesId, { s1e2: [] });
@@ -529,10 +531,8 @@ describe('GET /api/seasons/:id/episodes', () => {
     ]);
     expect(watchedRows()).toEqual([
       [1, { '11': [viewing], s2e1: [], s1e9: [] }],
-      [2, { s1e2: [] }],
+      [2, { '12': [] }],
     ]);
-    await episodes(normal, season.id);
-    expect(watchedRows()[1]).toEqual([2, { '12': [] }]);
   });
 
   it('keeps the numbering keys while there is no catalog', async () => {
@@ -824,6 +824,7 @@ describe('GET /api/seasons/:id/episodes', () => {
   describe('recomputeSeries', () => {
     function serviceWith(overrides: {
       catalog?: Partial<SeasonEpisodesRepository>;
+      catalogStore?: Partial<SeasonCatalogBackfillRepository>;
       seasons?: Partial<SeasonRepository>;
     }): SeasonEpisodesService {
       const catalog = new SqliteSeasonEpisodesRepository(api.db);
@@ -834,6 +835,10 @@ describe('GET /api/seasons/:id/episodes', () => {
           Object.create(catalog),
           overrides.catalog,
         ) as SeasonEpisodesRepository,
+        catalogStore: Object.assign(
+          Object.create(new SqliteSeasonCatalogBackfillRepository(api.db)),
+          overrides.catalogStore,
+        ) as SeasonCatalogBackfillRepository,
         watches: new SqliteEpisodeWatchRepository(api.db, scope),
         filler: new SqliteSeasonFillerRepository(api.db),
         tmdb: new TmdbClient(fetchFn, { apiKey: 'key', language: 'es-ES' }),
@@ -861,8 +866,8 @@ describe('GET /api/seasons/:id/episodes', () => {
       const season = addSeason({ episodeCount: 1 });
       handlers.set(`/3/tv/${SERIES_TMDB_ID}/season/1`, seasonHandler([tmdbEpisode(11, 1, 'A')]));
       const service = serviceWith({
-        catalog: {
-          put: async () => {
+        catalogStore: {
+          store: async () => {
             throw new Error('disk full');
           },
         },
