@@ -188,6 +188,14 @@ export const en = {
     dlcOf: 'DLC of',
     gameTypes: { dlc: 'DLC', expansion: 'Expansion' } satisfies Record<GameType, string>,
     openLink: 'Open',
+    publicShare: {
+      button: 'Share',
+      open: 'Public page',
+      openHint: 'Open this page of your public library in a new tab',
+      copied: 'Link copied.',
+      shared: 'Shared.',
+      failed: 'The link could not be shared.',
+    },
   },
   unmatched: {
     title: (count: number) =>
@@ -1152,6 +1160,7 @@ export const en = {
         steps: [
           'Your public page shows your whole library with its ratings and reviews at an address that needs no sign-in, and its RSS feed lists what you finished. Titles waiting for review never appear, and search engines are asked not to index it.',
           'It starts turned off. To turn it on or off, open Settings, Profile, "Public page" and tick or clear "Turn the page on".',
+          'While it is on, the page of every title it shows has "Share" (your phone\'s share sheet, or a copied link on a computer) and "Public page", which opens the public page of that title in a new tab.',
         ],
       },
       {

@@ -8,6 +8,7 @@ import { useLocale } from './composables/useLocale';
 import { useSession } from './composables/useSession';
 import { useMessages } from './composables/useMessages';
 import { NAV_ITEMS } from './logic/mainNavItems';
+import { publicHandle } from './logic/publicHandle';
 
 const messages = useMessages();
 const session = useSession();
@@ -23,8 +24,8 @@ const router = useRouter();
 const signedIn = computed(() => Boolean(session.user.value) && !session.needsWelcome.value);
 const focused = computed(() => route.meta.focused === true);
 const publicUrl = computed(() => {
-  const page = session.publicPage.value;
-  return page?.enabled && page.handle ? `/u/${page.handle}/` : null;
+  const handle = publicHandle(session.publicPage.value);
+  return handle ? `/u/${handle}/` : null;
 });
 const navItems = computed(() =>
   NAV_ITEMS.filter((item) => item.label !== 'unlinked' || session.jellyfinLinked.value),

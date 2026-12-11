@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import type { WrappedClosingCard } from '@metrack/domain';
 import { useMessages } from '../../composables/useMessages';
 import { useSession } from '../../composables/useSession';
+import { publicHandle } from '../../logic/publicHandle';
 import { shareLink } from '../../logic/shareLink';
 import { wrappedShareUrl } from '../../logic/wrappedShareUrl';
 import WrappedCovers from './WrappedCovers.vue';
@@ -14,10 +15,7 @@ const props = defineProps<{ card: WrappedClosingCard }>();
 const t = computed(() => messages.wrapped.card.closing);
 const share = computed(() => messages.wrapped.share);
 const status = ref('');
-const handle = computed(() => {
-  const page = session.publicPage.value;
-  return page?.enabled && page.handle ? page.handle : null;
-});
+const handle = computed(() => publicHandle(session.publicPage.value));
 const ownerName = computed(() => session.publicPage.value?.intro ?? `@${handle.value}`);
 const summary = computed(() => {
   const { totals } = props.card;

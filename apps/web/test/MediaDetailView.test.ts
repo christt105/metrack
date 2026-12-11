@@ -1,7 +1,11 @@
 import type { ApiOverrides } from './ApiOverrides';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
+import type { PublicPage } from '@metrack/domain';
 import MediaDetailView from '../src/views/MediaDetailView.vue';
+import { Session } from '../src/auth/Session';
+import { sessionKey } from '../src/auth/sessionKey';
+import { fakeApi } from './fakeApi';
 import { mountWithApi } from './mountWithApi';
 
 const noEntries = { entries: [], totalMinutes: null, unplacedMinutes: null };
@@ -253,6 +257,88 @@ describe('MediaDetailView', () => {
       const banner = wrapper.find('.unmatched');
       expect(banner.text()).toContain('1 watched episode could not be recorded');
       expect(banner.find('a').attributes('href')).toBe('https://www.themoviedb.org/tv/20/season/1');
+    });
+  });
+  describe('public page', () => {
+    const page = (enabled: boolean): PublicPage => ({
+      handle: 'ana',
+      enabled,
+      avatar: null,
+      intro: null,
+      description: null,
+      about: null,
+      giscus: null,
+    });
+
+    async function mountShared(
+      collection: string,
+      detail: object,
+      publicPage: PublicPage | null,
+      extra: ApiOverrides = {},
+    ) {
+      const session = new Session(fakeApi({}));
+      session.setPublicPage(publicPage);
+      const getDetail = extra.library?.getDetail ?? vi.fn().mockResolvedValue(detail);
+      const mounted = await mountWithApi(
+        MediaDetailView,
+        { timeEntries: { list: vi.fn().mockResolvedValue(noEntries) }, library: { getDetail } },
+        { collection, id: (detail as { id: number }).id },
+        { [sessionKey as symbol]: session },
+      );
+      await flushPromises();
+      return mounted.wrapper;
+    }
+
+    it('shares the item and opens its public page in a new tab while the page is on', async () => {
+      const wrapper = await mountShared('movies', movie, page(true));
+      expect(wrapper.find('[data-test="public-share"]').text()).toBe('Share');
+      expect(wrapper.get('[data-test="public-open"]').attributes()).toMatchObject({
+        href: `${window.location.origin}/u/ana/movie/4`,
+        target: '_blank',
+      });
+    });
+
+    it('offers nothing while the page is off or has no handle', async () => {
+      for (const publicPage of [page(false), { ...page(true), handle: null }, null]) {
+        const wrapper = await mountShared('movies', movie, publicPage);
+        expect(wrapper.find('[data-test="public-share"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="public-open"]').exists()).toBe(false);
+      }
+    });
+
+    it('offers nothing for an item the public page leaves out', async () => {
+      const pending = await mountShared('movies', { ...movie, pendingReview: true }, page(true));
+      expect(pending.find('[data-test="public-share"]').exists()).toBe(false);
+      const hidden = await mountShared(
+        'series',
+        { ...series, seasons: [{ ...series.seasons[0], pendingReview: true }] },
+        page(true),
+      );
+      expect(hidden.find('[data-test="public-share"]').exists()).toBe(false);
+    });
+
+    it('links a season once its series confirms it is in the ordering the user follows', async () => {
+      const shownSeries = { ...series, seasons: [{ ...series.seasons[0], pendingReview: false }] };
+      const getDetail = vi
+        .fn()
+        .mockImplementation(async (collection: string) =>
+          collection === 'series' ? shownSeries : season,
+        );
+      const wrapper = await mountShared('seasons', season, page(true), { library: { getDetail } });
+      expect(wrapper.get('[data-test="public-open"]').attributes('href')).toBe(
+        `${window.location.origin}/u/ana/season/70`,
+      );
+    });
+
+    it('copies the link and says so when the browser cannot share', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const wrapper = await mountShared('movies', movie, page(true));
+      await wrapper.get('[data-test="public-share"]').trigger('click');
+      await flushPromises();
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/u/ana/movie/4`);
+      expect(wrapper.get('.public-share [role="status"]').text()).toBe('Link copied.');
     });
   });
 });

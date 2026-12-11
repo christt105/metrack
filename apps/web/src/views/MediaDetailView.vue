@@ -18,6 +18,7 @@ import ErrorNotice from '../components/ErrorNotice.vue';
 import FollowToggle from '../components/FollowToggle.vue';
 import GameDlcList from '../components/GameDlcList.vue';
 import ManagePanel from '../components/ManagePanel.vue';
+import PublicShare from '../components/PublicShare.vue';
 import QuickActions from '../components/QuickActions.vue';
 import ReviewPanel from '../components/ReviewPanel.vue';
 import SeasonEpisodes from '../components/SeasonEpisodes.vue';
@@ -31,8 +32,12 @@ import SeasonOrderingNotices from '../components/SeasonOrderingNotices.vue';
 import UnmatchedEpisodes from '../components/UnmatchedEpisodes.vue';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
+import { useSession } from '../composables/useSession';
+import { isDetailPublished } from '../logic/isDetailPublished';
 import { isTracked } from '../logic/fieldSchemas';
 import { mediaSourceUrl } from '../logic/mediaSourceUrl';
+import { publicEntryUrl } from '../logic/publicEntryUrl';
+import { publicHandle } from '../logic/publicHandle';
 import { seasonWatched } from '../logic/seasonWatched';
 import { withTracking } from '../logic/withTracking';
 
@@ -40,6 +45,7 @@ const messages = useMessages();
 const props = defineProps<{ collection: Collection; id: number }>();
 
 const api = useApi();
+const session = useSession();
 const detail = ref<AnyDetail | null>(null);
 const error = ref<unknown>(null);
 let ticket = 0;
@@ -162,6 +168,12 @@ const titleText = computed(() => {
   return `${messages.typeLabels.season} ${seasonOf.value?.number ?? ''}`;
 });
 const eyebrow = computed(() => messages.typeLabels[type.value]);
+const publicUrl = computed(() => {
+  const handle = publicHandle(session.publicPage.value);
+  if (!handle || !detail.value) return null;
+  if (!isDetailPublished(props.collection, detail.value, parent.value)) return null;
+  return publicEntryUrl(window.location.origin, handle, props.collection, detail.value.id);
+});
 
 watch(
   () => [props.collection, props.id],
@@ -230,6 +242,7 @@ watch(
         >
           {{ sourceLabel }}
         </a>
+        <PublicShare v-if="publicUrl" :url="publicUrl" :title="titleText" />
       </template>
       <template v-if="trackedStatus" #review>
         <ReviewPanel :collection="collection" :detail="detail" @saved="onSaved" />

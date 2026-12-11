@@ -25,6 +25,7 @@ export type AppIconName =
   | 'filler'
   | 'mixedFiller'
   | 'externalLink'
+  | 'share'
   | 'crown'
   | 'heart'
   | 'thumbsUp'

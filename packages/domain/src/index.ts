@@ -177,6 +177,8 @@ export { handleProblem } from './handle/handleProblem.js';
 export { handleProblemKind } from './handle/handleProblemKind.js';
 export type { HandleProblemRule } from './handle/HandleProblemRule.js';
 export { normalizeHandle } from './handle/normalizeHandle.js';
+export { isPublished } from './publicPage/isPublished.js';
+export { isSeriesPublished } from './publicPage/isSeriesPublished.js';
 export { PUBLIC_PAGE_LIMITS } from './publicPage/PUBLIC_PAGE_LIMITS.js';
 export { isGiscusRepo } from './publicPage/isGiscusRepo.js';
 export type { TokenScope } from './api/TokenScope.js';
