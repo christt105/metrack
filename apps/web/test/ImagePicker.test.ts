@@ -104,6 +104,47 @@ describe('ImagePicker', () => {
     );
   });
 
+  it('labels the base game sections of a DLC apart from its own', async () => {
+    const candidate = (provider: string, n: number, baseGame?: boolean) => ({
+      provider,
+      url: `https://img.test/${provider}${n}.jpg`,
+      thumbUrl: `https://img.test/${provider}${n}_t.jpg`,
+      width: 600,
+      height: 900,
+      score: null,
+      language: null,
+      ...(baseGame ? { baseGame } : {}),
+    });
+    const api = {
+      images: {
+        imageCandidates: vi.fn().mockResolvedValue({
+          candidates: [
+            candidate('igdb', 1),
+            candidate('steam', 2, true),
+            candidate('igdb', 3, true),
+          ],
+          failures: [],
+        }),
+      },
+    };
+    const { wrapper } = await mountWithApi(
+      ImagePicker,
+      api,
+      { collection: 'games', id: 7, kind: 'cover' },
+      { [sessionKey as symbol]: sessionOf('normal') },
+    );
+    await flushPromises();
+    const sections = wrapper.findAll('section.provider');
+    expect(sections.map((section) => section.attributes('data-test'))).toEqual([
+      'provider-igdb',
+      'provider-steam-base',
+      'provider-igdb-base',
+    ]);
+    expect(sections[0]!.get('h3').text()).toContain('IGDB');
+    expect(sections[1]!.get('h3').text()).toContain('Steam · base game');
+    expect(sections[2]!.get('h3').text()).toContain('IGDB · base game');
+  });
+
   it('labels Hardcover candidates as Hardcover', async () => {
     const api = {
       images: {

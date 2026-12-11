@@ -3,6 +3,7 @@ import { HttpError } from '../../http/HttpError.js';
 import type { IgdbClientOptions } from './IgdbClientOptions.js';
 import type { IgdbExternalGame } from './IgdbExternalGame.js';
 import type { IgdbGame } from './IgdbGame.js';
+import type { IgdbGameImages } from './IgdbGameImages.js';
 
 const GAMES_URL = 'https://api.igdb.com/v4/games';
 const EXTERNAL_GAMES_URL = 'https://api.igdb.com/v4/external_games';
@@ -12,6 +13,10 @@ const GAME_FIELDS =
   'fields name, first_release_date, summary, storyline, cover.url, screenshots.url, genres.name, ' +
   'platforms.name, involved_companies.developer, involved_companies.company.name, ' +
   'external_games.external_game_source, external_games.uid, game_type.type, parent_game;';
+
+const IMAGE_FIELDS =
+  'fields cover.url, cover.width, cover.height, artworks.url, artworks.width, artworks.height, ' +
+  'screenshots.url, screenshots.width, screenshots.height;';
 
 function quote(text: string): string {
   return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
@@ -41,6 +46,12 @@ export class IgdbClient {
 
   async game(id: number): Promise<IgdbGame | null> {
     const [game] = await this.games(`${GAME_FIELDS} where id = ${id};`);
+    return game ?? null;
+  }
+
+  /** The cover, artworks and screenshots of a game; null when IGDB has no game with that id. */
+  async images(id: number): Promise<IgdbGameImages | null> {
+    const [game] = await this.post<IgdbGameImages>(GAMES_URL, `${IMAGE_FIELDS} where id = ${id};`);
     return game ?? null;
   }
 
