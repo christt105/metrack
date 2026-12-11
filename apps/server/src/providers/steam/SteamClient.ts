@@ -1,6 +1,7 @@
 import type { FetchFn } from '../../http/FetchFn.js';
 import { getJson } from '../../http/getJson.js';
 import { HttpError } from '../../http/HttpError.js';
+import type { SteamAchievementGroups } from './SteamAchievementGroups.js';
 import type { SteamOwnedGame } from './SteamOwnedGame.js';
 import type { SteamPlayerStats } from './SteamPlayerStats.js';
 import type { SteamLanguage } from './SteamLanguage.js';
@@ -101,6 +102,40 @@ export class SteamClient {
       l: language,
     });
     return response.game?.availableGameStats?.achievements ?? [];
+  }
+
+  /**
+   * Which achievements of a game belong to the base game and which to each DLC, from the endpoint the Steam client
+   * uses, which needs no key. Group names come in `language`; a game Steam does not know answers no groups.
+   */
+  async achievementGroups(appId: string, language: SteamLanguage): Promise<SteamAchievementGroups> {
+    const response = await getJson<{
+      response?: {
+        achievements?: { internal_name?: string; groupid?: number }[];
+        groups?: { groupid?: number; localized_name?: string; dlcappid?: number }[];
+      };
+    }>(this.fetchFn, `${BASE}/IPlayerService/GetGameAchievements/v1/`, {
+      appid: appId,
+      language,
+    });
+    const groupOf = new Map<string, number>();
+    for (const achievement of response.response?.achievements ?? []) {
+      if (achievement.internal_name) {
+        groupOf.set(achievement.internal_name, achievement.groupid ?? 0);
+      }
+    }
+    const groups = (response.response?.groups ?? []).flatMap((group) =>
+      group.groupid && group.groupid > 0
+        ? [
+            {
+              id: group.groupid,
+              name: group.localized_name?.trim() ?? '',
+              dlcAppId: group.dlcappid ? String(group.dlcappid) : null,
+            },
+          ]
+        : [],
+    );
+    return { groupOf, groups };
   }
 }
 

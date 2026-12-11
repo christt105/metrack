@@ -125,9 +125,15 @@ describe('MediaDetailView', () => {
     const seasonView = await mountDetail('seasons', season);
     await flushPromises();
     expect(groups(seasonView.wrapper)).toEqual(['Images', 'Danger zone']);
-    const game = await mountDetail('games', { ...movie, id: 8 });
+    const game = await mountDetail('games', {
+      ...movie,
+      id: 8,
+      parentId: null,
+      parent: null,
+      dlcs: [],
+    });
     await flushPromises();
-    expect(groups(game.wrapper)).toEqual(['Playthroughs', 'Images', 'Danger zone']);
+    expect(groups(game.wrapper)).toEqual(['Playthroughs', 'Images', 'Base game', 'Danger zone']);
     const book = await mountDetail('books', { ...movie, id: 9 });
     await flushPromises();
     expect(groups(book.wrapper)).toEqual(['Readings', 'Images', 'Danger zone']);

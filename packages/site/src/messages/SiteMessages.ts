@@ -62,6 +62,8 @@ export interface SiteMessages {
     rewatches: string;
     seasons: string;
     series: string;
+    dlcs: string;
+    baseGame: string;
     synopsis: string;
     banner: string;
   };

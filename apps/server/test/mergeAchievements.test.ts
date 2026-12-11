@@ -48,6 +48,7 @@ describe('mergeAchievements', () => {
     expect(merged).toEqual([
       {
         apiName: 'X',
+        groupId: 0,
         name: 'X',
         description: null,
         hidden: false,
@@ -55,6 +56,14 @@ describe('mergeAchievements', () => {
         unlocked: true,
         unlockedAt: null,
       },
+    ]);
+  });
+
+  it('puts each achievement in the group Steam gives it, the base game when it gives none', () => {
+    const merged = mergeAchievements([{ name: 'A' }, { name: 'B' }], [], new Map([['B', 1]]));
+    expect(merged.map((achievement) => [achievement.apiName, achievement.groupId])).toEqual([
+      ['A', 0],
+      ['B', 1],
     ]);
   });
 });

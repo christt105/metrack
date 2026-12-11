@@ -11,7 +11,7 @@ const SEARCH_FIELDS = 'fields name, first_release_date, summary, cover.url;';
 const GAME_FIELDS =
   'fields name, first_release_date, summary, storyline, cover.url, screenshots.url, genres.name, ' +
   'platforms.name, involved_companies.developer, involved_companies.company.name, ' +
-  'external_games.external_game_source, external_games.uid;';
+  'external_games.external_game_source, external_games.uid, game_type.type, parent_game;';
 
 function quote(text: string): string {
   return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;

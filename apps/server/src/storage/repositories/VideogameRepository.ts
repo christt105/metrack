@@ -7,4 +7,8 @@ export interface VideogameRepository extends MediaEntityRepository<Videogame> {
   /** Every game in the shared catalog, whoever has it, that has both a Steam app id and an IGDB id. */
   listCatalogSteamGames(): Promise<CatalogSteamGame[]>;
   findBySteamAppId(steamAppId: string): Promise<Videogame | undefined>;
+  /** The user's games linked to `parentId` as its DLC, oldest release first. */
+  listDlcs(parentId: number): Promise<Videogame[]>;
+  /** The user's games IGDB names as DLC of the game `parentIgdbId` that are not linked to any game yet. */
+  listUnlinkedDlcsOf(parentIgdbId: number): Promise<Videogame[]>;
 }

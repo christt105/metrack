@@ -35,4 +35,6 @@ export interface PublicEntry {
   allAchievements: boolean;
   /** The series a season belongs to. */
   seriesId: number | null;
+  /** The base game a DLC or expansion belongs to. */
+  parentId: number | null;
 }

@@ -6,6 +6,7 @@ import { createImageStore } from '../src/images/createImageStore.js';
 import type { FetchFn } from '../src/http/FetchFn.js';
 import { IgdbClient } from '../src/providers/igdb/IgdbClient.js';
 import type { IgdbGame } from '../src/providers/igdb/IgdbGame.js';
+import { igdbGameType } from '../src/providers/igdb/igdbGameType.js';
 import { SteamGridDbClient } from '../src/providers/steamgriddb/SteamGridDbClient.js';
 import { SqliteGameArtworkRepository } from '../src/storage/sqlite/SqliteGameArtworkRepository.js';
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
@@ -199,5 +200,56 @@ describe('IgdbGameProvider', () => {
     });
     await expect(t.provider.add('999')).rejects.toMatchObject({ status: 404 });
     await expect(t.provider.add('abc')).rejects.toMatchObject({ status: 400 });
+  });
+
+  const silksong: IgdbGame = {
+    id: 115253,
+    name: 'Hollow Knight: Silksong',
+    game_type: { id: 0, type: 'Main Game' },
+  };
+  const seaOfSorrow: IgdbGame = {
+    id: 400001,
+    name: 'Hollow Knight: Silksong - Sea of Sorrow',
+    game_type: { id: 1, type: 'DLC' },
+    parent_game: 115253,
+    external_games: [{ external_game_source: 1, uid: '3928720' }],
+  };
+
+  it('asks IGDB for the game type and the base game', async () => {
+    const { fetchFn, calls } = igdbFetch({ games: [silksong] });
+    await new IgdbClient(fetchFn, { clientId: 'cid', clientSecret: 'secret' }).game(115253);
+    const body = calls.find((call) => call.url === 'https://api.igdb.com/v4/games')?.body;
+    expect(body).toContain('game_type.type');
+    expect(body).toContain('parent_game');
+  });
+
+  it('links a DLC added after its base game and keeps what IGDB says about it', async () => {
+    const t = setup(igdbFetch({ games: [silksong, seaOfSorrow] }).fetchFn, false);
+    const base = await t.provider.add('115253');
+    const dlc = await t.games.get((await t.provider.add('400001')).id);
+    expect(dlc).toMatchObject({ gameType: 'dlc', parentIgdbId: 115253, parentId: base.id });
+    expect(await t.games.get(base.id)).toMatchObject({
+      gameType: null,
+      parentIgdbId: null,
+      parentId: null,
+    });
+  });
+
+  it('links the DLC of the library to a base game added after them', async () => {
+    const t = setup(igdbFetch({ games: [silksong, seaOfSorrow] }).fetchFn, false);
+    const dlc = await t.provider.add('400001');
+    expect((await t.games.get(dlc.id))?.parentId).toBeNull();
+    const base = await t.provider.add('115253');
+    expect((await t.games.get(dlc.id))?.parentId).toBe(base.id);
+    expect((await t.games.listDlcs(base.id)).map((game) => game.id)).toEqual([dlc.id]);
+  });
+
+  it('reads the game type from its id or its name and ignores other kinds', () => {
+    expect(igdbGameType({ id: 1, game_type: 1 })).toBe('dlc');
+    expect(igdbGameType({ id: 1, game_type: { id: 2, type: 'Expansion' } })).toBe('expansion');
+    expect(igdbGameType({ id: 1, game_type: { type: 'DLC' } })).toBe('dlc');
+    expect(igdbGameType({ id: 1, game_type: { id: 4, type: 'Standalone Expansion' } })).toBeNull();
+    expect(igdbGameType({ id: 1, game_type: { id: 3, type: 'Bundle' } })).toBeNull();
+    expect(igdbGameType({ id: 1 })).toBeNull();
   });
 });

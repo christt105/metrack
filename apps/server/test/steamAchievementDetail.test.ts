@@ -12,6 +12,7 @@ import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 const STEAM_ID = '76561198012345678';
 const SCHEMA = 'https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/';
 const PLAYER = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/';
+const GROUPS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/';
 const UNLOCK = 1_700_000_000;
 
 type Answer = { status: number; body: unknown };
@@ -50,6 +51,7 @@ let api: TestApi;
 let service: SteamAchievementsService;
 let calls: URL[];
 let schemaAnswer: Answer;
+let groupsAnswer: Answer;
 let playerAnswers: Record<string, Answer>;
 
 const network = (async (input: string | URL | Request) => {
@@ -57,6 +59,7 @@ const network = (async (input: string | URL | Request) => {
   const base = `${target.origin}${target.pathname}`;
   calls.push(target);
   if (base === SCHEMA) return Response.json(schemaAnswer.body, { status: schemaAnswer.status });
+  if (base === GROUPS) return Response.json(groupsAnswer.body, { status: groupsAnswer.status });
   if (base === PLAYER) {
     const answer = playerAnswers[target.searchParams.get('appid') ?? ''];
     return Response.json(answer?.body ?? {}, { status: answer?.status ?? 500 });
@@ -67,6 +70,7 @@ const network = (async (input: string | URL | Request) => {
 beforeEach(async () => {
   calls = [];
   schemaAnswer = { status: 200, body: schema };
+  groupsAnswer = { status: 200, body: { response: {} } };
   playerAnswers = {
     '10': { status: 200, body: player([true, false, true]) },
     '20': { status: 200, body: player([false, false, false]) },
@@ -146,6 +150,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
       achievements: [
         {
           apiName: 'C',
+          groupId: 0,
           name: 'Third',
           description: 'Again',
           hidden: false,
@@ -155,6 +160,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
         },
         {
           apiName: 'A',
+          groupId: 0,
           name: 'First',
           description: 'Do it',
           hidden: false,
@@ -164,6 +170,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
         },
         {
           apiName: 'B',
+          groupId: 0,
           name: 'Secret',
           description: null,
           hidden: true,
@@ -172,6 +179,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
           unlockedAt: null,
         },
       ],
+      sections: [{ groupId: 0, name: null, gameId: null, unlocked: 2, total: 3 }],
     });
     expect(await game(1)).toMatchObject({
       achievementsUnlocked: 2,
@@ -183,15 +191,17 @@ describe('GET /api/steam/achievements/:gameId', () => {
 
   it('maps the user language to the Steam language and lets the query override it', async () => {
     await link();
+    const languages = () =>
+      calls.map((url) => url.searchParams.get('l') ?? url.searchParams.get('language'));
     await get(1);
-    expect(calls.map((url) => url.searchParams.get('l'))).toEqual(['english', 'english']);
+    expect(languages()).toEqual(['english', 'english', 'english']);
     calls.length = 0;
     await api.app.inject({ method: 'PATCH', url: '/api/settings', payload: { language: 'es' } });
     await get(1);
-    expect(calls.map((url) => url.searchParams.get('l'))).toEqual(['spanish', 'spanish']);
+    expect(languages()).toEqual(['spanish', 'spanish', 'spanish']);
     calls.length = 0;
     await get(1, '?language=en');
-    expect(calls.map((url) => url.searchParams.get('l'))).toEqual(['english', 'english']);
+    expect(languages()).toEqual(['english', 'english', 'english']);
   });
 
   it('answers none for a game without stats and stores a total of 0', async () => {
@@ -241,6 +251,114 @@ describe('GET /api/steam/achievements/:gameId', () => {
       achievementsCheckedAt: null,
       lastPlayedAt: null,
       achievementUnlocks: null,
+    });
+  });
+
+  describe('with the achievements of a DLC in a group of their own', () => {
+    beforeEach(() => {
+      groupsAnswer = {
+        status: 200,
+        body: {
+          response: {
+            achievements: [
+              { internal_name: 'A', groupid: 0 },
+              { internal_name: 'B', groupid: 0 },
+              { internal_name: 'C', groupid: 1 },
+            ],
+            groups: [
+              { groupid: 0, localized_name: '', dlcappid: 0 },
+              { groupid: 1, localized_name: 'Sea of Sorrow', dlcappid: 0 },
+            ],
+          },
+        },
+      };
+      api.db.exec(
+        "INSERT INTO videogame (id, igdb_id, steam_appid, title, game_type, parent_igdb_id) VALUES (9, 2009, '3928720', 'Hollow Knight: Silksong - Sea of Sorrow', 'dlc', 2001)",
+      );
+      api.db.exec(
+        "INSERT INTO videogame_entry (user_id, videogame_id, status, parent_id) VALUES (1, 9, 'in_progress', 1)",
+      );
+    });
+
+    it('splits the base game page in sections and counts only group 0 for it', async () => {
+      await link();
+      const detail = (await get(1)).json();
+      expect(detail).toMatchObject({ state: 'ok', unlocked: 1, total: 2 });
+      expect(detail.sections).toEqual([
+        { groupId: 0, name: null, gameId: null, unlocked: 1, total: 2 },
+        { groupId: 1, name: 'Sea of Sorrow', gameId: 9, unlocked: 1, total: 1 },
+      ]);
+      expect(detail.achievements.map((a: { apiName: string }) => a.apiName)).toEqual([
+        'C',
+        'A',
+        'B',
+      ]);
+      expect(await game(1)).toMatchObject({ achievementsUnlocked: 1, achievementsTotal: 2 });
+      expect(await game(9)).toMatchObject({
+        achievementsUnlocked: 1,
+        achievementsTotal: 1,
+        achievementUnlocks: [new Date((UNLOCK + 2) * 1000).toISOString().slice(0, 10)],
+      });
+    });
+
+    it('answers only its own group on the page of the DLC, asking Steam about the base game', async () => {
+      await link();
+      const detail = (await get(9)).json();
+      expect(detail).toMatchObject({ state: 'ok', unlocked: 1, total: 1 });
+      expect(detail.sections).toEqual([
+        { groupId: 1, name: 'Sea of Sorrow', gameId: 9, unlocked: 1, total: 1 },
+      ]);
+      expect(detail.achievements.map((a: { apiName: string }) => a.apiName)).toEqual(['C']);
+      expect(calls.every((url) => url.searchParams.get('appid') === '10')).toBe(true);
+    });
+
+    it('keeps a group no DLC of the library takes out of the base game count', async () => {
+      api.db.exec('DELETE FROM videogame_entry WHERE videogame_id = 9');
+      await link();
+      const detail = (await get(1)).json();
+      expect(detail).toMatchObject({ unlocked: 1, total: 2 });
+      expect(detail.sections[1]).toEqual({
+        groupId: 1,
+        name: 'Sea of Sorrow',
+        gameId: null,
+        unlocked: 1,
+        total: 1,
+      });
+      expect(await game(1)).toMatchObject({
+        achievementsUnlocked: 1,
+        achievementsTotal: 2,
+        achievementUnlocks: [
+          new Date(UNLOCK * 1000).toISOString().slice(0, 10),
+          new Date((UNLOCK + 2) * 1000).toISOString().slice(0, 10),
+        ],
+      });
+    });
+
+    it('matches the groups in English and names them in the language of the page', async () => {
+      await link();
+      await api.app.inject({ method: 'PATCH', url: '/api/settings', payload: { language: 'es' } });
+      await get(1);
+      expect(
+        calls
+          .filter((url) => url.pathname.endsWith('/GetGameAchievements/v1/'))
+          .map((url) => url.searchParams.get('language')),
+      ).toEqual(['spanish', 'english']);
+      expect(await game(9)).toMatchObject({ achievementsTotal: 1 });
+    });
+
+    it('answers unavailable on the page of a DLC when Steam does not say the groups', async () => {
+      groupsAnswer = { status: 500, body: {} };
+      await link();
+      expect((await get(9)).json()).toMatchObject({ state: 'unavailable', sections: [] });
+    });
+
+    it('shows one section and stores nothing when Steam does not say the groups', async () => {
+      groupsAnswer = { status: 500, body: {} };
+      await link();
+      const detail = (await get(1)).json();
+      expect(detail).toMatchObject({ state: 'ok', unlocked: 2, total: 3 });
+      expect(detail.sections).toHaveLength(1);
+      expect(await game(1)).toMatchObject({ achievementsTotal: null });
     });
   });
 });
