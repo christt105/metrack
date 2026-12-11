@@ -202,7 +202,7 @@ describe('POST /api/steam/achievements', () => {
         ],
       };
       api.db.exec(
-        "INSERT INTO videogame (id, igdb_id, steam_appid, title) VALUES (9, 2009, '3928720', 'Sea of Sorrow')",
+        "INSERT INTO videogame (id, igdb_id, steam_appid, title) VALUES (9, 2009, '4000000', 'Sea of Sorrow')",
       );
       api.db.exec(
         "INSERT INTO videogame_entry (user_id, videogame_id, status, parent_id) VALUES (1, 9, 'planned', 1)",
@@ -218,7 +218,7 @@ describe('POST /api/steam/achievements', () => {
         achievementsTotal: 2,
         achievementUnlocks: [],
       });
-      expect(calls.map((url) => url.searchParams.get('appid'))).not.toContain('3928720');
+      expect(calls.map((url) => url.searchParams.get('appid'))).not.toContain('4000000');
       expect(
         (await api.app.inject({ method: 'GET', url: '/api/media?type=videogame' })).json(),
       ).toMatchObject({

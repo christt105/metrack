@@ -5,7 +5,7 @@ import { parentLinkProblem } from '../src/dlc/parentLinkProblem.js';
 describe('matchAchievementGroups', () => {
   it('gives the only group to the only DLC, whatever its title', () => {
     const groups = [{ id: 1, name: 'Sea of Sorrow', dlcAppId: null }];
-    const dlcs = [{ id: 7, title: 'Silksong DLC', steamAppId: '3928720' }];
+    const dlcs = [{ id: 7, title: 'Silksong DLC', steamAppId: null }];
     expect(matchAchievementGroups(groups, dlcs)).toEqual(new Map([[1, 7]]));
   });
 

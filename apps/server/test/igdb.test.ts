@@ -212,7 +212,6 @@ describe('IgdbGameProvider', () => {
     name: 'Hollow Knight: Silksong - Sea of Sorrow',
     game_type: { id: 1, type: 'DLC' },
     parent_game: 115253,
-    external_games: [{ external_game_source: 1, uid: '3928720' }],
   };
 
   it('asks IGDB for the game type and the base game', async () => {

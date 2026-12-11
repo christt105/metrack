@@ -115,6 +115,24 @@ beforeAll(async () => {
     achievementsTotal: 10,
     review: 'Plays like [[dune]].',
   });
+  const base = await repositories.videogames.create({
+    ...emptyVideogame(),
+    title: 'Silksong',
+    status: 'completed',
+  });
+  const dlc = await repositories.videogames.create({
+    ...emptyVideogame(),
+    title: 'Sea of Sorrow',
+    gameType: 'dlc',
+    parentId: base.id,
+    status: 'in_progress',
+  });
+  await repositories.videogames.create({
+    ...emptyVideogame(),
+    title: 'Pending DLC',
+    parentId: base.id,
+    pendingReview: true,
+  });
   const book = await repositories.books.create({
     ...emptyBook(),
     title: 'Dune book',
@@ -132,6 +150,8 @@ beforeAll(async () => {
     hidden: ['series', hidden.id],
     bare: ['series', bare.id],
     game: ['videogame', game.id],
+    base: ['videogame', base.id],
+    dlc: ['videogame', dlc.id],
     book: ['book', book.id],
   });
 });
@@ -178,6 +198,8 @@ describe('the item library', () => {
       hidden: 0,
       bare: 0,
       game: 0,
+      base: 0,
+      dlc: 0,
       book: 0,
     }),
   )('renders %s exactly as the whole library does', async (name) => {
@@ -185,6 +207,13 @@ describe('the item library', () => {
     const expected = await fromLibrary(kind, id, 'https://metrack.test');
     expect(await fromItem(kind, id, 'https://metrack.test')).toBe(expected);
     if (name !== 'hidden') expect(expected).not.toBeNull();
+  });
+
+  it('links a base game and its shown DLC both ways', async () => {
+    const base = (await fromItem(...ids.base!, ''))!;
+    expect(base).toContain(`href="/u/ana/videogame/${ids.dlc![1]}"`);
+    expect(base).not.toContain('Pending DLC');
+    expect(await fromItem(...ids.dlc!, '')).toContain(`href="/u/ana/videogame/${ids.base![1]}"`);
   });
 
   it('resolves the wikilinks of a review to the linked items', async () => {

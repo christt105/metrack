@@ -273,7 +273,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
         },
       };
       api.db.exec(
-        "INSERT INTO videogame (id, igdb_id, steam_appid, title, game_type, parent_igdb_id) VALUES (9, 2009, '3928720', 'Hollow Knight: Silksong - Sea of Sorrow', 'dlc', 2001)",
+        "INSERT INTO videogame (id, igdb_id, steam_appid, title, game_type, parent_igdb_id) VALUES (9, 2009, NULL, 'Hollow Knight: Silksong - Sea of Sorrow', 'dlc', 2001)",
       );
       api.db.exec(
         "INSERT INTO videogame_entry (user_id, videogame_id, status, parent_id) VALUES (1, 9, 'in_progress', 1)",
