@@ -35,16 +35,12 @@ export function renderCard(library: Library, entry: PublicEntry, date: string | 
       ? `<span class="card-mark" title="${messages.card.hasReview}">${icon('review', 14)}</span>`
       : '',
   ].join('');
-  const hours = showsHours(entry)
-    ? `<span class="card-hours" title="${escapeHtml(messages.card.timeSpent)}">${icon('clock', 12)} ${formatHours(entry.timeSpent.minutes, messages)}</span>`
-    : '';
   const badges = [
     `<span class="card-type" title="${messages.typeLabels[type]}">${icon(TYPE_ICONS[type], 14)}</span>`,
     rating === null
       ? ''
       : `<span class="card-rating ${ratingClass(entry.rating)}" title="${escapeHtml(rating.label)}">${icon(rating.icon, 16)}</span>`,
     marks === '' ? '' : `<span class="card-marks">${marks}</span>`,
-    hours,
   ].join('');
   const seasons =
     entry.kind === 'series'
@@ -58,5 +54,8 @@ export function renderCard(library: Library, entry: PublicEntry, date: string | 
           ? ''
           : formatDate(shownDate, messages)
         : (messages.statusLabels[status] ?? '');
-  return `<article class="card" data-title="${escapeHtml(entry.title.toLowerCase())}" data-year="${year}" data-type="${type}" data-status="${status}" data-rating="${entry.rating ?? ''}" data-genres="${pipe(entry.genres)}" data-tags="${pipe(entry.tags)}" data-platforms="${pipe(entry.platforms)}"><a class="card-link" href="${href}"><div class="card-poster"><img src="${escapeHtml(coverSrc(entry.cover, handle, 'thumb'))}" alt="" loading="lazy" decoding="async" width="300" height="450">${badges}</div><h3 class="card-title">${escapeHtml(entry.title)}</h3><p class="card-caption">${escapeHtml(caption)}</p></a></article>`;
+  const hours = showsHours(entry)
+    ? ` <span class="card-hours" title="${escapeHtml(messages.card.timeSpent)}">${caption === '' ? '' : '· '}${formatHours(entry.timeSpent.minutes, messages)}</span>`
+    : '';
+  return `<article class="card" data-title="${escapeHtml(entry.title.toLowerCase())}" data-year="${year}" data-type="${type}" data-status="${status}" data-rating="${entry.rating ?? ''}" data-genres="${pipe(entry.genres)}" data-tags="${pipe(entry.tags)}" data-platforms="${pipe(entry.platforms)}"><a class="card-link" href="${href}"><div class="card-poster"><img src="${escapeHtml(coverSrc(entry.cover, handle, 'thumb'))}" alt="" loading="lazy" decoding="async" width="300" height="450">${badges}</div><h3 class="card-title">${escapeHtml(entry.title)}</h3><p class="card-caption">${escapeHtml(caption)}${hours}</p></a></article>`;
 }

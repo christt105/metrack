@@ -54,10 +54,11 @@ describe('hours on the public pages', () => {
     expect(renderDetail(library, 'movie', 1)).not.toContain(' h</span>');
   });
 
-  it('shows a discreet badge on the cards that have hours', () => {
+  it('adds the hours to the caption of the cards that have them', () => {
     const html = renderHome(library);
-    expect(card(html, 'Played')).toContain('card-hours');
-    expect(card(html, 'Played')).toContain('1.5 h');
+    expect(card(html, 'Played')).toMatch(
+      /<p class="card-caption">[^<]+ <span class="card-hours" title="Time spent">· 1\.5 h<\/span><\/p>/,
+    );
     expect(card(html, 'Untracked')).not.toContain('card-hours');
     expect(card(html, 'Film')).not.toContain('card-hours');
   });

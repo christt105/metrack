@@ -905,6 +905,7 @@ select {
   color: #3a2a00;
 }
 
+
 .card-title {
   margin-top: var(--s-2);
   font-size: 14px;
@@ -921,6 +922,10 @@ select {
   margin-top: 2px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.card-hours {
+  white-space: nowrap;
 }
 
 /* Detail */
