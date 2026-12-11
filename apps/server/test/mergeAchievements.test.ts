@@ -67,3 +67,25 @@ describe('mergeAchievements', () => {
     ]);
   });
 });
+
+describe('achievement icons', () => {
+  it('moves legacy icon addresses to the community assets host and keeps others', () => {
+    const [locked] = mergeAchievements(
+      [
+        {
+          name: 'NEW',
+          displayName: 'New',
+          description: 'n',
+          icon: 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/1030300/19fede5ccb968097ddcf8ed8956cb18b740ff7f8.jpg',
+          icongray:
+            'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/1030300/875e5dacb9602541bc09f8e812745addf3ccde8e.jpg',
+        },
+      ],
+      [],
+    );
+    expect(locked?.iconUrl).toBe(
+      'https://shared.fastly.steamstatic.com/community_assets/images/apps/1030300/875e5dacb9602541bc09f8e812745addf3ccde8e.jpg',
+    );
+    expect(mergeAchievements(schema, [])[0]?.iconUrl).toBe('ga');
+  });
+});

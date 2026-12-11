@@ -1,6 +1,7 @@
 import type { SteamAchievement } from '@metrack/domain';
 import type { SteamPlayerAchievement } from '../providers/steam/SteamPlayerAchievement.js';
 import type { SteamSchemaAchievement } from '../providers/steam/SteamSchemaAchievement.js';
+import { steamAchievementIcon } from './steamAchievementIcon.js';
 
 /**
  * Joins what a game defines with what the player unlocked. The schema decides which achievements exist and their
@@ -25,7 +26,7 @@ export function mergeAchievements(
       name: definition.displayName || entry?.name || definition.name,
       description: hidden && !unlocked ? null : description || null,
       hidden,
-      iconUrl: icon || null,
+      iconUrl: icon ? steamAchievementIcon(icon) : null,
       unlocked,
       unlockedAt: time > 0 ? new Date(time * 1000).toISOString() : null,
     };
