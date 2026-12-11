@@ -217,6 +217,14 @@ export const es: Messages = {
     dlcOf: 'DLC de',
     gameTypes: { dlc: 'DLC', expansion: 'Expansión' },
     openLink: 'Abrir',
+    publicShare: {
+      button: 'Compartir',
+      open: 'Página pública',
+      openHint: 'Abrir esta página de tu biblioteca pública en otra pestaña',
+      copied: 'Enlace copiado.',
+      shared: 'Compartido.',
+      failed: 'No se ha podido compartir el enlace.',
+    },
   },
   unmatched: {
     title: (count: number) =>
@@ -1168,6 +1176,7 @@ export const es: Messages = {
         steps: [
           'Tu página pública enseña toda tu biblioteca con sus notas y reseñas en una dirección que no pide iniciar sesión, y su feed RSS lista lo que has terminado. Los títulos pendientes de revisión nunca aparecen y se pide a los buscadores que no la indexen.',
           'Empieza desactivada. Para activarla o apagarla, abre Ajustes, Perfil, «Página pública» y marca o desmarca «Activar la página».',
+          'Mientras está activa, la ficha de cada título que enseña tiene «Compartir» (el menú de compartir del móvil, o el enlace copiado en el ordenador) y «Página pública», que abre la página pública de ese título en otra pestaña.',
         ],
       },
       {

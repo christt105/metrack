@@ -1,6 +1,8 @@
 import {
   finishDates,
   hasAllAchievements,
+  isPublished,
+  isSeriesPublished,
   itemTimeSpent,
   movieTimeSpent,
   seasonTimeSpent,
@@ -201,9 +203,11 @@ function bookEntry(book: Book, entries: readonly TimeEntry[]): PublicEntry {
  */
 export function buildLibrary(input: SiteInput, messages: SiteMessages = es): Library {
   const seriesById = new Map(input.series.map((series) => [series.id, series]));
-  const seasonCount = new Map<number, number>();
+  const seasonsBySeries = new Map<number, Season[]>();
   for (const season of input.seasons) {
-    seasonCount.set(season.seriesId, (seasonCount.get(season.seriesId) ?? 0) + 1);
+    const list = seasonsBySeries.get(season.seriesId);
+    if (list) list.push(season);
+    else seasonsBySeries.set(season.seriesId, [season]);
   }
   const catalogs = new Map(input.seasonEpisodes.map((catalog) => [catalog.seasonId, catalog]));
   const watchesBySeries = new Map(input.episodeWatches.map((entry) => [entry.seriesId, entry]));
@@ -221,31 +225,30 @@ export function buildLibrary(input: SiteInput, messages: SiteMessages = es): Lib
     else entriesByItem.set(key, [entry]);
   }
   const seasons = input.seasons
-    .filter((season) => !season.pendingReview)
+    .filter(isPublished)
     .sort((a, b) => a.number - b.number || a.id - b.id)
     .map((season) =>
       seasonEntry(
         season,
         seriesById.get(season.seriesId),
-        seasonCount.get(season.seriesId) === 1,
+        seasonsBySeries.get(season.seriesId)?.length === 1,
         messages,
         catalogs.get(season.id),
         watchesBySeries.get(season.seriesId),
       ),
     );
-  const shown = new Set(seasons.map((season) => season.seriesId));
   const series = input.series
-    .filter((entry) => (seasonCount.get(entry.id) ?? 0) === 0 || shown.has(entry.id))
+    .filter((entry) => isSeriesPublished(seasonsBySeries.get(entry.id) ?? []))
     .map(seriesEntry);
   return {
     handle: input.handle,
     messages,
     profile: input.profile,
-    movies: input.movies.filter((movie) => !movie.pendingReview).map(movieEntry),
+    movies: input.movies.filter(isPublished).map(movieEntry),
     series,
     seasons,
     videogames: input.videogames
-      .filter((game) => !game.pendingReview)
+      .filter(isPublished)
       .map((game) =>
         gameEntry(
           game,
@@ -254,7 +257,7 @@ export function buildLibrary(input: SiteInput, messages: SiteMessages = es): Lib
         ),
       ),
     books: input.books
-      .filter((book) => !book.pendingReview)
+      .filter(isPublished)
       .map((book) => bookEntry(book, entriesByItem.get(`book:${book.id}`) ?? [])),
   };
 }

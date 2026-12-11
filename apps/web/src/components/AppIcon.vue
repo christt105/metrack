@@ -58,6 +58,12 @@ defineProps<{ name: AppIconName; size?: number }>();
         stroke="none"
       />
     </template>
+    <template v-else-if="name === 'share'">
+      <circle cx="17.5" cy="5.5" r="2.5" />
+      <circle cx="6.5" cy="12" r="2.5" />
+      <circle cx="17.5" cy="18.5" r="2.5" />
+      <path d="m8.7 10.7 6.6-3.9M8.7 13.3l6.6 3.9" />
+    </template>
     <template v-else-if="name === 'crown'">
       <path d="M4 18.5h16M4.5 17 3.5 8l4.8 4L12 5.5l3.7 6.5 4.8-4-1 9z" />
     </template>
