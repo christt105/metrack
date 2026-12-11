@@ -312,11 +312,11 @@ describe('GET /api/steam/achievements/:gameId', () => {
       expect(calls.every((url) => url.searchParams.get('appid') === '10')).toBe(true);
     });
 
-    it('keeps a group no DLC of the library takes out of the base game count', async () => {
+    it('keeps in the base game a group without a DLC app when no DLC of the library takes it', async () => {
       api.db.exec('DELETE FROM videogame_entry WHERE videogame_id = 9');
       await link();
       const detail = (await get(1)).json();
-      expect(detail).toMatchObject({ unlocked: 1, total: 2 });
+      expect(detail).toMatchObject({ unlocked: 2, total: 3 });
       expect(detail.sections[1]).toEqual({
         groupId: 1,
         name: 'Sea of Sorrow',
@@ -324,6 +324,15 @@ describe('GET /api/steam/achievements/:gameId', () => {
         unlocked: 1,
         total: 1,
       });
+      expect(await game(1)).toMatchObject({ achievementsUnlocked: 2, achievementsTotal: 3 });
+    });
+
+    it('takes out of the base game a group Steam names a DLC app for, keeping its unlock days', async () => {
+      api.db.exec('DELETE FROM videogame_entry WHERE videogame_id = 9');
+      const body = groupsAnswer.body as { response: { groups: { dlcappid: number }[] } };
+      body.response.groups[1]!.dlcappid = 4394810;
+      await link();
+      expect((await get(1)).json()).toMatchObject({ unlocked: 1, total: 2 });
       expect(await game(1)).toMatchObject({
         achievementsUnlocked: 1,
         achievementsTotal: 2,
@@ -332,6 +341,34 @@ describe('GET /api/steam/achievements/:gameId', () => {
           new Date((UNLOCK + 2) * 1000).toISOString().slice(0, 10),
         ],
       });
+    });
+
+    it('shows every group of a game whose groups are not DLC and counts them all', async () => {
+      api.db.exec('DELETE FROM videogame_entry WHERE videogame_id = 9');
+      groupsAnswer = {
+        status: 200,
+        body: {
+          response: {
+            achievements: [
+              { internal_name: 'A', groupid: 1 },
+              { internal_name: 'B', groupid: 1 },
+              { internal_name: 'C', groupid: 2 },
+            ],
+            groups: [
+              { groupid: 0, localized_name: '', dlcappid: 0 },
+              { groupid: 1, localized_name: 'Cooperative', dlcappid: 0 },
+              { groupid: 2, localized_name: 'Single Player', dlcappid: 0 },
+            ],
+          },
+        },
+      };
+      await link();
+      const detail = (await get(1)).json();
+      expect(detail).toMatchObject({ state: 'ok', unlocked: 2, total: 3 });
+      expect(detail.sections.map((section: { name: string }) => section.name)).toEqual([
+        'Cooperative',
+        'Single Player',
+      ]);
     });
 
     it('matches the groups in English and names them in the language of the page', async () => {

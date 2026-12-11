@@ -36,10 +36,11 @@ function cost(dlcs: number): number {
  * how many the user unlocked. A game Steam says has no achievements is stored with a total of 0; a game Steam could
  * not answer for keeps its previous counts, so unknown is never turned into "0 of N" nor into a complete game.
  *
- * Steam keeps the achievements of a DLC in its base game, in a group of their own. A base game counts only its group
- * 0, and each group goes to the DLC of the library linked to the base game that `matchAchievementGroups` pairs with
- * it; a linked DLC without a group has none. The unlock days of a group no DLC of the library takes stay with the
- * base game, so they still count as activity. A DLC is never asked about by itself: its base game is.
+ * Steam keeps the achievements of a DLC in its base game, in a group of their own. Each group goes to the DLC of the
+ * library linked to the base game that `matchAchievementGroups` pairs with it; a linked DLC without a group has none.
+ * The base game counts every other group except those Steam names a DLC app for, so a game whose groups are not DLC
+ * (a co-op campaign) keeps them all. The unlock days of a group no DLC of the library takes stay with the base game,
+ * so they still count as activity. A DLC is never asked about by itself: its base game is.
  */
 export class SteamAchievementsService {
   constructor(
@@ -155,9 +156,7 @@ export class SteamAchievementsService {
         player.length === 0 ? [] : await this.steam.achievementSchema(game.steamAppId, language);
       const all = mergeAchievements(schema, player, groups?.display.groupOf);
       const sections = this.sections(all, groups?.display, split.groupGames).filter((section) =>
-        asked.id === game.id
-          ? section.groupId === 0 || section.total > 0
-          : section.gameId === asked.id,
+        asked.id === game.id ? section.total > 0 : section.gameId === asked.id,
       );
       const shown = new Set(sections.map((section) => section.groupId));
       return {

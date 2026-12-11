@@ -5,9 +5,11 @@ import { summarizeAchievements } from '../providers/steam/summarizeAchievements.
 import type { SteamAchievementsSplit } from './SteamAchievementsSplit.js';
 
 /**
- * Splits the achievements of a base game by Steam group. The base game counts group 0 and keeps the unlock days of
- * every group no DLC takes; each DLC counts its group, or none when no group is its own. Without `groups` (Steam did
- * not say) every achievement is the base game's and the DLC are left out.
+ * Splits the achievements of a base game by Steam group. A group belongs to a DLC when it goes to a DLC of the library
+ * or Steam names the DLC's app for it; every other group (group 0, and groups such as a co-op campaign) is the base
+ * game's. The base game counts its groups and keeps the unlock days of every group no DLC of the library takes; each
+ * DLC counts its group, or none when no group is its own. Without `groups` (Steam did not say) every achievement is
+ * the base game's and the DLC are left out.
  */
 export function splitAchievements(
   player: readonly SteamPlayerAchievement[],
@@ -21,7 +23,11 @@ export function splitAchievements(
   const groupOf = (achievement: SteamPlayerAchievement): number =>
     groups.groupOf.get(achievement.apiname ?? '') ?? 0;
   const taken = new Set(groupGames.keys());
-  const own = player.filter((achievement) => groupOf(achievement) === 0);
+  const dlcGroups = new Set([
+    ...taken,
+    ...groups.groups.filter((group) => group.dlcAppId !== null).map((group) => group.id),
+  ]);
+  const own = player.filter((achievement) => !dlcGroups.has(groupOf(achievement)));
   const kept = summarizeAchievements(
     player.filter((achievement) => !taken.has(groupOf(achievement))),
   );
