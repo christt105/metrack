@@ -1,10 +1,10 @@
 import type { WrappedInput } from '@metrack/domain';
+import type { PublicSiteSources } from '../site/PublicSiteSources.js';
 import type { UserScope } from '../users/UserScope.js';
-import type { WrappedSources } from './WrappedSources.js';
 
 /** Reads one user's whole library, as that user, for the yearly summary. */
 export function loadWrappedInput(
-  sources: WrappedSources,
+  sources: PublicSiteSources,
   scope: UserScope,
   userId: number,
 ): Promise<WrappedInput> {

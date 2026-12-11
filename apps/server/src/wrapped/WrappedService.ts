@@ -6,10 +6,10 @@ import {
   type WrappedInput,
   type WrappedSummary,
 } from '@metrack/domain';
+import type { PublicSiteSources } from '../site/PublicSiteSources.js';
 import type { UserScope } from '../users/UserScope.js';
 import { loadWrappedInput } from './loadWrappedInput.js';
 import type { WrappedCache } from './WrappedCache.js';
-import type { WrappedSources } from './WrappedSources.js';
 
 const YEARS_KEY = 'wrapped-years.json';
 const FAR_FUTURE = '9999-12-31';
@@ -20,7 +20,7 @@ const PUBLIC = { publicOnly: true };
  */
 export class WrappedService {
   constructor(
-    private readonly sources: WrappedSources,
+    private readonly sources: PublicSiteSources,
     private readonly scope: UserScope,
     private readonly cache: WrappedCache | null,
     private readonly now: () => Date = () => new Date(),

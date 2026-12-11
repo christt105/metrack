@@ -1,6 +1,14 @@
 import type { EpisodeWatchesOfSeries } from './EpisodeWatchesOfSeries.js';
 import type { SiteProfile } from './SiteProfile.js';
-import type { Book, Movie, Season, SeasonEpisodes, Series, Videogame } from '@metrack/domain';
+import type {
+  Book,
+  Movie,
+  Season,
+  SeasonEpisodes,
+  Series,
+  Videogame,
+  WrappedPlaytime,
+} from '@metrack/domain';
 
 /** What one user's public pages are built from: only their own data, as stored. */
 export interface SiteInput {
@@ -15,4 +23,6 @@ export interface SiteInput {
   seasonEpisodes: SeasonEpisodes[];
   /** What the user watched and skipped of each series that has episode watches. */
   episodeWatches: EpisodeWatchesOfSeries[];
+  /** The monthly Steam playtime snapshots of the games, which place their hours by year. */
+  playtime: WrappedPlaytime[];
 }

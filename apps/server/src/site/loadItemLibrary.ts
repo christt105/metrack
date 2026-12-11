@@ -121,6 +121,7 @@ export async function loadItemLibrary(
         books: byId(target.books ?? [], linked.books),
         seasonEpisodes: [],
         episodeWatches: [],
+        playtime: [],
       },
       messagesFor(language),
     );

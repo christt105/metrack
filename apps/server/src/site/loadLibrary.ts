@@ -32,6 +32,9 @@ export function loadLibrary(
         episodeWatches: (await sources.episodeWatches.list()).map(
           ({ seriesId, watched, skipped }) => ({ seriesId, watched, skipped }),
         ),
+        playtime: (await sources.steamLibrary.snapshots(userId)).map(
+          ({ videogameId, month, minutes }) => ({ videogameId, month, minutes }),
+        ),
       },
       messagesFor(language),
     ),

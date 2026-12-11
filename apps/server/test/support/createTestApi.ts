@@ -248,6 +248,7 @@ export async function createTestApi(
         books,
         seasonEpisodes,
         episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
+        steamLibrary: new SqliteSteamLibraryRepository(db),
       },
       publicUrl: options.publicUrl ?? null,
       trustForwardedHeaders: options.trustForwardedHeaders ?? true,
