@@ -31,6 +31,15 @@ export { unwatchedAired } from './unwatchedAired.js';
 export { toSeasonEpisodeItem } from './toSeasonEpisodeItem.js';
 export { isEpisodeCatalogStale } from './isEpisodeCatalogStale.js';
 export { isSeasonAiring } from './isSeasonAiring.js';
+export type { SeriesActivity } from './SeriesActivity.js';
+export { ACTIVE_SERIES_RECENT_DAYS, isSeriesActive } from './isSeriesActive.js';
+export {
+  ACTIVE_SERIES_REFRESH_DAYS,
+  INACTIVE_SERIES_REFRESH_DAYS,
+  catalogRefreshDueAt,
+} from './catalogRefreshDueAt.js';
+export type { SeasonRefreshCheck } from './SeasonRefreshCheck.js';
+export { CATALOG_REFRESH_MIN_AGE_HOURS, needsCatalogRefresh } from './needsCatalogRefresh.js';
 export { numberedEpisodes } from './numberedEpisodes.js';
 export type { ParsedEpisodeKey } from './ParsedEpisodeKey.js';
 export { episodeKey } from './episodeKey.js';
