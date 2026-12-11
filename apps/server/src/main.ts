@@ -12,6 +12,7 @@ import { AsyncUserScope } from './users/AsyncUserScope.js';
 import { seedOwnerSettings } from './users/seedOwnerSettings.js';
 import { UserJobContext } from './users/UserJobContext.js';
 import { createEditServices } from './api/createEditServices.js';
+import { IgdbImageProvider } from './artwork/IgdbImageProvider.js';
 import { SteamGridDbImageProvider } from './artwork/SteamGridDbImageProvider.js';
 import { loadConfig } from './config/loadConfig.js';
 import { createImageStore } from './images/createImageStore.js';
@@ -136,7 +137,10 @@ const { metadataCache, titleProviders, imageProviders, tmdb } = createProviderRe
   imageStore,
   {
     title: igdbGames,
-    image: steamGridDb ? new SteamGridDbImageProvider(steamGridDb) : undefined,
+    images: [
+      ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
+      ...(igdb ? [new IgdbImageProvider(igdb.client)] : []),
+    ],
   },
   fakeProviders ? new FakeMovieProvider(movies) : undefined,
 );

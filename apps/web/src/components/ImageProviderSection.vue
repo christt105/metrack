@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { ImageCandidate, ImageKind } from '@metrack/domain';
 import { useLocale } from '../composables/useLocale';
 import { useMessages } from '../composables/useMessages';
 import { languageName } from '../logic/languageName';
 
-defineProps<{
+const props = defineProps<{
   provider: string;
+  baseGame: boolean;
   candidates: ImageCandidate[];
   failure: string | null;
   kind: ImageKind;
@@ -16,15 +18,21 @@ const emit = defineEmits<{ choose: [url: string] }>();
 const messages = useMessages();
 const locale = useLocale();
 
+const title = computed(() =>
+  props.baseGame
+    ? messages.artwork.baseGameProviderLabel(props.provider)
+    : messages.artwork.providerLabel(props.provider),
+);
+
 function language(code: string): string {
   return languageName(code, messages.artwork.languageNames, locale.language.value);
 }
 </script>
 
 <template>
-  <section class="provider" :data-test="`provider-${provider}`">
+  <section class="provider" :data-test="`provider-${provider}${baseGame ? '-base' : ''}`">
     <h3 class="title">
-      {{ messages.artwork.providerLabel(provider) }}
+      {{ title }}
       <span class="muted count" data-test="provider-count">{{ candidates.length }}</span>
     </h3>
     <p v-if="failure" class="notice error">

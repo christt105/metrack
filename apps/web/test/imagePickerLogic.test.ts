@@ -113,6 +113,26 @@ describe('buildImageSections', () => {
     ]);
   });
 
+  it('puts the base game images of a DLC in their own sections after the rest', () => {
+    const base = (provider: string, n: number) => ({
+      ...candidate(provider, null, n),
+      baseGame: true,
+    });
+    const sections = buildImageSections(
+      {
+        candidates: [base('steam', 3), candidate('igdb', null), base('igdb', 2), base('igdb', 4)],
+        failures: [{ provider: 'steamgriddb', error: 'down' }],
+      },
+      'all',
+    );
+    expect(sections.map((s) => [s.provider, s.baseGame, s.candidates.length, s.failure])).toEqual([
+      ['steamgriddb', false, 0, 'down'],
+      ['igdb', false, 1, null],
+      ['steam', true, 1, null],
+      ['igdb', true, 2, null],
+    ]);
+  });
+
   it('has no section for a provider with nothing and no failure', () => {
     expect(buildImageSections({ candidates: [], failures: [] }, 'all')).toEqual([]);
   });

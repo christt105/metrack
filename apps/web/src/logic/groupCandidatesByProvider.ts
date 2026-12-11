@@ -1,7 +1,7 @@
 import type { ImageCandidate } from '@metrack/domain';
 import type { ImageProviderGroup } from './ImageProviderGroup';
 
-const KNOWN_ORDER = ['tmdb', 'tvdb', 'steam', 'steamgriddb', 'openlibrary', 'metrack'];
+const KNOWN_ORDER = ['tmdb', 'tvdb', 'steam', 'steamgriddb', 'igdb', 'openlibrary', 'metrack'];
 
 /** The position of a provider in the picker: the known ones in a fixed order, the rest after them. */
 function rank(provider: string): number {

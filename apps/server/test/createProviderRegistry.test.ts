@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { IgdbImageProvider } from '../src/artwork/IgdbImageProvider.js';
 import { SteamGridDbImageProvider } from '../src/artwork/SteamGridDbImageProvider.js';
 import { createImageStore } from '../src/images/createImageStore.js';
 import { createProviderRegistry } from '../src/providers/createProviderRegistry.js';
@@ -19,13 +20,13 @@ describe('createProviderRegistry', () => {
       label: 'with TMDB credentials',
       apiKey: 'test-key',
       tmdbProvider: 'tmdb',
-      imageNames: ['tmdb', 'steam', 'steamgriddb', 'openlibrary', 'metrack'],
+      imageNames: ['tmdb', 'steam', 'steamgriddb', 'igdb', 'openlibrary', 'metrack'],
     },
     {
       label: 'without TMDB credentials',
       apiKey: undefined,
       tmdbProvider: undefined,
-      imageNames: ['steam', 'steamgriddb', 'openlibrary', 'metrack'],
+      imageNames: ['steam', 'steamgriddb', 'igdb', 'openlibrary', 'metrack'],
     },
   ])('registers providers $label', ({ apiKey, tmdbProvider, imageNames }) => {
     const db = openTestDatabase();
@@ -53,7 +54,7 @@ describe('createProviderRegistry', () => {
           steamGridDb,
           repositories.gameArtwork,
         ),
-        image: new SteamGridDbImageProvider(steamGridDb),
+        images: [new SteamGridDbImageProvider(steamGridDb), new IgdbImageProvider(igdb)],
       },
     );
 

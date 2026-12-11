@@ -459,12 +459,16 @@ export const es: Messages = {
       tvdb: 'TheTVDB',
       steam: 'Steam',
       steamgriddb: 'SteamGridDB',
+      igdb: 'IGDB',
       openlibrary: 'Open Library',
       hardcover: 'Hardcover',
       metrack: 'De otros usuarios',
     } as Record<string, string>,
     providerLabel(provider: string): string {
       return this.providers[provider] ?? provider;
+    },
+    baseGameProviderLabel(provider: string): string {
+      return `${this.providerLabel(provider)} · juego base`;
     },
     providerFailed(provider: string, error: string): string {
       return `${this.providerLabel(provider)}: ${error}`;

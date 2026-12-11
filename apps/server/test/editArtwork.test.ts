@@ -65,6 +65,9 @@ beforeEach(async () => {
           },
         ],
       },
+      'https://www.steamgriddb.com/api/v2/search/autocomplete/Sorrow': {
+        data: [{ id: 5, name: 'Sorrowful' }],
+      },
       [`${W780}/a.jpg`]: png(1000, 1500, 1),
       [`${W1280}/b.jpg`]: png(1920, 1080, 2),
       [`${W780}/s2.jpg`]: png(500, 750, 3),
@@ -178,6 +181,23 @@ describe('image candidates', () => {
       await api.app.inject({ method: 'POST', url: '/api/games', payload: { title: 'Other' } })
     ).json();
     expect((await call('GET', `/api/games/${bare.id}/images/cover`)).json().candidates).toEqual([]);
+  });
+
+  it('offers a DLC the images of its base game after its own, marked as such', async () => {
+    const base = (
+      await call('POST', '/api/games', { title: 'Silksong', steamGridDbId: 77 })
+    ).json();
+    const dlc = (await call('POST', '/api/games', { title: 'Sorrow', parentId: base.id })).json();
+    const covers = (await call('GET', `/api/games/${dlc.id}/images/cover`)).json();
+    expect(covers.failures).toEqual([]);
+    expect(covers.candidates).toEqual([
+      expect.objectContaining({ provider: 'steamgriddb', url: GRID, baseGame: true }),
+    ]);
+    const chosen = await call('PUT', `/api/games/${dlc.id}/images/cover`, { url: GRID });
+    expect(chosen.statusCode).toBe(200);
+    expect((await call('GET', `/api/games/${base.id}/images/cover`)).json().candidates).toEqual([
+      expect.not.objectContaining({ baseGame: true }),
+    ]);
   });
 
   it('lists Open Library covers for books, edition language first', async () => {

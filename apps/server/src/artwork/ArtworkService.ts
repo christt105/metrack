@@ -5,6 +5,7 @@ import {
   type ImageKind,
   type MediaDetail,
   type User,
+  type Videogame,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
 import { imageRef, isImageHash } from '../images/imageRef.js';
@@ -25,6 +26,10 @@ export class ArtworkService {
     private readonly images: ImageStore,
   ) {}
 
+  /**
+   * The candidates every provider offers. A game linked to its base game (a DLC or an expansion) is also offered the
+   * provider images of the base game, marked as such, after its own.
+   */
   async candidates(
     collection: Collection,
     id: number,
@@ -33,18 +38,20 @@ export class ArtworkService {
   ): Promise<ImageCandidateList> {
     const subject = await this.subject(collection, id);
     this.assertKind(collection, kind);
-    const result: ImageCandidateList = { candidates: [], failures: [] };
-    for (const provider of this.providers) {
-      if (!provider.supports(subject.type, kind)) continue;
-      try {
-        result.candidates.push(...(await provider.candidates(subject, kind, user.id)));
-      } catch (error) {
-        result.failures.push({
-          provider: provider.name,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
+    const base = await this.baseGameOf(subject);
+    const [result, fromBase] = await Promise.all([
+      this.collect(subject, kind, user.id),
+      base ? this.collect(base, kind, user.id) : null,
+    ]);
+    if (!base || !fromBase) return result;
+    const offered = new Set(result.candidates.map((candidate) => candidate.url));
+    for (const candidate of fromBase.candidates) {
+      if (offered.has(candidate.url) || !this.fromProvider(base, kind, candidate.url)) continue;
+      offered.add(candidate.url);
+      result.candidates.push({ ...candidate, baseGame: true });
     }
+    const failed = new Set(result.failures.map((failure) => failure.provider));
+    result.failures.push(...fromBase.failures.filter((failure) => !failed.has(failure.provider)));
     return result;
   }
 
@@ -63,9 +70,8 @@ export class ArtworkService {
   ): Promise<MediaDetail<MediaEntity>> {
     const subject = await this.subject(collection, id);
     this.assertKind(collection, kind);
-    const fromProvider = this.providers.some((p) => p.supports(subject.type, kind) && p.owns(url));
     let ref: string;
-    if (fromProvider) {
+    if (this.fromProvider(subject, kind, url)) {
       ref = await this.fetching(() => this.images.reference(url, kind));
     } else if (await this.sharedImage(subject, kind, url, user)) {
       ref = url;
@@ -87,6 +93,36 @@ export class ArtworkService {
       );
     }
     return this.editor.setImage(collection, id, kind, ref);
+  }
+
+  private async collect(
+    subject: ImageSubject,
+    kind: ImageKind,
+    userId: number,
+  ): Promise<ImageCandidateList> {
+    const result: ImageCandidateList = { candidates: [], failures: [] };
+    for (const provider of this.providers) {
+      if (!provider.supports(subject.type, kind)) continue;
+      try {
+        result.candidates.push(...(await provider.candidates(subject, kind, userId)));
+      } catch (error) {
+        result.failures.push({
+          provider: provider.name,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return result;
+  }
+
+  private fromProvider(subject: ImageSubject, kind: ImageKind, url: string): boolean {
+    return this.providers.some((p) => p.supports(subject.type, kind) && p.owns(url));
+  }
+
+  private async baseGameOf(subject: ImageSubject): Promise<ImageSubject | null> {
+    if (subject.type !== 'videogame' || subject.entity.parentId === null) return null;
+    const base = await this.editor.kind('games').repository.get(subject.entity.parentId);
+    return base ? { type: 'videogame', entity: base as Videogame } : null;
   }
 
   private async sharedImage(

@@ -8,7 +8,10 @@ const SIZES = {
   banner: { width: 1920, height: 620 },
 } as const;
 
-/** Offers the official Steam library cover and hero of a game with a Steam app id. It needs no key and makes no request. */
+/**
+ * Offers the official Steam library cover and hero of a game with a Steam app id. It needs no key and makes no request.
+ * A DLC or expansion has none (Steam shows add-ons under their base game), so it is offered nothing.
+ */
 export class SteamImageProvider implements ImageProvider {
   readonly name = 'steam';
 
@@ -18,6 +21,7 @@ export class SteamImageProvider implements ImageProvider {
 
   async candidates(subject: ImageSubject, kind: ImageKind): Promise<ImageCandidate[]> {
     if (subject.type !== 'videogame' || subject.entity.steamAppId === null) return [];
+    if (subject.entity.gameType !== null || subject.entity.parentId !== null) return [];
     const art = steamArtwork(subject.entity.steamAppId);
     const url = kind === 'cover' ? art.cover : art.banner;
     return [

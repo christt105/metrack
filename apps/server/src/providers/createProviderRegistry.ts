@@ -34,7 +34,7 @@ export function createProviderRegistry(
     'movies' | 'series' | 'seasons' | 'seasonEpisodes' | 'books' | 'metadataStates'
   >,
   imageStore: ImageStore,
-  gameProviders: { title?: TitleProvider; image?: ImageProvider },
+  gameProviders: { title?: TitleProvider; images?: readonly ImageProvider[] },
   fakeProvider?: TitleProvider,
 ) {
   const { movies, series, seasons, books, metadataStates } = repositories;
@@ -69,7 +69,7 @@ export function createProviderRegistry(
   if (config.tvdb) imageProviders.push(new TvdbImageProvider(new TvdbClient(fetchFn, config.tvdb)));
 
   imageProviders.push(new SteamImageProvider());
-  if (gameProviders.image) imageProviders.push(gameProviders.image);
+  imageProviders.push(...(gameProviders.images ?? []));
   if (gameProviders.title) titleProviders.register(gameProviders.title);
 
   const openLibrary = new OpenLibraryClient(fetchFn, config.openLibraryLanguage);
