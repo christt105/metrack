@@ -15,6 +15,7 @@ export type IconName =
   | 'mobile'
   | 'externalLink'
   | 'calendar'
+  | 'clock'
   | 'star'
   | 'crown'
   | 'heart'

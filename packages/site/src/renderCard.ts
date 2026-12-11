@@ -1,11 +1,13 @@
 import { escapeHtml } from '@metrack/export';
 import { entryStatus } from './entryStatus.js';
 import { formatDate } from './formatDate.js';
+import { formatHours } from './formatHours.js';
 import { icon } from './icon.js';
 import { coverSrc } from './imageOrDefault.js';
 import type { Library } from './Library.js';
 import type { PublicEntry } from './PublicEntry.js';
 import { ratingClass, ratingTheme } from './ratingTheme.js';
+import { showsHours } from './showsHours.js';
 import { entryPath } from './sitePaths.js';
 import { TYPE_ICONS, themeType } from './themeType.js';
 import { yearOf } from './yearOf.js';
@@ -33,12 +35,16 @@ export function renderCard(library: Library, entry: PublicEntry, date: string | 
       ? `<span class="card-mark" title="${messages.card.hasReview}">${icon('review', 14)}</span>`
       : '',
   ].join('');
+  const hours = showsHours(entry)
+    ? `<span class="card-hours" title="${escapeHtml(messages.card.timeSpent)}">${icon('clock', 12)} ${formatHours(entry.timeSpent.minutes, messages)}</span>`
+    : '';
   const badges = [
     `<span class="card-type" title="${messages.typeLabels[type]}">${icon(TYPE_ICONS[type], 14)}</span>`,
     rating === null
       ? ''
       : `<span class="card-rating ${ratingClass(entry.rating)}" title="${escapeHtml(rating.label)}">${icon(rating.icon, 16)}</span>`,
     marks === '' ? '' : `<span class="card-marks">${marks}</span>`,
+    hours,
   ].join('');
   const seasons =
     entry.kind === 'series'

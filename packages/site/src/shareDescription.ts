@@ -1,9 +1,11 @@
 import { RATING_LEVELS, markdownText, type RatingIcon } from '@metrack/domain';
 import { entryStatus } from './entryStatus.js';
 import { formatDate } from './formatDate.js';
+import { formatHours } from './formatHours.js';
 import { formatInteger } from './formatInteger.js';
 import type { PublicEntry } from './PublicEntry.js';
 import type { SiteMessages } from './messages/SiteMessages.js';
+import { showsHours } from './showsHours.js';
 import { themeType } from './themeType.js';
 
 const RATING_EMOJI: Record<RatingIcon, string> = {
@@ -31,7 +33,7 @@ function achievements(entry: PublicEntry, messages: SiteMessages): string | null
   return `🏆 ${messages.detail.achievements} ${formatInteger(unlocked, messages)} / ${formatInteger(total, messages)}`;
 }
 
-/** The same facts the page header shows (type, status, rating, finish date, achievements) as one line of plain text. */
+/** The same facts the page header shows (type, status, rating, finish date, achievements, time spent) as one line of plain text. */
 export function shareFacts(entry: PublicEntry, messages: SiteMessages): string {
   const type = themeType(entry.kind);
   const status = entry.status === null ? null : entryStatus(entry);
@@ -41,6 +43,7 @@ export function shareFacts(entry: PublicEntry, messages: SiteMessages): string {
     rating(entry, messages),
     entry.finishedAt === null ? null : formatDate(entry.finishedAt, messages),
     achievements(entry, messages),
+    showsHours(entry) ? `⏱ ${formatHours(entry.timeSpent.minutes, messages)}` : null,
   ];
   return parts.filter((part): part is string => part !== null && part !== '').join(' · ');
 }
