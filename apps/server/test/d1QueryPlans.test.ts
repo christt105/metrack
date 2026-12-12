@@ -192,7 +192,9 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.videogames.findBySteamAppId('7');
   await owner.videogames.listCatalogSteamGames();
   await owner.videogames.listDlcs(4);
-  await owner.videogames.listUnlinkedDlcsOf(4);
+  await owner.videogames.listUnlinkedDlcsOf(game.id, 4);
+  await owner.videogames.shareParent(game.id, game.id);
+  await owner.videogames.inheritParent(game.id);
   await owner.videogames.list();
   await owner.steamLibrary.apply(
     1,

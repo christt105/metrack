@@ -266,6 +266,11 @@ export function buildMediaKinds(
           dlcs.length > 0,
         );
       },
+      afterChanges: async (id, changes) => {
+        if (typeof changes.parentId === 'number') {
+          await sources.videogames.shareParent(id, changes.parentId);
+        }
+      },
       extend: async (entity) => {
         const game = entity as Videogame;
         const parent =

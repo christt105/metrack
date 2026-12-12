@@ -156,6 +156,7 @@ export class MediaEditor {
     }
     let updated = await kind.repository.update(id, others, options);
     if (Object.keys(edits).length > 0) updated = await kind.repository.override(id, edits);
+    await kind.afterChanges?.(id, changes);
     return this.describe(collection, updated);
   }
 
