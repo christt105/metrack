@@ -37,12 +37,12 @@ const error = ref<unknown>(null);
 const invalid = ref<{ key: string; reason: string } | null>(null);
 const leaving = ref(false);
 const datesDerived = ref(false);
-const hasTimeEntries = ref(false);
 let ticket = 0;
 
 const schemas = computed(() => fieldSchemas[props.collection]);
 const tracked = computed(() => isTracked(props.collection));
 const detailPath = computed(() => `/${props.collection}/${props.id}`);
+const hasTime = computed(() => props.collection === 'games' || props.collection === 'books');
 const currentStatus = computed<MediaStatus>(() =>
   detail.value && 'status' in detail.value ? detail.value.status : 'planned',
 );
@@ -96,10 +96,6 @@ function isDerived(key: string): boolean {
   return datesDerived.value && DERIVED_KEYS.includes(key);
 }
 
-function isLocked(key: string): boolean {
-  return key === 'timeSpentMinutes' && hasTimeEntries.value;
-}
-
 function isEdited(key: string): boolean {
   return detail.value?.editedFields.includes(key) ?? false;
 }
@@ -136,13 +132,8 @@ async function load(): Promise<void> {
     detail.value = result;
     error.value = null;
     datesDerived.value = false;
-    hasTimeEntries.value = false;
     reset(result);
     void focusRequested();
-    if (props.collection === 'games' || props.collection === 'books') {
-      const answer = await api.timeEntries.list(props.collection, props.id).catch(() => null);
-      if (mine === ticket) hasTimeEntries.value = (answer?.entries.length ?? 0) > 0;
-    }
     if (props.collection === 'seasons') {
       const episodes = await api.seasons.seasonEpisodes(props.id).catch(() => null);
       if (mine === ticket) datesDerived.value = episodes?.datesDerived === true;
@@ -255,11 +246,9 @@ watch(() => [props.collection, props.id], load, { immediate: true });
               :hint="
                 isDerived(schema.key) && schema.key === 'finishedAt'
                   ? messages.edit.datesDerived
-                  : isLocked(schema.key)
-                    ? messages.edit.hoursFromEntries
-                    : schema.kind === 'list'
-                      ? messages.detail.listHint
-                      : undefined
+                  : schema.kind === 'list'
+                    ? messages.detail.listHint
+                    : undefined
               "
               :invalid="invalid?.key === schema.key ? invalid.reason : undefined"
               :class="{
@@ -274,7 +263,7 @@ watch(() => [props.collection, props.id], load, { immediate: true });
                 :id="fieldId(schema.key)"
                 :kind="schema.kind"
                 :required="schema.required"
-                :disabled="isDerived(schema.key) || isLocked(schema.key)"
+                :disabled="isDerived(schema.key)"
                 :model-value="draft[schema.key] ?? ''"
                 @update:model-value="draft[schema.key] = $event"
               />
@@ -287,6 +276,21 @@ watch(() => [props.collection, props.id], load, { immediate: true });
               >
                 {{ messages.detail.openLink }}
               </a>
+            </FieldRow>
+            <FieldRow
+              v-if="section === 'tracking' && hasTime"
+              id="field-time"
+              class="wide"
+              :label="fieldLabel(messages, 'timeSpentMinutes')"
+              :hint="messages.edit.hoursMoved"
+            >
+              <RouterLink
+                id="field-time"
+                :to="{ path: detailPath, hash: '#time-spent' }"
+                data-test="time-link"
+              >
+                {{ messages.edit.hoursLink }}
+              </RouterLink>
             </FieldRow>
             <div v-if="section === 'tracking' && tracked" class="wide pending">
               <label class="check" :for="fieldId('pendingReview')">

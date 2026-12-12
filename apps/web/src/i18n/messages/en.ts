@@ -96,8 +96,8 @@ export const en = {
       'This season was already started over today, or something was watched after it was, so this cannot be done now.',
     timeLimitExceeded: (left: string) => `That is more than there is left to place (${left}).`,
     timeLimitNone: 'There is nothing left to place on this game.',
-    timeEntries:
-      'This has dated time entries, so the total follows them. Edit the entries instead.',
+    timeBelowEntries: 'The total cannot be lower than the time of the days already recorded.',
+    steamManaged: 'Steam keeps the time of this game.',
   },
   list: {
     searchPlaceholder: 'Search titles',
@@ -150,9 +150,8 @@ export const en = {
     pendingLabel: 'Pending review',
     pendingHelp:
       'While checked, this entry stays off the RSS feed and the public page. Uncheck it to publish.',
-    hoursInvalid: 'Type the hours as 12.5 or 12:30 (at most 100000).',
-    hoursFromEntries:
-      'The total follows the dated time entries. Edit them on the page of this title.',
+    hoursMoved: 'Time is recorded on the page of this title, by day or with no date.',
+    hoursLink: 'Open time spent',
     noChanges: 'No changes',
     changes: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
     barLabel: 'Unsaved changes',
@@ -295,12 +294,6 @@ export const en = {
       games: 'Marked as played today',
       books: 'Marked as read today',
     } satisfies Record<Collection, string>,
-    hours: 'Hours',
-    setHours: 'Set hours',
-    hoursLabel: 'Hours spent (12.5 or 12:30)',
-    saveHours: 'Save hours',
-    hoursSaved: (text: string) => `Hours set to ${text}`,
-    hoursCleared: 'Hours cleared',
     undone: 'Change undone',
     failed: 'Could not save the change',
   },
@@ -809,9 +802,14 @@ export const en = {
     deleteConfirm: (date: string) => `Delete the time entry of ${date}?`,
     left: (text: string) => `${text} left to place`,
     nothingLeft: 'Nothing left to place',
+    undated: 'No date',
+    undatedNone: 'None',
+    undatedSet: 'Set',
+    undatedLabel: 'Time with no date (1.5, 1:30 or 1h 30m, empty clears it)',
+    undatedInvalid: 'Type the time as 1.5, 1:30 or 1h 30m, or leave it empty.',
+    editUndated: 'Edit the time with no date',
     steamHint:
-      'Steam already counts this total. Entries only place hours Steam counted before it started tracking this game, so they cannot add up to more than what is left.',
-    entriesHint: 'The total is the sum of the entries.',
+      'Steam keeps this time. Adding time on a day places hours from it, so the days cannot add up to more than it.',
     saved: 'Time saved',
   },
   steam: {

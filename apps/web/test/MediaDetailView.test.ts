@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import MediaDetailView from '../src/views/MediaDetailView.vue';
 import { mountWithApi } from './mountWithApi';
 
-const noEntries = { entries: [], totalMinutes: null, unplacedMinutes: null };
+const noEntries = { entries: [], totalMinutes: null, unplacedMinutes: null, undatedMinutes: null };
 
 const movie = {
   id: 4,
@@ -155,6 +155,7 @@ describe('MediaDetailView', () => {
       entries: [{ id: 1, kind: 'videogame', itemId: 8, date: '2024-05-01', minutes: 90 }],
       totalMinutes: 90,
       unplacedMinutes: null,
+      undatedMinutes: 0,
     };
     const withEntries = await mountDetail('games', game, {
       timeEntries: { list: vi.fn().mockResolvedValue(entries) },
@@ -162,16 +163,54 @@ describe('MediaDetailView', () => {
     await flushPromises();
     expect(withEntries.wrapper.find('[data-test="time-spent"]').exists()).toBe(true);
     expect(withEntries.wrapper.text()).toContain('1 h 30 min');
-    expect(withEntries.wrapper.text()).not.toContain('Set hours');
+    expect(withEntries.wrapper.find('[data-test="quick-time"]').text()).toBe('1 h 30 min');
     const without = await mountDetail('games', game);
     await flushPromises();
-    expect(without.wrapper.text()).toContain('Set hours');
+    expect(without.wrapper.find('[data-test="quick-time"]').text()).toBe('Add time');
     const book = await mountDetail('books', { ...movie, id: 9 });
     await flushPromises();
     expect(book.wrapper.find('[data-test="time-spent"]').exists()).toBe(true);
     const film = await mountDetail('movies', movie);
     await flushPromises();
     expect(film.wrapper.find('[data-test="time-spent"]').exists()).toBe(false);
+  });
+
+  it('brings the quick time button to the section with the add form open', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const game = {
+      ...movie,
+      id: 8,
+      parentId: null,
+      parent: null,
+      dlcs: [],
+      timeSpentMinutes: null,
+    };
+    const { wrapper } = await mountDetail('games', game);
+    await flushPromises();
+    expect(wrapper.find('[data-test="time-entry-form"]').exists()).toBe(false);
+    await wrapper.get('[data-test="quick-time"]').trigger('click');
+    await flushPromises();
+    expect(scroll).toHaveBeenCalled();
+    expect(wrapper.find('[data-test="time-entry-form"]').exists()).toBe(true);
+  });
+
+  it('scrolls to the time section when the address names it, without opening the form', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const game = {
+      ...movie,
+      id: 8,
+      parentId: null,
+      parent: null,
+      dlcs: [],
+      timeSpentMinutes: null,
+    };
+    const { wrapper, router } = await mountDetail('games', game);
+    await router.push('/games/8#time-spent');
+    await flushPromises();
+    expect(scroll).toHaveBeenCalled();
+    expect(wrapper.find('[data-test="time-entry-form"]').exists()).toBe(false);
   });
 
   it('offers no way to add a season by hand', async () => {

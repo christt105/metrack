@@ -1,4 +1,9 @@
-import type { AddTimeEntryRequest, TimeEntriesResponse, TimeEntryPatch } from '@metrack/domain';
+import type {
+  AddTimeEntryRequest,
+  SetUndatedTimeRequest,
+  TimeEntriesResponse,
+  TimeEntryPatch,
+} from '@metrack/domain';
 import type { HttpTransport } from '../HttpTransport';
 
 import type { TimeEntryCollection } from './TimeEntryCollection';
@@ -33,6 +38,14 @@ export class TimeEntriesApi {
     entryId: number,
   ): Promise<TimeEntriesResponse> {
     return this.transport.request('DELETE', this.path(collection, id, entryId));
+  }
+
+  setUndated(
+    collection: TimeEntryCollection,
+    id: number,
+    request: SetUndatedTimeRequest,
+  ): Promise<TimeEntriesResponse> {
+    return this.transport.request('PUT', `${this.path(collection, id)}/undated`, request);
   }
 
   private path(collection: TimeEntryCollection, id: number, entryId?: number): string {
