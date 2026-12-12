@@ -105,6 +105,25 @@ export class SteamClient {
   }
 
   /**
+   * The share of the players of a game that unlocked each of its achievements, by API name, from an endpoint that
+   * needs no key. Empty for a game without achievements or one Steam does not know.
+   */
+  async globalAchievementPercentages(appId: string): Promise<Map<string, number>> {
+    const response = await getJson<{
+      achievementpercentages?: { achievements?: { name?: string; percent?: number | string }[] };
+    }>(this.fetchFn, `${BASE}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/`, {
+      gameid: appId,
+      format: 'json',
+    });
+    const percentages = new Map<string, number>();
+    for (const entry of response.achievementpercentages?.achievements ?? []) {
+      const percent = Number(entry.percent);
+      if (entry.name && Number.isFinite(percent)) percentages.set(entry.name, percent);
+    }
+    return percentages;
+  }
+
+  /**
    * Which achievements of a game belong to the base game and which to each DLC, from the endpoint the Steam client
    * uses, which needs no key. Group names come in `language`; a game Steam does not know answers no groups.
    */

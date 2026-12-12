@@ -1,10 +1,18 @@
 <script setup lang="ts">
-import type { SteamAchievement } from '@metrack/domain';
+import { isRareAchievement, type SteamAchievement } from '@metrack/domain';
+import { useLocale } from '../composables/useLocale';
 import { useMessages } from '../composables/useMessages';
 
 defineProps<{ achievements: SteamAchievement[] }>();
 
 const messages = useMessages();
+const locale = useLocale();
+
+function share(percent: number): string {
+  return messages.steam.achievements.percent(
+    new Intl.NumberFormat(locale.language.value, { maximumFractionDigits: 1 }).format(percent),
+  );
+}
 </script>
 
 <template>
@@ -31,6 +39,16 @@ const messages = useMessages();
         <span class="description">{{
           achievement.description ?? messages.steam.achievements.hiddenDescription
         }}</span>
+        <span
+          v-if="achievement.percent !== null"
+          class="muted state"
+          data-test="achievement-percent"
+        >
+          {{ share(achievement.percent) }}
+          <span v-if="isRareAchievement(achievement)" class="rare" data-test="achievement-rare">{{
+            messages.steam.achievements.rare
+          }}</span>
+        </span>
         <span class="muted state">{{
           achievement.unlocked
             ? achievement.unlockedAt
@@ -96,6 +114,16 @@ img,
 
 .state {
   font-size: var(--t-label);
+}
+
+.rare {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--primary);
+  border-radius: var(--r-sm, 6px);
+  color: var(--primary);
+  font-weight: 600;
 }
 
 .locked .name {

@@ -154,7 +154,11 @@ export class SteamAchievementsService {
       }
       const schema =
         player.length === 0 ? [] : await this.steam.achievementSchema(game.steamAppId, language);
-      const all = mergeAchievements(schema, player, groups?.display.groupOf);
+      const percentages =
+        player.length === 0
+          ? new Map<string, number>()
+          : await this.percentages(game.steamAppId, groups?.display, schema);
+      const all = mergeAchievements(schema, player, groups?.display.groupOf, percentages);
       const sections = this.sections(all, groups?.display, split.groupGames).filter((section) =>
         asked.id === game.id ? section.total > 0 : section.gameId === asked.id,
       );
@@ -241,6 +245,37 @@ export class SteamAchievementsService {
       return { groups, display };
     } catch {
       return undefined;
+    }
+  }
+
+  /**
+   * The share of players per achievement of a game and, for the achievements its base game's list does not cover, of
+   * each DLC app Steam names for a group. A failed request only leaves those achievements without a percentage.
+   */
+  private async percentages(
+    appId: string,
+    groups: SteamAchievementGroups | undefined,
+    schema: readonly { name: string }[],
+  ): Promise<Map<string, number>> {
+    const percentages = await this.percentagesOf(appId);
+    const dlcApps = new Set((groups?.groups ?? []).flatMap((group) => group.dlcAppId ?? []));
+    dlcApps.delete(appId);
+    if (dlcApps.size === 0 || schema.every((definition) => percentages.has(definition.name))) {
+      return percentages;
+    }
+    for (const dlcApp of dlcApps) {
+      for (const [name, percent] of await this.percentagesOf(dlcApp)) {
+        if (!percentages.has(name)) percentages.set(name, percent);
+      }
+    }
+    return percentages;
+  }
+
+  private async percentagesOf(appId: string): Promise<Map<string, number>> {
+    try {
+      return await this.steam.globalAchievementPercentages(appId);
+    } catch {
+      return new Map();
     }
   }
 

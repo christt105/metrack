@@ -13,6 +13,8 @@ const STEAM_ID = '76561198012345678';
 const SCHEMA = 'https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/';
 const PLAYER = 'https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/';
 const GROUPS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/';
+const PERCENT =
+  'https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/';
 const UNLOCK = 1_700_000_000;
 
 type Answer = { status: number; body: unknown };
@@ -53,6 +55,7 @@ let calls: URL[];
 let schemaAnswer: Answer;
 let groupsAnswer: Answer;
 let playerAnswers: Record<string, Answer>;
+let percentAnswers: Record<string, Answer>;
 
 const network = (async (input: string | URL | Request) => {
   const target = new URL(input instanceof Request ? input.url : input.toString());
@@ -60,6 +63,10 @@ const network = (async (input: string | URL | Request) => {
   calls.push(target);
   if (base === SCHEMA) return Response.json(schemaAnswer.body, { status: schemaAnswer.status });
   if (base === GROUPS) return Response.json(groupsAnswer.body, { status: groupsAnswer.status });
+  if (base === PERCENT) {
+    const answer = percentAnswers[target.searchParams.get('gameid') ?? ''];
+    return Response.json(answer?.body ?? {}, { status: answer?.status ?? 500 });
+  }
   if (base === PLAYER) {
     const answer = playerAnswers[target.searchParams.get('appid') ?? ''];
     return Response.json(answer?.body ?? {}, { status: answer?.status ?? 500 });
@@ -71,6 +78,20 @@ beforeEach(async () => {
   calls = [];
   schemaAnswer = { status: 200, body: schema };
   groupsAnswer = { status: 200, body: { response: {} } };
+  percentAnswers = {
+    '10': {
+      status: 200,
+      body: {
+        achievementpercentages: {
+          achievements: [
+            { name: 'A', percent: 63.2 },
+            { name: 'B', percent: '4.5' },
+            { name: 'C', percent: 9.99 },
+          ],
+        },
+      },
+    },
+  };
   playerAnswers = {
     '10': { status: 200, body: player([true, false, true]) },
     '20': { status: 200, body: player([false, false, false]) },
@@ -157,6 +178,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
           iconUrl: 'i-c',
           unlocked: true,
           unlockedAt: new Date((UNLOCK + 2) * 1000).toISOString(),
+          percent: 9.99,
         },
         {
           apiName: 'A',
@@ -167,6 +189,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
           iconUrl: 'i-a',
           unlocked: true,
           unlockedAt: new Date(UNLOCK * 1000).toISOString(),
+          percent: 63.2,
         },
         {
           apiName: 'B',
@@ -177,6 +200,7 @@ describe('GET /api/steam/achievements/:gameId', () => {
           iconUrl: 'g-b',
           unlocked: false,
           unlockedAt: null,
+          percent: 4.5,
         },
       ],
       sections: [{ groupId: 0, name: null, gameId: null, unlocked: 2, total: 3 }],
@@ -194,14 +218,28 @@ describe('GET /api/steam/achievements/:gameId', () => {
     const languages = () =>
       calls.map((url) => url.searchParams.get('l') ?? url.searchParams.get('language'));
     await get(1);
-    expect(languages()).toEqual(['english', 'english', 'english']);
+    expect(languages()).toEqual(['english', 'english', 'english', null]);
     calls.length = 0;
     await api.app.inject({ method: 'PATCH', url: '/api/settings', payload: { language: 'es' } });
     await get(1);
-    expect(languages()).toEqual(['spanish', 'spanish', 'spanish']);
+    expect(languages()).toEqual(['spanish', 'spanish', 'spanish', null]);
     calls.length = 0;
     await get(1, '?language=en');
-    expect(languages()).toEqual(['english', 'english', 'english']);
+    expect(languages()).toEqual(['english', 'english', 'english', null]);
+  });
+
+  it('lists the achievements without percentages when Steam does not answer them', async () => {
+    await link();
+    percentAnswers = {};
+    const detail = (await get(1)).json();
+    expect(detail.state).toBe('ok');
+    expect(detail.achievements).toHaveLength(3);
+    expect(detail.achievements.map((a: { percent: number | null }) => a.percent)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(await game(1)).toMatchObject({ achievementsUnlocked: 2, achievementsTotal: 3 });
   });
 
   it('answers none for a game without stats and stores a total of 0', async () => {
@@ -309,7 +347,41 @@ describe('GET /api/steam/achievements/:gameId', () => {
         { groupId: 1, name: 'Sea of Sorrow', gameId: 9, unlocked: 1, total: 1 },
       ]);
       expect(detail.achievements.map((a: { apiName: string }) => a.apiName)).toEqual(['C']);
-      expect(calls.every((url) => url.searchParams.get('appid') === '10')).toBe(true);
+      expect(
+        calls.every(
+          (url) => (url.searchParams.get('appid') ?? url.searchParams.get('gameid')) === '10',
+        ),
+      ).toBe(true);
+    });
+
+    it('asks for the percentages of the DLC app with its own appid when the base game lacks them', async () => {
+      api.db.exec('DELETE FROM videogame_entry WHERE videogame_id = 9');
+      const body = groupsAnswer.body as { response: { groups: { dlcappid: number }[] } };
+      body.response.groups[1]!.dlcappid = 4394810;
+      percentAnswers = {
+        '10': {
+          status: 200,
+          body: { achievementpercentages: { achievements: [{ name: 'A', percent: 50 }] } },
+        },
+        '4394810': {
+          status: 200,
+          body: { achievementpercentages: { achievements: [{ name: 'C', percent: 2.5 }] } },
+        },
+      };
+      await link();
+      const detail = (await get(1)).json();
+      const percents = Object.fromEntries(
+        detail.achievements.map((a: { apiName: string; percent: number | null }) => [
+          a.apiName,
+          a.percent,
+        ]),
+      );
+      expect(percents).toEqual({ A: 50, B: null, C: 2.5 });
+      expect(
+        calls
+          .filter((url) => url.pathname.endsWith('/GetGlobalAchievementPercentagesForApp/v2/'))
+          .map((url) => url.searchParams.get('gameid')),
+      ).toEqual(['10', '4394810']);
     });
 
     it('keeps in the base game a group without a DLC app when no DLC of the library takes it', async () => {

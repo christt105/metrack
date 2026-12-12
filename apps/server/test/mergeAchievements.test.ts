@@ -55,6 +55,7 @@ describe('mergeAchievements', () => {
         iconUrl: 'ix',
         unlocked: true,
         unlockedAt: null,
+        percent: null,
       },
     ]);
   });
@@ -65,6 +66,18 @@ describe('mergeAchievements', () => {
       ['A', 0],
       ['B', 1],
     ]);
+  });
+});
+
+describe('achievement percentages', () => {
+  it('gives each achievement its share of players and null when Steam lacks it', () => {
+    const merged = mergeAchievements(
+      [{ name: 'A' }, { name: 'B' }],
+      [],
+      new Map(),
+      new Map([['A', 12.5]]),
+    );
+    expect(merged.map((achievement) => achievement.percent)).toEqual([12.5, null]);
   });
 });
 
