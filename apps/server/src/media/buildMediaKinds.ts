@@ -100,10 +100,12 @@ async function checkTypedTime(
   changes: Record<string, unknown>,
 ): Promise<void> {
   if (!('timeSpentMinutes' in changes)) return;
-  if ((await entries.listFor(kind, id)).length === 0) return;
-  throw ApiError.conflict(
-    'time_entries',
-    'The time spent of an item with time entries comes from them; change the entries instead',
+  const minutes = changes.timeSpentMinutes as number | null;
+  const dated = (await entries.listFor(kind, id)).reduce((sum, entry) => sum + entry.minutes, 0);
+  if (dated === 0 || (minutes !== null && minutes >= dated)) return;
+  throw ApiError.badRequest(
+    'time_below_entries',
+    `The time spent cannot be less than the ${dated} minutes of the item's time entries`,
   );
 }
 

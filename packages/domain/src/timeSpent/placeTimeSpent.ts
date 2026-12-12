@@ -15,7 +15,7 @@ function sum(parts: readonly { minutes: number }[]): number {
 }
 
 /**
- * Splits the time of a game or book by year, with `yearOf` (the calendar year by default). A game with monthly Steam playtime snapshots keeps its stored total, which is Steam's: the rises of the snapshots are placed as `snapshotRises` says (none when they add up to more than the total), and the time entries place what the rises leave, oldest day first, never more than that. Without snapshots the total is the stored one, or the sum of the entries when greater, and each entry goes to the year of its day. What neither places goes to the year the item finished, or to no year. Without entries a game is placed as `gameTimeSpent` places it and a book as `manualTimeSpent` does.
+ * Splits the time of a game or book by year, with `yearOf` (the calendar year by default). A game with monthly Steam playtime snapshots keeps its stored total, which is Steam's: the rises of the snapshots are placed as `snapshotRises` says (none when they add up to more than the total), and the time entries place what the rises leave, oldest day first, never more than that. Without snapshots the total is the stored one, or the sum of the entries when greater, and each entry goes to the year of its day; the rest of the total, the undated time, goes with what nothing places to the year the item finished, or to no year. Without entries a game is placed as `gameTimeSpent` places it and a book as `manualTimeSpent` does.
  */
 export function placeTimeSpent(
   item: Pick<Videogame | Book, 'timeSpentMinutes' | 'finishedAt'>,

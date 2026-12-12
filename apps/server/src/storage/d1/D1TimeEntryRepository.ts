@@ -43,6 +43,10 @@ export class D1TimeEntryRepository implements TimeEntryRepository {
     await this.run(timeEntryStatements.delete(this.scope.userId(), entry));
   }
 
+  async setUndated(kind: TimeEntryKind, itemId: number, minutes: number): Promise<void> {
+    await this.run(timeEntryStatements.setUndated(this.scope.userId(), kind, itemId, minutes));
+  }
+
   private async run(statements: readonly SqlStatement[]): Promise<void> {
     await this.db.batch(statements.map(({ sql, params }) => statement(this.db, sql, params)));
   }

@@ -306,6 +306,7 @@ export type { TimeEntry } from './timeSpent/TimeEntry.js';
 export { TIME_ENTRY_KINDS } from './timeSpent/TimeEntryKind.js';
 export type { TimeEntryKind } from './timeSpent/TimeEntryKind.js';
 export type { AddTimeEntryRequest } from './api/AddTimeEntryRequest.js';
+export type { SetUndatedTimeRequest } from './api/SetUndatedTimeRequest.js';
 export type { TimeEntryPatch } from './api/TimeEntryPatch.js';
 export type { TimeEntriesResponse } from './api/TimeEntriesResponse.js';
 export { seasonTimeSpent } from './timeSpent/seasonTimeSpent.js';

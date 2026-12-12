@@ -1,5 +1,6 @@
 import type {
   AddTimeEntryRequest,
+  SetUndatedTimeRequest,
   TimeEntriesResponse,
   TimeEntryKind,
   TimeEntryPatch,
@@ -13,6 +14,7 @@ import {
   addTimeEntryBody,
   timeEntryParams,
   timeEntryPatchBody,
+  undatedTimeBody,
 } from './schemas/timeEntrySchemas.js';
 
 const COLLECTIONS: readonly { collection: string; kind: TimeEntryKind }[] = [
@@ -22,7 +24,7 @@ const COLLECTIONS: readonly { collection: string; kind: TimeEntryKind }[] = [
 
 /**
  * The signed-in user's time entries on a game or book, under `/api/games/{id}/time-entries` and
- * `/api/books/{id}/time-entries`: list them, add minutes to a day, change or delete one entry. Every answer is the
+ * `/api/books/{id}/time-entries`: list them, add minutes to a day, change or delete one entry, set the undated time (`PUT .../time-entries/undated`). Every answer is the
  * item's entries with its total (see `TimeEntriesResponse`).
  */
 export function registerTimeEntryRoutes(routes: ApiRoutes, service: TimeEntryService): void {
@@ -44,6 +46,13 @@ export function registerTimeEntryRoutes(routes: ApiRoutes, service: TimeEntrySer
           await service.add(requireUser(request.user).id, kind, request.params.id, request.body),
           201,
         ),
+    );
+
+    routes.put<{ Params: { id: number }; Body: SetUndatedTimeRequest }>(
+      `${base}/undated`,
+      { schema: { params: idParams, body: undatedTimeBody } },
+      async (request): Promise<TimeEntriesResponse> =>
+        service.setUndated(requireUser(request.user).id, kind, request.params.id, request.body),
     );
 
     routes.patch<{ Params: { id: number; entryId: number }; Body: TimeEntryPatch }>(

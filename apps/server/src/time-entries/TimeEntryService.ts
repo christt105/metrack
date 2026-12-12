@@ -1,7 +1,9 @@
 import {
   brokenViewingRule,
+  MAX_TIME_SPENT_MINUTES,
   placeTimeSpent,
   type AddTimeEntryRequest,
+  type SetUndatedTimeRequest,
   type TimeEntriesResponse,
   type TimeEntry,
   type TimeEntryKind,
@@ -13,8 +15,9 @@ import type { ItemTime } from './ItemTime.js';
 import type { TimeEntryServiceDeps } from './TimeEntryServiceDeps.js';
 
 /**
- * The time entries of the signed-in user's games and books. A game or book without Steam playtime snapshots counts
- * the sum of its entries, at most `MAX_TIME_SPENT_MINUTES`; on a game with snapshots the entries only place the part
+ * The time entries of the signed-in user's games and books. A game or book without Steam playtime snapshots has a
+ * total made of its undated time (what no day holds, set by `setUndated`) and the sum of its entries, at most
+ * `MAX_TIME_SPENT_MINUTES` together, and entry writes keep the undated time; on a game with snapshots the entries only place the part
  * of Steam's total that the monthly rises do not explain, so a write that would place more is refused with what is
  * still available.
  */
@@ -37,7 +40,7 @@ export class TimeEntryService {
   ): Promise<TimeEntriesResponse> {
     this.checkDate(request.date);
     const time = await this.load(userId, kind, itemId);
-    this.checkLimit(time, time.entries, request.minutes);
+    this.checkLimit(time, time.entries, request.minutes, this.undatedOf(time));
     await this.deps.entries.add(kind, itemId, request.date, request.minutes);
     return this.list(userId, kind, itemId);
   }
@@ -62,6 +65,7 @@ export class TimeEntryService {
         time,
         time.entries.filter((entry) => entry.id !== entryId),
         next.minutes,
+        this.undatedOf(time),
       );
     }
     await this.deps.entries.update(next);
@@ -76,6 +80,31 @@ export class TimeEntryService {
   ): Promise<TimeEntriesResponse> {
     const time = await this.load(userId, kind, itemId);
     await this.deps.entries.delete(this.entryOf(time, entryId));
+    return this.list(userId, kind, itemId);
+  }
+
+  async setUndated(
+    userId: number,
+    kind: TimeEntryKind,
+    itemId: number,
+    request: SetUndatedTimeRequest,
+  ): Promise<TimeEntriesResponse> {
+    const time = await this.load(userId, kind, itemId);
+    if (time.playtime.length > 0) {
+      throw ApiError.conflict(
+        'steam_managed',
+        'The time of a game with Steam playtime records comes from Steam',
+      );
+    }
+    const used = time.entries.reduce((sum, entry) => sum + entry.minutes, 0);
+    if (used + request.minutes > MAX_TIME_SPENT_MINUTES) {
+      throw ApiError.conflict(
+        'time_limit_exceeded',
+        'The undated time and the time entries would add up to more than the most an item can store',
+        { availableMinutes: Math.max(MAX_TIME_SPENT_MINUTES - used, 0) },
+      );
+    }
+    await this.deps.entries.setUndated(kind, itemId, request.minutes);
     return this.list(userId, kind, itemId);
   }
 
@@ -96,6 +125,7 @@ export class TimeEntryService {
       entries,
       totalMinutes: item.timeSpentMinutes,
       unplacedMinutes: placement.steam ? placement.unplacedMinutes : null,
+      undatedMinutes: item.timeSpentMinutes === null ? null : placement.unplacedMinutes,
     };
   }
 
@@ -113,8 +143,21 @@ export class TimeEntryService {
     }
   }
 
-  private checkLimit(time: ItemTime, others: readonly TimeEntry[], minutes: number): void {
-    const limit = placeTimeSpent(time.item, time.playtime, others).entryLimitMinutes;
+  private undatedOf({ item, entries }: ItemTime): number {
+    const used = entries.reduce((sum, entry) => sum + entry.minutes, 0);
+    return Math.max((item.timeSpentMinutes ?? 0) - used, 0);
+  }
+
+  private checkLimit(
+    time: ItemTime,
+    others: readonly TimeEntry[],
+    minutes: number,
+    undated: number,
+  ): void {
+    const steam = time.playtime.length > 0;
+    const limit = steam
+      ? placeTimeSpent(time.item, time.playtime, others).entryLimitMinutes
+      : MAX_TIME_SPENT_MINUTES - undated;
     const used = others.reduce((sum, entry) => sum + entry.minutes, 0);
     if (used + minutes <= limit) return;
     throw ApiError.conflict(

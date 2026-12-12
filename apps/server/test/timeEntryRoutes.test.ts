@@ -10,7 +10,7 @@ import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 let api: TestApi;
 let versions: MemoryContentVersions;
 
-const send = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+const send = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
   api.app.inject({ method, url, ...(payload ? { payload } : {}) });
 const create = async (collection: 'games' | 'books', payload: object) =>
   ((await send('POST', `/api/${collection}`, payload)).json() as { id: number }).id;
@@ -32,7 +32,12 @@ describe('time entries of a game or book without Steam snapshots', () => {
   it('adds minutes to a day, summing into its entry, and keeps the total as the sum', async () => {
     const id = await create('games', { title: 'Celeste' });
     const base = `/api/games/${id}/time-entries`;
-    expect(await time(base)).toEqual({ entries: [], totalMinutes: null, unplacedMinutes: null });
+    expect(await time(base)).toEqual({
+      entries: [],
+      totalMinutes: null,
+      unplacedMinutes: null,
+      undatedMinutes: null,
+    });
     const added = await send('POST', base, { date: '2026-03-01', minutes: 60 });
     expect(added.statusCode).toBe(201);
     await send('POST', base, { date: '2025-12-31', minutes: 30 });
@@ -41,7 +46,7 @@ describe('time entries of a game or book without Steam snapshots', () => {
       ['2025-12-31', 30],
       ['2026-03-01', 75],
     ]);
-    expect(summed).toMatchObject({ totalMinutes: 105, unplacedMinutes: null });
+    expect(summed).toMatchObject({ totalMinutes: 105, unplacedMinutes: null, undatedMinutes: 0 });
     expect(summed.entries[0]).toMatchObject({ kind: 'videogame', itemId: id });
     expect((await send('GET', `/api/games/${id}`)).json().timeSpentMinutes).toBe(105);
     expect(await versions.current(OWNER_ID)).toBe(4);
@@ -59,7 +64,12 @@ describe('time entries of a game or book without Steam snapshots', () => {
     expect(days(merged)).toEqual([['2026-01-12', 65]]);
     expect(merged.entries[0].id).toBe(second.id);
     const removed = (await send('DELETE', `${base}/${second.id}`)).json();
-    expect(removed).toEqual({ entries: [], totalMinutes: null, unplacedMinutes: null });
+    expect(removed).toEqual({
+      entries: [],
+      totalMinutes: null,
+      unplacedMinutes: null,
+      undatedMinutes: null,
+    });
     expect((await send('DELETE', `${base}/${second.id}`)).statusCode).toBe(404);
   });
 
@@ -88,18 +98,81 @@ describe('time entries of a game or book without Steam snapshots', () => {
     expect((await send('PATCH', `${base}/${entry!.id}`, {})).statusCode).toBe(400);
   });
 
-  it('refuses a typed total once the item has entries, and keeps accepting it before', async () => {
+  it('keeps the undated time when entries are added, edited and deleted', async () => {
     const id = await create('games', { title: 'Celeste' });
     expect((await send('PATCH', `/api/games/${id}`, { timeSpentMinutes: 300 })).statusCode).toBe(
       200,
     );
-    const first = (
-      await send('POST', `/api/games/${id}/time-entries`, { date: '2026-03-01', minutes: 60 })
-    ).json();
-    expect(first.totalMinutes).toBe(60);
+    const base = `/api/games/${id}/time-entries`;
+    const first = (await send('POST', base, { date: '2026-03-01', minutes: 60 })).json();
+    expect(first).toMatchObject({ totalMinutes: 360, undatedMinutes: 300 });
+    const second = (await send('POST', base, { date: '2026-03-02', minutes: 40 })).json();
+    expect(second).toMatchObject({ totalMinutes: 400, undatedMinutes: 300 });
+    const edited = await send('PATCH', `${base}/${first.entries[0].id}`, { minutes: 100 });
+    expect(edited.json()).toMatchObject({ totalMinutes: 440, undatedMinutes: 300 });
+    await send('DELETE', `${base}/${first.entries[0].id}`);
+    const left = (await send('DELETE', `${base}/${second.entries[1].id}`)).json();
+    expect(left).toMatchObject({ entries: [], totalMinutes: 300, undatedMinutes: 300 });
+  });
+
+  it('sets the undated time, keeping the entries and clearing an empty total', async () => {
+    const id = await create('books', { title: 'Dune' });
+    const base = `/api/books/${id}/time-entries`;
+    const undated = `${base}/undated`;
+    expect((await send('PUT', undated, { minutes: 0 })).json()).toMatchObject({
+      totalMinutes: null,
+      undatedMinutes: null,
+    });
+    expect((await send('PUT', undated, { minutes: 50 })).json()).toMatchObject({
+      totalMinutes: 50,
+      undatedMinutes: 50,
+    });
+    await send('POST', base, { date: '2026-03-01', minutes: 10 });
+    const set = await send('PUT', undated, { minutes: 20 });
+    expect(set.json()).toMatchObject({ totalMinutes: 30, undatedMinutes: 20 });
+    const cleared = (await send('PUT', undated, { minutes: 0 })).json();
+    expect(cleared).toMatchObject({ totalMinutes: 10, undatedMinutes: 0 });
+    const [entry] = cleared.entries;
+    const emptied = (await send('DELETE', `${base}/${entry.id}`)).json();
+    expect(emptied).toMatchObject({ totalMinutes: null, undatedMinutes: null });
+    expect((await send('PUT', undated, { minutes: -1 })).statusCode).toBe(400);
+    expect((await send('PUT', undated, {})).statusCode).toBe(400);
+    expect(
+      (await send('PUT', '/api/books/999/time-entries/undated', { minutes: 1 })).statusCode,
+    ).toBe(404);
+  });
+
+  it('refuses an undated time that would pass the limit with the entries', async () => {
+    const id = await create('books', { title: 'Dune' });
+    const base = `/api/books/${id}/time-entries`;
+    await send('POST', base, { date: '2026-03-01', minutes: 100 });
+    const over = await send('PUT', `${base}/undated`, { minutes: 5_999_901 });
+    expect(over.statusCode).toBe(409);
+    expect(over.json()).toMatchObject({
+      code: 'time_limit_exceeded',
+      details: { availableMinutes: 5_999_900 },
+    });
+    await send('PUT', `${base}/undated`, { minutes: 5_999_900 });
+    const tooMuch = await send('POST', base, { date: '2026-03-02', minutes: 1 });
+    expect(tooMuch.statusCode).toBe(409);
+    expect(tooMuch.json().details).toEqual({ availableMinutes: 0 });
+  });
+
+  it('takes a typed total as the whole time, not below its entries', async () => {
+    const id = await create('games', { title: 'Celeste' });
+    await send('POST', `/api/games/${id}/time-entries`, { date: '2026-03-01', minutes: 60 });
+    const below = await send('PATCH', `/api/games/${id}`, { timeSpentMinutes: 59 });
+    expect(below.statusCode).toBe(400);
+    expect(below.json().code).toBe('time_below_entries');
+    expect((await send('PATCH', `/api/games/${id}`, { timeSpentMinutes: null })).statusCode).toBe(
+      400,
+    );
     const typed = await send('PATCH', `/api/games/${id}`, { timeSpentMinutes: 500 });
-    expect(typed.statusCode).toBe(409);
-    expect(typed.json().code).toBe('time_entries');
+    expect(typed.statusCode).toBe(200);
+    expect(await time(`/api/games/${id}/time-entries`)).toMatchObject({
+      totalMinutes: 500,
+      undatedMinutes: 440,
+    });
     expect(
       (await send('PATCH', `/api/games/${id}`, { timeSpentMinutes: 60, note: 'Done' })).statusCode,
     ).toBe(200);
@@ -130,7 +203,12 @@ describe('time entries of a Steam game', () => {
     await library.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-01-20T03:00:00.000Z');
     await library.apply(OWNER_ID, [{ ...update, minutes: 900 }], '2026-02-20T03:00:00.000Z');
     const base = `/api/games/${id}/time-entries`;
-    expect(await time(base)).toEqual({ entries: [], totalMinutes: 900, unplacedMinutes: 600 });
+    expect(await time(base)).toEqual({
+      entries: [],
+      totalMinutes: 900,
+      unplacedMinutes: 600,
+      undatedMinutes: 600,
+    });
     const added = (await send('POST', base, { date: '2025-06-01', minutes: 400 })).json();
     expect(added).toMatchObject({ totalMinutes: 900, unplacedMinutes: 200 });
     const over = await send('POST', base, { date: '2025-07-01', minutes: 201 });
@@ -147,5 +225,16 @@ describe('time entries of a Steam game', () => {
     const moved = await send('PATCH', `${base}/${entry.id}`, { date: '2024-06-01' });
     expect(moved.statusCode).toBe(200);
     expect((await send('GET', `/api/games/${id}`)).json().timeSpentMinutes).toBe(900);
+  });
+
+  it('refuses to set its undated time, which is what Steam leaves', async () => {
+    const id = await create('games', { title: 'Hades' });
+    const library = new SqliteSteamLibraryRepository(api.db);
+    const update = { videogameId: id, lastPlayedAt: null, entry: true, snapshot: true };
+    await library.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-01-20T03:00:00.000Z');
+    const refused = await send('PUT', `/api/games/${id}/time-entries/undated`, { minutes: 5 });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().code).toBe('steam_managed');
+    expect(await time(`/api/games/${id}/time-entries`)).toMatchObject({ totalMinutes: 600 });
   });
 });
