@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { MEDIA_TYPE_OF_COLLECTION, isAnimatedGenres } from '@metrack/domain';
 import type {
   Collection,
@@ -81,7 +82,10 @@ const sourceLabel = computed(() => {
 const timeCollection = computed(() =>
   props.collection === 'games' || props.collection === 'books' ? props.collection : null,
 );
-const hasTimeEntries = ref(false);
+const TIME_HASH = '#time-spent';
+const timeLoaded = ref(false);
+const timeSection = ref<InstanceType<typeof TimeSpentSection> | null>(null);
+const route = useRoute();
 const seasonUnmatched = ref<UnmatchedEpisode[]>([]);
 
 const unmatchedSource = computed(() => {
@@ -126,7 +130,7 @@ async function load(): Promise<void> {
 }
 
 function onTimeEntries(answer: TimeEntriesResponse): void {
-  hasTimeEntries.value = answer.entries.length > 0;
+  timeLoaded.value = true;
   if (detail.value && 'timeSpentMinutes' in detail.value) {
     detail.value.timeSpentMinutes = answer.totalMinutes;
   }
@@ -163,13 +167,17 @@ const titleText = computed(() => {
 });
 const eyebrow = computed(() => messages.typeLabels[type.value]);
 
+watch([() => route.hash, timeLoaded], ([hash, loaded]) => {
+  if (hash === TIME_HASH && loaded) void nextTick(() => timeSection.value?.reveal(false));
+});
+
 watch(
   () => [props.collection, props.id],
   () => {
     detail.value = null;
     error.value = null;
     hasCatalog.value = null;
-    hasTimeEntries.value = false;
+    timeLoaded.value = false;
     void load();
   },
   { immediate: true },
@@ -214,8 +222,8 @@ watch(
           :collection="collection"
           :detail="detail"
           :episode-mode="hasCatalog === true"
-          :hours-locked="hasTimeEntries"
           @saved="onSaved"
+          @time="timeSection?.reveal(true)"
         />
         <RouterLink :to="`/${collection}/${detail.id}/edit`" class="button">
           <AppIcon name="edit" :size="18" />
@@ -239,6 +247,7 @@ watch(
     <TimeSpentSection
       v-if="timeCollection"
       :id="detail.id"
+      ref="timeSection"
       :collection="timeCollection"
       @changed="onTimeEntries"
     />

@@ -16,9 +16,12 @@ describe('errorMessage for time entries', () => {
     expect(errorMessage(missing, en)).toBe(en.errors.timeLimitNone);
   });
 
-  it('explains the refusal to edit the total of an item with entries', () => {
-    expect(errorMessage(new ApiRequestError('x', 409, 'time_entries'), en)).toBe(
-      en.errors.timeEntries,
+  it('explains a total below the recorded days and a Steam-kept time', () => {
+    expect(errorMessage(new ApiRequestError('x', 400, 'time_below_entries'), en)).toBe(
+      en.errors.timeBelowEntries,
+    );
+    expect(errorMessage(new ApiRequestError('x', 409, 'steam_managed'), en)).toBe(
+      en.errors.steamManaged,
     );
   });
 });

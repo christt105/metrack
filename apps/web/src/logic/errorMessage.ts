@@ -21,7 +21,8 @@ export function errorMessage(error: unknown, messages: Messages): string {
         ? messages.errors.timeLimitExceeded(formatDuration(left))
         : messages.errors.timeLimitNone;
     }
-    if (error.code === 'time_entries') return messages.errors.timeEntries;
+    if (error.code === 'time_below_entries') return messages.errors.timeBelowEntries;
+    if (error.code === 'steam_managed') return messages.errors.steamManaged;
     if (error.status === 404) return messages.errors.notFound;
     return error.message;
   }

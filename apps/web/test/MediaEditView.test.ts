@@ -333,34 +333,26 @@ describe('MediaEditView', () => {
 
   describe('time spent', () => {
     const game = { ...movie, id: 8, parentId: null, parent: null, dlcs: [], timeSpentMinutes: 90 };
-    const entry = { id: 1, kind: 'videogame', itemId: 8, date: '2024-05-01', minutes: 90 };
-    const answer = (entries: unknown[]) => ({ entries, totalMinutes: 90, unplacedMinutes: null });
 
-    it('locks the hours field and points to the entries when the game has some', async () => {
+    it('links to the time section of the title instead of offering a field', async () => {
       const { wrapper } = await open(
-        {
-          library: { getDetail: vi.fn().mockResolvedValue(game) },
-          timeEntries: { list: vi.fn().mockResolvedValue(answer([entry])) },
-        },
+        { library: { getDetail: vi.fn().mockResolvedValue(game) } },
         '/games/8/edit',
         '/games/8',
       );
-      const field = wrapper.get('#field-timeSpentMinutes');
-      expect(field.attributes('disabled')).toBeDefined();
-      expect(wrapper.text()).toContain('follows the dated time entries');
+      expect(wrapper.find('#field-timeSpentMinutes').exists()).toBe(false);
+      const link = wrapper.get('[data-test="time-link"]');
+      expect(link.attributes('href')).toBe('/games/8#time-spent');
+      expect(wrapper.text()).toContain('Time is recorded on the page of this title');
     });
 
-    it('keeps the hours field free without entries', async () => {
+    it('offers no time link for a movie', async () => {
       const { wrapper } = await open(
-        {
-          library: { getDetail: vi.fn().mockResolvedValue(game) },
-          timeEntries: { list: vi.fn().mockResolvedValue(answer([])) },
-        },
-        '/games/8/edit',
-        '/games/8',
+        { library: { getDetail: vi.fn().mockResolvedValue(movie) } },
+        '/movies/1/edit',
+        '/movies/1',
       );
-      expect(wrapper.get('#field-timeSpentMinutes').attributes('disabled')).toBeUndefined();
-      expect(wrapper.text()).not.toContain('follows the dated time entries');
+      expect(wrapper.find('[data-test="time-link"]').exists()).toBe(false);
     });
   });
 });

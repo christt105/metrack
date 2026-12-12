@@ -30,4 +30,12 @@ describe('TimeEntriesApi', () => {
     expect(add.calls[0]?.init?.body).toBe('{"date":"2024-05-01","minutes":90}');
     expect(update.calls[0]?.init?.body).toBe('{"minutes":30}');
   });
+
+  it('sets the undated minutes with a PUT', async () => {
+    const put = recorder(new Response(empty));
+    await put.client.timeEntries.setUndated('books', 4, { minutes: 120 });
+    expect(put.calls[0]?.init?.method).toBe('PUT');
+    expect(put.calls[0]?.url).toBe('/api/books/4/time-entries/undated');
+    expect(put.calls[0]?.init?.body).toBe('{"minutes":120}');
+  });
 });

@@ -10,6 +10,7 @@ import { todayIso } from '../logic/todayIso';
 import ErrorNotice from './ErrorNotice.vue';
 import TimeEntryForm from './TimeEntryForm.vue';
 import TimeEntryRow from './TimeEntryRow.vue';
+import UndatedTimeRow from './UndatedTimeRow.vue';
 
 const messages = useMessages();
 const props = defineProps<{ collection: TimeEntryCollection; id: number }>();
@@ -20,12 +21,15 @@ const response = ref<TimeEntriesResponse | null>(null);
 const adding = ref(false);
 const busy = ref(false);
 const error = ref<unknown>(null);
+const root = ref<HTMLElement | null>(null);
 let ticket = 0;
 
 const entries = computed(() => [...(response.value?.entries ?? [])].reverse());
 const steam = computed(() => response.value?.unplacedMinutes != null);
 const unplaced = computed(() => response.value?.unplacedMinutes ?? 0);
 const addRoom = computed(() => (response.value ? timeEntryRoom(response.value) : null));
+const undated = computed(() => response.value?.undatedMinutes ?? 0);
+const showUndated = computed(() => !steam.value || undated.value > 0);
 const canAdd = computed(() => !steam.value || unplaced.value > 0);
 
 function accept(answer: TimeEntriesResponse): void {
@@ -66,16 +70,33 @@ async function change(entryId: number, entry: { date: string; minutes: number })
   await run(() => api.timeEntries.update(props.collection, props.id, entryId, entry));
 }
 
+async function changeUndated(minutes: number): Promise<void> {
+  await run(() => api.timeEntries.setUndated(props.collection, props.id, { minutes }));
+}
+
 async function remove(entryId: number): Promise<void> {
   await run(() => api.timeEntries.remove(props.collection, props.id, entryId));
 }
+
+function reveal(openForm: boolean): void {
+  root.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (openForm && (!response.value || canAdd.value)) adding.value = true;
+}
+
+defineExpose({ reveal });
 
 onMounted(load);
 watch(() => [props.collection, props.id], load);
 </script>
 
 <template>
-  <section class="time-spent panel" aria-labelledby="time-spent-title" data-test="time-spent">
+  <section
+    id="time-spent"
+    ref="root"
+    class="time-spent panel"
+    aria-labelledby="time-spent-title"
+    data-test="time-spent"
+  >
     <header class="head">
       <h2 id="time-spent-title">{{ messages.timeEntries.title }}</h2>
       <button
@@ -96,16 +117,9 @@ watch(() => [props.collection, props.id], load);
         </template>
         <span v-else class="muted">{{ messages.timeEntries.noTotal }}</span>
       </p>
-      <template v-if="steam">
-        <p class="left" data-test="time-unplaced">
-          {{
-            unplaced > 0
-              ? messages.timeEntries.left(formatDuration(unplaced))
-              : messages.timeEntries.nothingLeft
-          }}
-        </p>
-        <p class="muted hint">{{ messages.timeEntries.steamHint }}</p>
-      </template>
+      <p v-if="steam && undated === 0" class="left" data-test="time-unplaced">
+        {{ messages.timeEntries.nothingLeft }}
+      </p>
       <TimeEntryForm
         v-if="adding"
         :date="todayIso()"
@@ -116,7 +130,14 @@ watch(() => [props.collection, props.id], load);
         @submit="add"
         @cancel="adding = false"
       />
-      <ul v-if="entries.length > 0" class="entries" :aria-label="messages.timeEntries.entries">
+      <p v-if="entries.length === 0 && !adding" class="muted hint">
+        {{ messages.timeEntries.empty }}
+      </p>
+      <ul
+        v-if="entries.length > 0 || showUndated"
+        class="entries"
+        :aria-label="messages.timeEntries.entries"
+      >
         <TimeEntryRow
           v-for="entry in entries"
           :key="entry.id"
@@ -126,11 +147,14 @@ watch(() => [props.collection, props.id], load);
           @change="change(entry.id, $event)"
           @remove="remove(entry.id)"
         />
+        <UndatedTimeRow
+          v-if="showUndated"
+          :minutes="undated"
+          :editable="!steam"
+          :busy="busy"
+          @change="changeUndated"
+        />
       </ul>
-      <p v-else-if="!adding" class="muted hint">{{ messages.timeEntries.empty }}</p>
-      <p v-if="!steam && entries.length > 0" class="muted hint">
-        {{ messages.timeEntries.entriesHint }}
-      </p>
     </template>
     <ErrorNotice :error="error" />
   </section>

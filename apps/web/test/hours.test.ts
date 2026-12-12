@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { en } from '../src/i18n/messages/en';
-import { fieldSchemas } from '../src/logic/fieldSchemas';
 import { formatDuration } from '../src/logic/formatDuration';
 import { formatHoursInput } from '../src/logic/formatHoursInput';
-import { buildPatch, DraftError, toDraft } from '../src/logic/formDraft';
-import { hoursChange } from '../src/logic/quickChanges';
 import { parseHours } from '../src/logic/parseHours';
 import { readDetailFacts } from '../src/logic/readDetailFacts';
 import type { AnyDetail } from '../src/api/AnyDetail';
@@ -40,46 +36,6 @@ describe('formatting', () => {
     expect(formatDuration(45)).toBe('45 min');
     expect(formatDuration(720)).toBe('12 h');
     expect(formatDuration(750)).toBe('12 h 30 min');
-  });
-});
-
-describe('the hours field of the edit form', () => {
-  const game = { id: 1, timeSpentMinutes: 750, title: 'Hades' };
-  const schemas = fieldSchemas.games;
-
-  it('is offered for games and books only', () => {
-    expect(fieldSchemas.games.some((s) => s.key === 'timeSpentMinutes')).toBe(true);
-    expect(fieldSchemas.books.some((s) => s.key === 'timeSpentMinutes')).toBe(true);
-    expect(fieldSchemas.movies.some((s) => s.key === 'timeSpentMinutes')).toBe(false);
-  });
-
-  it('shows minutes as hours and sends minutes back', () => {
-    const draft = toDraft(schemas, game);
-    expect(draft.timeSpentMinutes).toBe('12:30');
-    expect(buildPatch(schemas, game, draft, en)).toEqual({});
-    expect(buildPatch(schemas, game, { ...draft, timeSpentMinutes: '13.5' }, en)).toEqual({
-      timeSpentMinutes: 810,
-    });
-    expect(buildPatch(schemas, game, { ...draft, timeSpentMinutes: '' }, en)).toEqual({
-      timeSpentMinutes: null,
-    });
-  });
-
-  it('refuses text that is not hours', () => {
-    const draft = toDraft(schemas, game);
-    expect(() => buildPatch(schemas, game, { ...draft, timeSpentMinutes: 'lots' }, en)).toThrow(
-      DraftError,
-    );
-  });
-});
-
-describe('the quick hours change', () => {
-  it('patches the minutes and undoes to the previous value', () => {
-    expect(hoursChange(60, 90)).toEqual({
-      patch: { timeSpentMinutes: 90 },
-      undo: { timeSpentMinutes: 60 },
-    });
-    expect(hoursChange(null, 90).undo).toEqual({ timeSpentMinutes: null });
   });
 });
 

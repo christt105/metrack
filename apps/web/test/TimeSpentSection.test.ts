@@ -132,7 +132,7 @@ describe('TimeSpentSection', () => {
   it('tells how much is left to place for a Steam game and limits the input', async () => {
     const add = vi.fn();
     const wrapper = await open({ list: vi.fn().mockResolvedValue(steam), add });
-    expect(wrapper.get('[data-test="time-unplaced"]').text()).toBe('2 h left to place');
+    expect(wrapper.find('[data-test="time-unplaced"]').exists()).toBe(false);
     await wrapper.get('[data-test="time-entry-add"]').trigger('click');
     expect(wrapper.get('[data-test="time-entry-room"]').text()).toBe('2 h left to place');
     await wrapper.get('[data-test="time-entry-hours"]').setValue('3');
@@ -155,7 +155,7 @@ describe('TimeSpentSection', () => {
 
   it('disables adding when a Steam game has nothing left to place', async () => {
     const wrapper = await open({
-      list: vi.fn().mockResolvedValue({ ...steam, unplacedMinutes: 0 }),
+      list: vi.fn().mockResolvedValue({ ...steam, unplacedMinutes: 0, undatedMinutes: 0 }),
     });
     expect(wrapper.get('[data-test="time-unplaced"]').text()).toBe('Nothing left to place');
     expect(wrapper.get('[data-test="time-entry-add"]').attributes('disabled')).toBeDefined();
@@ -185,5 +185,128 @@ describe('TimeSpentSection', () => {
     );
     expect(wrapper.get('h2').text()).toBe(es.timeEntries.title);
     expect(wrapper.get('[data-test="time-entry-add"]').text()).toBe('Añadir tiempo');
+  });
+
+  describe('time with no date', () => {
+    const withUndated: TimeEntriesResponse = { ...plain, totalMinutes: 300, undatedMinutes: 180 };
+
+    it('shows the row after the entries', async () => {
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(withUndated) });
+      const row = wrapper.get('[data-test="time-undated"]');
+      expect(row.text()).toContain('No date');
+      expect(row.text()).toContain('3 h');
+      expect(wrapper.find('[data-test="time-undated-steam"]').exists()).toBe(false);
+    });
+
+    it('is offered even with no time at all, to set it', async () => {
+      const empty: TimeEntriesResponse = {
+        entries: [],
+        totalMinutes: null,
+        unplacedMinutes: null,
+        undatedMinutes: null,
+      };
+      const setUndated = vi
+        .fn()
+        .mockResolvedValue({ ...empty, totalMinutes: 150, undatedMinutes: 150 });
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(empty), setUndated });
+      expect(wrapper.get('[data-test="time-undated"]').text()).toContain('None');
+      await wrapper.get('[data-test="time-undated-edit"]').trigger('click');
+      await wrapper.get('[data-test="time-undated-hours"]').setValue('2h 30m');
+      await wrapper.get('[data-test="time-undated-form"]').trigger('submit');
+      await flushPromises();
+      expect(setUndated).toHaveBeenCalledWith('games', 3, { minutes: 150 });
+      expect(wrapper.get('[data-test="time-total"]').text()).toBe('Total 2 h 30 min');
+      expect(wrapper.find('[data-test="time-undated-form"]').exists()).toBe(false);
+    });
+
+    it('edits the time starting from the current value', async () => {
+      const setUndated = vi.fn().mockResolvedValue({ ...withUndated, undatedMinutes: 240 });
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(withUndated), setUndated });
+      await wrapper.get('[data-test="time-undated-edit"]').trigger('click');
+      const input = wrapper.get('[data-test="time-undated-hours"]');
+      expect((input.element as HTMLInputElement).value).toBe('3');
+      await input.setValue('4');
+      await wrapper.get('[data-test="time-undated-form"]').trigger('submit');
+      await flushPromises();
+      expect(setUndated).toHaveBeenCalledWith('games', 3, { minutes: 240 });
+    });
+
+    it('clears it with an empty field', async () => {
+      const setUndated = vi.fn().mockResolvedValue({ ...plain, undatedMinutes: 0 });
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(withUndated), setUndated });
+      await wrapper.get('[data-test="time-undated-edit"]').trigger('click');
+      await wrapper.get('[data-test="time-undated-hours"]').setValue('');
+      await wrapper.get('[data-test="time-undated-form"]').trigger('submit');
+      await flushPromises();
+      expect(setUndated).toHaveBeenCalledWith('games', 3, { minutes: 0 });
+    });
+
+    it('rejects text that is not a time without calling the API', async () => {
+      const setUndated = vi.fn();
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(withUndated), setUndated });
+      await wrapper.get('[data-test="time-undated-edit"]').trigger('click');
+      await wrapper.get('[data-test="time-undated-hours"]').setValue('lots');
+      await wrapper.get('[data-test="time-undated-form"]').trigger('submit');
+      expect(wrapper.find('[data-test="time-undated-problem"]').exists()).toBe(true);
+      expect(setUndated).not.toHaveBeenCalled();
+    });
+
+    it('does not call the API when nothing changed', async () => {
+      const setUndated = vi.fn();
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(withUndated), setUndated });
+      await wrapper.get('[data-test="time-undated-edit"]').trigger('click');
+      await wrapper.get('[data-test="time-undated-form"]').trigger('submit');
+      expect(setUndated).not.toHaveBeenCalled();
+    });
+
+    it('shows the server refusal', async () => {
+      const setUndated = vi
+        .fn()
+        .mockRejectedValue(
+          new ApiRequestError('too much', 409, 'time_limit_exceeded', { availableMinutes: 45 }),
+        );
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(withUndated), setUndated });
+      await wrapper.get('[data-test="time-undated-edit"]').trigger('click');
+      await wrapper.get('[data-test="time-undated-hours"]').setValue('9999');
+      await wrapper.get('[data-test="time-undated-form"]').trigger('submit');
+      await flushPromises();
+      expect(wrapper.text()).toContain('That is more than there is left to place (45 min).');
+    });
+
+    it('is read only for a Steam game, with a hint that Steam keeps it', async () => {
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(steam) });
+      const row = wrapper.get('[data-test="time-undated"]');
+      expect(row.text()).toContain('2 h');
+      expect(wrapper.get('[data-test="time-undated-steam"]').text()).toContain(
+        'Steam keeps this time',
+      );
+      expect(wrapper.find('[data-test="time-undated-edit"]').exists()).toBe(false);
+      expect(wrapper.find('[data-test="time-unplaced"]').exists()).toBe(false);
+    });
+
+    it('hides the row of a Steam game with nothing undated', async () => {
+      const wrapper = await open({
+        list: vi.fn().mockResolvedValue({ ...steam, unplacedMinutes: 0, undatedMinutes: 0 }),
+      });
+      expect(wrapper.find('[data-test="time-undated"]').exists()).toBe(false);
+    });
+
+    it('opens the add form and scrolls when revealed', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(plain) });
+      (wrapper.vm as unknown as { reveal: (open: boolean) => void }).reveal(true);
+      await flushPromises();
+      expect(scroll).toHaveBeenCalled();
+      expect(wrapper.find('[data-test="time-entry-form"]').exists()).toBe(true);
+    });
+
+    it('only scrolls when revealed without the form', async () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      const wrapper = await open({ list: vi.fn().mockResolvedValue(plain) });
+      (wrapper.vm as unknown as { reveal: (open: boolean) => void }).reveal(false);
+      await flushPromises();
+      expect(wrapper.find('[data-test="time-entry-form"]').exists()).toBe(false);
+    });
   });
 });
