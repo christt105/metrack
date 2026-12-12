@@ -1,3 +1,4 @@
+import type { PerViewingMedium } from '@metrack/domain';
 import type { ThemeType } from '../themeType.js';
 import type { WrappedMessages } from './WrappedMessages.js';
 
@@ -64,7 +65,7 @@ export interface SiteMessages {
     developer: string;
     achievements: string;
     author: string;
-    rewatches: string;
+    rewatches: PerViewingMedium<string>;
     seasons: string;
     series: string;
     dlcs: string;

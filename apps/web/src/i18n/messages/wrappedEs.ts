@@ -104,7 +104,7 @@ export const wrappedEs: typeof wrappedEn = {
       gamesFinished: 'Juegos terminados',
       books: 'Libros',
       reviews: 'Reseñas escritas',
-      rewatches: 'Revisionados',
+      rewatches: 'Vistos, jugados o leídos de nuevo',
       mostEpisodes: (title, n) =>
         `La que más episodios: ${title} (${f.plural(n, 'episodio', 'episodios')}).`,
       value: (n) => f.num(n),

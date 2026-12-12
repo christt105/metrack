@@ -1,5 +1,7 @@
 import type {
   HandleProblemRule,
+  PerViewingMedium,
+  ViewingMedium,
   InviteStatus,
   UserRole,
   TokenScope,
@@ -88,9 +90,21 @@ export const en = {
       'This provider is not set up on the server yet (TMDB for movies and series, IGDB for games).',
     noMetadataSource: 'There is no metadata source for this kind of title.',
     generic: 'Something went wrong.',
-    viewingInvalid: 'The start of a viewing cannot be after its end.',
-    viewingFuture: 'A viewing cannot have a date in the future.',
-    viewingDuplicate: 'That exact viewing is already recorded.',
+    viewingInvalid: {
+      video: 'The start of a viewing cannot be after its end.',
+      games: 'The start of a playthrough cannot be after its end.',
+      books: 'The start of a reading cannot be after its end.',
+    } satisfies PerViewingMedium<string>,
+    viewingFuture: {
+      video: 'A viewing cannot have a date in the future.',
+      games: 'A playthrough cannot have a date in the future.',
+      books: 'A reading cannot have a date in the future.',
+    } satisfies PerViewingMedium<string>,
+    viewingDuplicate: {
+      video: 'That exact viewing is already recorded.',
+      games: 'That exact playthrough is already recorded.',
+      books: 'That exact reading is already recorded.',
+    } satisfies PerViewingMedium<string>,
     passNotFound: 'That pass no longer exists.',
     restartSameDay:
       'This season was already started over today, or something was watched after it was, so this cannot be done now.',
@@ -323,11 +337,11 @@ export const en = {
   manage: {
     title: 'Manage',
     intro: 'Changes in this section apply right away. Nothing here waits for Save.',
-    rewatches: 'Rewatches',
     viewings: {
+      video: 'Rewatches',
       games: 'Playthroughs',
       books: 'Readings',
-    } satisfies Partial<Record<Collection, string>>,
+    } satisfies PerViewingMedium<string>,
     images: 'Images',
     imagesHint: 'Choose or upload the cover and banner',
     metadata: 'Metadata',
@@ -341,10 +355,12 @@ export const en = {
     baseGameNoResults: 'No game of your library matches.',
     baseGameUnlink: 'Unlink',
     delete: (title: string) => `Delete ${title}…`,
-    deleteWarning: (series: boolean): string =>
-      series
-        ? 'This permanently deletes the series with its seasons, your tracking, review and rewatches. It cannot be undone.'
-        : 'This permanently deletes the entry with your tracking, review and rewatches. It cannot be undone.',
+    deleteWarning: (series: boolean, medium: ViewingMedium): string => {
+      const viewings = { video: 'rewatches', games: 'playthroughs', books: 'readings' }[medium];
+      return series
+        ? `This permanently deletes the series with its seasons, your tracking, review and ${viewings}. It cannot be undone.`
+        : `This permanently deletes the entry with your tracking, review and ${viewings}. It cannot be undone.`;
+    },
     deleteConfirm: 'Delete permanently',
   },
   filler: {
@@ -493,8 +509,16 @@ export const en = {
     range: (from: string | null, to: string | null) =>
       from === null || from === to ? (to ?? 'Unknown date') : `${from} to ${to ?? '?'}`,
     unknownDate: 'Unknown date',
-    watchingSince: (date: string) => `Watching since ${date}`,
-    watchingNoStart: 'Watching, no start date',
+    watchingSince: {
+      video: (date: string) => `Watching since ${date}`,
+      games: (date: string) => `Playing since ${date}`,
+      books: (date: string) => `Reading since ${date}`,
+    } satisfies PerViewingMedium<(date: string) => string>,
+    watchingNoStart: {
+      video: 'Watching, no start date',
+      games: 'Playing, no start date',
+      books: 'Reading, no start date',
+    } satisfies PerViewingMedium<string>,
     deletePass: 'Delete pass',
     deletePassWarning: (name: string) =>
       `Delete "${name}"? Its viewing of each episode is removed and the season is recalculated.`,
@@ -513,16 +537,44 @@ export const en = {
     rewatchesTitle: 'Rewatches',
   },
   rewatches: {
-    empty: 'No rewatches.',
-    add: 'Add viewing',
+    empty: {
+      video: 'No rewatches.',
+      games: 'No playthroughs.',
+      books: 'No readings.',
+    } satisfies PerViewingMedium<string>,
+    add: {
+      video: 'Add viewing',
+      games: 'Add playthrough',
+      books: 'Add reading',
+    } satisfies PerViewingMedium<string>,
     start: 'Start',
     end: 'End',
-    seenOn: 'Seen on',
+    seenOn: {
+      video: 'Seen on',
+      games: 'Played on',
+      books: 'Read on',
+    } satisfies PerViewingMedium<string>,
     differentStart: 'Different start',
-    onlyCompleted: 'Only completed items can be rewatched.',
-    added: 'Viewing added',
-    changed: 'Viewing changed',
-    removed: 'Viewing removed',
+    onlyCompleted: {
+      video: 'Only completed items can be rewatched.',
+      games: 'Only completed games can be replayed.',
+      books: 'Only completed books can be reread.',
+    } satisfies PerViewingMedium<string>,
+    added: {
+      video: 'Viewing added',
+      games: 'Playthrough added',
+      books: 'Reading added',
+    } satisfies PerViewingMedium<string>,
+    changed: {
+      video: 'Viewing changed',
+      games: 'Playthrough changed',
+      books: 'Reading changed',
+    } satisfies PerViewingMedium<string>,
+    removed: {
+      video: 'Viewing removed',
+      games: 'Playthrough removed',
+      books: 'Reading removed',
+    } satisfies PerViewingMedium<string>,
   },
   search: {
     title: 'Find a title',

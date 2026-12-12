@@ -80,7 +80,7 @@ export const wrappedEn = {
       gamesFinished: 'Games finished',
       books: 'Books',
       reviews: 'Reviews written',
-      rewatches: 'Rewatched',
+      rewatches: 'Rewatched, replayed or reread',
       mostEpisodes: (title: string, n: number) =>
         `Most episodes: ${title} (${f.plural(n, 'episode', 'episodes')}).`,
       value: (n: number) => f.num(n),

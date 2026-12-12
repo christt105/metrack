@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import type { Collection } from '@metrack/domain';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
+import { viewingMediumOfCollection } from '../logic/viewingMediumOfCollection';
 import AppIcon from './AppIcon.vue';
 import ErrorNotice from './ErrorNotice.vue';
 
@@ -41,7 +42,14 @@ async function confirm(): Promise<void> {
       {{ messages.manage.delete(title) }}
     </button>
     <div v-else class="warning" role="alert">
-      <p>{{ messages.manage.deleteWarning(collection === 'series') }}</p>
+      <p>
+        {{
+          messages.manage.deleteWarning(
+            collection === 'series',
+            viewingMediumOfCollection(collection),
+          )
+        }}
+      </p>
       <div class="row">
         <button type="button" class="danger" :disabled="busy" @click="confirm">
           <AppIcon name="trash" :size="18" />

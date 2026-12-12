@@ -31,7 +31,7 @@ describe('RewatchList', () => {
   it('shows viewings newest first with their start and end', async () => {
     const { wrapper } = await mountList();
     const rows = wrapper.findAll('li').map((li) => li.find('.text').text());
-    expect(rows).toEqual(['Watching since 1 May 2026', '1 Feb 2025 to 3 Feb 2025', '1 Jan 2024']);
+    expect(rows).toEqual(['Playing since 1 May 2026', '1 Feb 2025 to 3 Feb 2025', '1 Jan 2024']);
   });
 
   it('edits a viewing inline and sends the full list', async ({ onTestFinished }) => {
@@ -100,9 +100,9 @@ describe('RewatchList', () => {
 
   it('explains that only completed items take viewings unless one is open', async () => {
     const open = await mountList(undefined, false);
-    expect(open.wrapper.text()).not.toContain(messages.rewatches.onlyCompleted);
+    expect(open.wrapper.text()).not.toContain(messages.rewatches.onlyCompleted.games);
     open.wrapper.unmount();
     const closed = await mountList(undefined, false, rewatches.slice(0, 2));
-    expect(closed.wrapper.text()).toContain(messages.rewatches.onlyCompleted);
+    expect(closed.wrapper.text()).toContain(messages.rewatches.onlyCompleted.games);
   });
 });

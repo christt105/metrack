@@ -5,6 +5,7 @@ import type { AnyDetail } from '../api/AnyDetail';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
 import { todayIso } from '../logic/todayIso';
+import { viewingMediumOfCollection } from '../logic/viewingMediumOfCollection';
 import {
   formIsValid,
   newestFirst,
@@ -37,6 +38,7 @@ const error = ref<unknown>(null);
 const toast = ref<{ message: string; undo: Viewing[] | null } | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+const medium = computed(() => viewingMediumOfCollection(props.collection));
 const single = computed(() => props.collection === 'movies' || props.collection === 'seasons');
 const viewings = computed(() => newestFirst(props.rewatches));
 const rewatching = computed(() => props.rewatches.some((v) => v.finishedAt === null));
@@ -85,7 +87,7 @@ async function add(): Promise<void> {
   if (!canAdd.value) return;
   await change(
     withViewing(props.rewatches, viewingFromForm(start.value, end.value)),
-    messages.rewatches.added,
+    messages.rewatches.added[medium.value],
   );
   start.value = '';
 }
@@ -95,7 +97,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <template>
   <div>
-    <p v-if="viewings.length === 0" class="muted">{{ messages.rewatches.empty }}</p>
+    <p v-if="viewings.length === 0" class="muted">{{ messages.rewatches.empty[medium] }}</p>
     <ul v-else class="dates">
       <ViewingRow
         v-for="(viewing, index) in viewings"
@@ -103,16 +105,25 @@ onBeforeUnmount(() => clearTimeout(timer));
         :viewing="viewing"
         :busy="busy"
         :single="single"
-        @change="change(withReplaced(rewatches, index, $event), messages.rewatches.changed)"
-        @remove="change(withoutViewing(rewatches, index), messages.rewatches.removed)"
+        :medium="medium"
+        @change="change(withReplaced(rewatches, index, $event), messages.rewatches.changed[medium])"
+        @remove="change(withoutViewing(rewatches, index), messages.rewatches.removed[medium])"
       />
     </ul>
     <form v-if="completed" class="add" @submit.prevent="add">
-      <ViewingDateFields v-model:start="start" v-model:end="end" :single="single" required />
-      <button type="submit" :disabled="busy || !canAdd">{{ messages.rewatches.add }}</button>
+      <ViewingDateFields
+        v-model:start="start"
+        v-model:end="end"
+        :single="single"
+        :medium="medium"
+        required
+      />
+      <button type="submit" :disabled="busy || !canAdd">
+        {{ messages.rewatches.add[medium] }}
+      </button>
     </form>
-    <p v-else-if="!rewatching" class="muted">{{ messages.rewatches.onlyCompleted }}</p>
-    <ErrorNotice :error="error" />
+    <p v-else-if="!rewatching" class="muted">{{ messages.rewatches.onlyCompleted[medium] }}</p>
+    <ErrorNotice :error="error" :collection="collection" />
     <Teleport to="body">
       <UndoToast
         v-if="toast"
