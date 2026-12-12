@@ -21,6 +21,8 @@ export interface MediaKind {
   checkReferences?(values: Record<string, unknown>): Promise<void>;
   /** Rejects the changes a patch would write to an entity when they break a rule of the collection. */
   checkChanges?(id: number, changes: Record<string, unknown>): Promise<void>;
+  /** Runs after a patch wrote `changes` to an entity. */
+  afterChanges?(id: number, changes: Record<string, unknown>): Promise<void>;
   /** Extra properties the detail response carries on top of the entity. */
   extend?(entity: MediaEntity): Promise<Record<string, unknown>>;
 }

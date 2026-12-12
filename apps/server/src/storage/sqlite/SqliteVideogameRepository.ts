@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Videogame } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
+import { inheritParentStatement, shareParentStatements } from '../mapping/sharedParentSql.js';
 import { videogameTable } from '../mapping/videogameTable.js';
 import type { VideogameRepository } from '../repositories/VideogameRepository.js';
 import type { CatalogSteamGame } from '../repositories/CatalogSteamGame.js';
@@ -42,7 +43,24 @@ export class SqliteVideogameRepository
     );
   }
 
-  async listUnlinkedDlcsOf(parentIgdbId: number): Promise<Videogame[]> {
-    return this.where('c.parent_igdb_id = ? AND e.parent_id IS NULL ORDER BY c.id', parentIgdbId);
+  async listUnlinkedDlcsOf(baseId: number, parentIgdbId: number | null): Promise<Videogame[]> {
+    return this.where(
+      'e.parent_id IS NULL AND (c.shared_parent_id = ? OR c.parent_igdb_id = ?) ORDER BY c.id',
+      baseId,
+      parentIgdbId,
+    );
+  }
+
+  async shareParent(id: number, parentId: number): Promise<void> {
+    this.atomically(() => {
+      for (const { sql, params } of shareParentStatements(id, parentId, this.scope.userId())) {
+        this.db.prepare(sql).run(...params);
+      }
+    });
+  }
+
+  async inheritParent(id: number): Promise<void> {
+    const { sql, params } = inheritParentStatement(id, this.scope.userId());
+    this.db.prepare(sql).run(...params);
   }
 }

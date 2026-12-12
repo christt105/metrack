@@ -11,6 +11,8 @@ import { SteamGridDbClient } from '../src/providers/steamgriddb/SteamGridDbClien
 import { SqliteGameArtworkRepository } from '../src/storage/sqlite/SqliteGameArtworkRepository.js';
 import { SqliteVideogameRepository } from '../src/storage/sqlite/SqliteVideogameRepository.js';
 import { IgdbGameProvider } from '../src/titles/IgdbGameProvider.js';
+import { FixedUserScope } from '../src/users/FixedUserScope.js';
+import type { UserScope } from '../src/users/UserScope.js';
 import { openTestDatabase } from './support/openTestDatabase.js';
 import { png } from './support/sampleImages.js';
 import { OWNER_SCOPE } from './support/ownerScope.js';
@@ -81,14 +83,19 @@ function igdbFetch(options: {
   return { fetchFn, calls };
 }
 
-function setup(fetchFn: FetchFn, withSteamGridDb = true) {
-  const db = openTestDatabase();
-  const games = new SqliteVideogameRepository(db, OWNER_SCOPE);
+function setup(
+  fetchFn: FetchFn,
+  withSteamGridDb = true,
+  db = openTestDatabase(),
+  scope: UserScope = OWNER_SCOPE,
+) {
+  const games = new SqliteVideogameRepository(db, scope);
   const images = createImageStore(db, mkdtempSync(join(tmpdir(), 'metrack-igdb-')), fetchFn);
   const client = new IgdbClient(fetchFn, { clientId: 'cid', clientSecret: 'secret' });
   const steamGridDb = withSteamGridDb ? new SteamGridDbClient(fetchFn, 'sgdb') : null;
   const artwork = new SqliteGameArtworkRepository(db);
   return {
+    db,
     games,
     images,
     artwork,
@@ -241,6 +248,40 @@ describe('IgdbGameProvider', () => {
     const base = await t.provider.add('115253');
     expect((await t.games.get(dlc.id))?.parentId).toBe(base.id);
     expect((await t.games.listDlcs(base.id)).map((game) => game.id)).toEqual([dlc.id]);
+  });
+
+  describe('a DLC IGDB does not flag, linked by hand by another user', () => {
+    const unflagged: IgdbGame = { id: 400002, name: 'Unflagged add-on' };
+
+    const library = () => {
+      const fetchFn = igdbFetch({ games: [silksong, unflagged] }).fetchFn;
+      const alice = setup(fetchFn, false);
+      alice.db.exec("INSERT INTO user (id, name, created_at) VALUES (2, 'Bob', 'now')");
+      return { alice, bob: setup(fetchFn, false, alice.db, new FixedUserScope(2)) };
+    };
+
+    it('links it for a user who adds it after having the base game', async () => {
+      const { alice, bob } = library();
+      const base = await alice.provider.add('115253');
+      const dlc = await alice.provider.add('400002');
+      await alice.games.update(dlc.id, { parentId: base.id });
+      await alice.games.shareParent(dlc.id, base.id);
+      await bob.provider.add('115253');
+      const added = await bob.provider.add('400002');
+      expect((await bob.games.get(added.id))?.parentId).toBe(base.id);
+    });
+
+    it('links it for a user who adds the base game after it', async () => {
+      const { alice, bob } = library();
+      const base = await alice.provider.add('115253');
+      const dlc = await alice.provider.add('400002');
+      await alice.games.update(dlc.id, { parentId: base.id });
+      await alice.games.shareParent(dlc.id, base.id);
+      await bob.provider.add('400002');
+      expect((await bob.games.get(dlc.id))?.parentId).toBeNull();
+      await bob.provider.add('115253');
+      expect((await bob.games.get(dlc.id))?.parentId).toBe(base.id);
+    });
   });
 
   it('reads the game type from its id or its name and ignores other kinds', () => {

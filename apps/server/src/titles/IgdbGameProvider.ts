@@ -46,7 +46,7 @@ function names(items: { name?: string }[] | undefined): string[] {
  * artwork picker can offer community art. The Steam import adds games with deferred artwork instead.
  *
  * A DLC or expansion keeps what IGDB says about it (its kind and base game) and is linked to its base game when the
- * user has it. Adding a base game by hand also links the DLC of the library IGDB names for it; the Steam import, which
+ * user has it; a DLC IGDB names no base game for takes the one another user linked it to by hand. Adding a base game by hand also links the DLC of the library IGDB names for it; the Steam import, which
  * only adds base games and must stay within its subrequest budget, does not look for them.
  */
 export class IgdbGameProvider implements TitleProvider {
@@ -103,6 +103,7 @@ export class IgdbGameProvider implements TitleProvider {
       steamGridDbId: steamAppId ? await this.steamGridDbId(steamAppId) : null,
       entry,
     });
+    await this.games.inheritParent(ref.id);
     if (igdbGameType(game) === null) await this.linkDlcs(ref.id, igdbId);
     return ref;
   }
@@ -128,9 +129,9 @@ export class IgdbGameProvider implements TitleProvider {
     return ref;
   }
 
-  /** Links to the new base game the DLC of the library IGDB names for it that are not linked to any game yet. */
+  /** Links to the new base game the DLC of the library that IGDB names for it, or that users linked to it, and are not linked to any game yet. */
   private async linkDlcs(baseId: number, igdbId: number): Promise<void> {
-    for (const dlc of await this.games.listUnlinkedDlcsOf(igdbId)) {
+    for (const dlc of await this.games.listUnlinkedDlcsOf(baseId, igdbId)) {
       if (dlc.id !== baseId) await this.games.update(dlc.id, { parentId: baseId });
     }
   }

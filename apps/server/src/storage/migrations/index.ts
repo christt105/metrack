@@ -50,6 +50,7 @@ import { reviewAlertsMigration } from './0048-review-alerts.js';
 import { gameDlcMigration } from './0049-game-dlc.js';
 import { catalogRefreshMigration } from './0050-catalog-refresh.js';
 import { timeEntryMigration } from './0051-time-entry.js';
+import { sharedGameParentMigration } from './0052-shared-game-parent.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -103,4 +104,5 @@ export const migrations: readonly Migration[] = [
   gameDlcMigration,
   catalogRefreshMigration,
   timeEntryMigration,
+  sharedGameParentMigration,
 ];

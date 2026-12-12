@@ -64,6 +64,18 @@ describe('DLC linked to their base game', () => {
     expect((await patch(dlc.id, { parentId: null })).json().parentId).toBeNull();
   });
 
+  it('records a link made by hand in the catalog and keeps it when the user unlinks', async () => {
+    const base = await create('Base');
+    const dlc = (await create('DLC')).id;
+    const shared = () =>
+      api.db.prepare('SELECT shared_parent_id AS p FROM videogame WHERE id = ?').get(dlc)?.p;
+    expect(shared()).toBeNull();
+    await patch(dlc, { parentId: base.id });
+    expect(shared()).toBe(base.id);
+    await patch(dlc, { parentId: null });
+    expect(shared()).toBe(base.id);
+  });
+
   it('unlinks the DLC when their base game leaves the library', async () => {
     const base = await create('Base');
     const dlc = await create('DLC', { parentId: base.id });
