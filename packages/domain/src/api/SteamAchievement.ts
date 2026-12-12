@@ -12,4 +12,6 @@ export interface SteamAchievement {
   unlocked: boolean;
   /** Date and time of the unlock; null when locked or when Steam gave no time. */
   unlockedAt: string | null;
+  /** Share of the players of the game that have it, 0 to 100, as Steam counts them; null when Steam did not say. */
+  percent: number | null;
 }

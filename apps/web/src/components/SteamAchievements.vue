@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import type { SteamAchievementsDetail, Videogame } from '@metrack/domain';
+import { sortAchievements, type AchievementOrder } from '../logic/sortAchievements';
 import { useApi } from '../composables/useApi';
 import { useLocale } from '../composables/useLocale';
 import { useMessages } from '../composables/useMessages';
@@ -18,6 +19,11 @@ const open = ref(true);
 const loading = ref(false);
 const error = ref<unknown>(null);
 const detail = ref<SteamAchievementsDetail | null>(null);
+const order = ref<AchievementOrder>('steam');
+const hasPercentages = computed(() =>
+  (detail.value?.achievements ?? []).some((achievement) => achievement.percent !== null),
+);
+const ordered = computed(() => sortAchievements(detail.value?.achievements ?? [], order.value));
 
 const text = computed(() => {
   const { achievementsUnlocked: unlocked, achievementsTotal: total } = props.game;
@@ -39,9 +45,7 @@ const sections = computed(() => {
     ...section,
     title: section.name ?? messages.steam.achievements.baseSection,
     progress: messages.steam.achievements.progress(section.unlocked, section.total),
-    achievements: answer.achievements.filter(
-      (achievement) => achievement.groupId === section.groupId,
-    ),
+    achievements: ordered.value.filter((achievement) => achievement.groupId === section.groupId),
   }));
 });
 
@@ -106,6 +110,13 @@ async function refreshed(): Promise<void> {
         {{ messages.steam.achievements.loading }}
       </p>
       <ErrorNotice :error="error" />
+      <label v-if="hasPercentages && detail?.state === 'ok'" class="order">
+        <span class="muted">{{ messages.steam.achievements.sortLabel }}</span>
+        <select v-model="order" data-test="achievements-order">
+          <option value="steam">{{ messages.steam.achievements.sortDefault }}</option>
+          <option value="rarity">{{ messages.steam.achievements.sortRarity }}</option>
+        </select>
+      </label>
       <p v-if="detail?.state === 'private'" class="muted" data-test="achievements-private">
         {{ messages.steam.achievements.private }}
       </p>
@@ -145,10 +156,7 @@ async function refreshed(): Promise<void> {
           <SteamAchievementList :achievements="section.achievements" />
         </section>
       </div>
-      <SteamAchievementList
-        v-else-if="detail?.state === 'ok'"
-        :achievements="detail.achievements"
-      />
+      <SteamAchievementList v-else-if="detail?.state === 'ok'" :achievements="ordered" />
     </div>
     <SteamAchievementsRefresh
       :game-id="game.id"
@@ -164,6 +172,13 @@ progress {
   width: 100%;
   max-width: 100%;
   height: 8px;
+}
+
+.order {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .toggle {

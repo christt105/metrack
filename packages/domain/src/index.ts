@@ -162,6 +162,7 @@ export type { SteamAchievementSection } from './api/SteamAchievementSection.js';
 export type { GameRelative } from './api/GameRelative.js';
 export type { VideogameDetail } from './api/VideogameDetail.js';
 export { hasAllAchievements } from './hasAllAchievements.js';
+export { isRareAchievement, RARE_ACHIEVEMENT_PERCENT } from './isRareAchievement.js';
 export { LANGUAGES } from './settings/LANGUAGES.js';
 export type { EditableSetting } from './settings/EditableSetting.js';
 export type { UserSettingsPatch } from './api/UserSettingsPatch.js';

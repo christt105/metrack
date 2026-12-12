@@ -5,12 +5,14 @@ import { steamAchievementIcon } from './steamAchievementIcon.js';
 
 /**
  * Joins what a game defines with what the player unlocked. The schema decides which achievements exist and their
- * order; an achievement the player list lacks counts as locked, and one `groupOf` lacks is the base game's (group 0). Unlocked ones come first, the latest unlock first.
+ * order; an achievement the player list lacks counts as locked, and one `groupOf` lacks is the base game's (group 0).
+ * `percentages` gives the share of players per achievement. Unlocked ones come first, the latest unlock first.
  */
 export function mergeAchievements(
   schema: SteamSchemaAchievement[],
   player: SteamPlayerAchievement[],
   groupOf: ReadonlyMap<string, number> = new Map(),
+  percentages: ReadonlyMap<string, number> = new Map(),
 ): SteamAchievement[] {
   const byName = new Map(player.map((entry) => [entry.apiname, entry]));
   const merged = schema.map((definition, order) => {
@@ -29,6 +31,7 @@ export function mergeAchievements(
       iconUrl: icon ? steamAchievementIcon(icon) : null,
       unlocked,
       unlockedAt: time > 0 ? new Date(time * 1000).toISOString() : null,
+      percent: percentages.get(definition.name) ?? null,
     };
     return { achievement, time, order };
   });

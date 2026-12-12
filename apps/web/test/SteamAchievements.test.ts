@@ -78,6 +78,7 @@ describe('SteamAchievements', () => {
         iconUrl: 'https://cdn.steamstatic.com/a.jpg',
         unlocked: true,
         unlockedAt: '2026-11-01T10:00:00.000Z',
+        percent: 42.3,
       },
       {
         apiName: 'B',
@@ -88,6 +89,7 @@ describe('SteamAchievements', () => {
         iconUrl: 'https://cdn.steamstatic.com/b.jpg',
         unlocked: false,
         unlockedAt: null,
+        percent: 3.4,
       },
     ],
     sections: [{ groupId: 0, name: null, gameId: null, unlocked: 1, total: 2 }],
@@ -118,6 +120,42 @@ describe('SteamAchievements', () => {
     await wrapper.find('[data-test="achievements-toggle"]').trigger('click');
     expect(wrapper.find('[data-test="achievement-list"]').exists()).toBe(true);
     expect(steamAchievements).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the percentage of players, marks the rare ones and sorts by rarity', async () => {
+    const steamAchievements = vi.fn().mockResolvedValue(detail);
+    const { wrapper } = await mountWithApi(
+      SteamAchievements,
+      { steam: { steamAchievements } },
+      { game: game(counts) },
+    );
+    await flushPromises();
+    let items = wrapper.findAll('[data-test="achievement"]');
+    expect(items[0]?.find('[data-test="achievement-percent"]').text()).toContain(
+      '42.3% of players',
+    );
+    expect(items[0]?.find('[data-test="achievement-rare"]').exists()).toBe(false);
+    expect(items[1]?.find('[data-test="achievement-percent"]').text()).toContain('3.4% of players');
+    expect(items[1]?.find('[data-test="achievement-rare"]').text()).toBe('Rare');
+    await wrapper.find('[data-test="achievements-order"]').setValue('rarity');
+    items = wrapper.findAll('[data-test="achievement"]');
+    expect(items[0]?.text()).toContain('Secret');
+  });
+
+  it('shows no percentage nor sort option when Steam gave none', async () => {
+    const steamAchievements = vi.fn().mockResolvedValue({
+      ...detail,
+      achievements: detail.achievements.map((achievement) => ({ ...achievement, percent: null })),
+    });
+    const { wrapper } = await mountWithApi(
+      SteamAchievements,
+      { steam: { steamAchievements } },
+      { game: game(counts) },
+    );
+    await flushPromises();
+    expect(wrapper.findAll('[data-test="achievement"]')).toHaveLength(2);
+    expect(wrapper.find('[data-test="achievement-percent"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="achievements-order"]').exists()).toBe(false);
   });
 
   it('asks the page to reload when the stored counts were stale', async () => {
