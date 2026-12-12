@@ -302,7 +302,7 @@ watch(() => [props.collection, props.id], load, { immediate: true });
           </div>
         </fieldset>
       </template>
-      <ErrorNotice :error="error" />
+      <ErrorNotice :error="error" :collection="collection" />
     </form>
     <div class="bar" role="region" :aria-label="messages.edit.barLabel">
       <div class="bar__inner">

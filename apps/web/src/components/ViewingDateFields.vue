@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, useId, watch } from 'vue';
+import type { ViewingMedium } from '@metrack/domain';
 import { useMessages } from '../composables/useMessages';
 import { todayIso } from '../logic/todayIso';
 import DatePicker from './DatePicker.vue';
@@ -7,7 +8,10 @@ import DatePicker from './DatePicker.vue';
 const messages = useMessages();
 const startId = useId();
 const endId = useId();
-const props = defineProps<{ single: boolean; required: boolean }>();
+const props = withDefaults(
+  defineProps<{ single: boolean; required: boolean; medium?: ViewingMedium }>(),
+  { medium: 'video' },
+);
 const start = defineModel<string>('start', { required: true });
 const end = defineModel<string>('end', { required: true });
 
@@ -27,7 +31,7 @@ watch(
   <div class="fields">
     <template v-if="single">
       <div class="date-item">
-        <label :for="endId">{{ messages.rewatches.seenOn }}</label>
+        <label :for="endId">{{ messages.rewatches.seenOn[medium] }}</label>
         <DatePicker :id="endId" v-model="end" :max="max" :required="required" />
       </div>
       <label class="toggle">

@@ -5,6 +5,7 @@ import type { Collection, Season, SeriesDetail, VideogameDetail } from '@metrack
 import type { AnyDetail } from '../api/AnyDetail';
 import { useMessages } from '../composables/useMessages';
 import { isTracked } from '../logic/fieldSchemas';
+import { viewingMediumOfCollection } from '../logic/viewingMediumOfCollection';
 import ArtworkPanel from './ArtworkPanel.vue';
 import DeleteEntry from './DeleteEntry.vue';
 import GameParentPanel from './GameParentPanel.vue';
@@ -23,6 +24,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ load: []; saved: [detail: AnyDetail] }>();
 
+const viewingMedium = computed(() => viewingMediumOfCollection(props.collection));
 const type = computed(() => MEDIA_TYPE_OF_COLLECTION[props.collection]);
 const refreshable = computed(() => props.collection === 'movies' || props.collection === 'series');
 const series = computed(() =>
@@ -38,11 +40,7 @@ const trackedStatus = computed(() =>
   isTracked(props.collection) && 'status' in props.detail ? props.detail.status : null,
 );
 const rewatches = computed(() => ('rewatches' in props.detail ? props.detail.rewatches : []));
-const viewingsTitle = computed(() =>
-  props.collection === 'games' || props.collection === 'books'
-    ? messages.manage.viewings[props.collection]
-    : messages.manage.rewatches,
-);
+const viewingsTitle = computed(() => messages.manage.viewings[viewingMedium.value]);
 const hasUnlinkedSeasons = computed(() =>
   (series.value?.seasons ?? []).some((s) => s.number >= 1 && s.tmdbSeasonNumber === null),
 );

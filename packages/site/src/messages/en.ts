@@ -81,7 +81,7 @@ export const en: SiteMessages = {
     achievements: 'Achievements',
     developer: 'Developer:',
     author: 'Author:',
-    rewatches: 'Rewatches:',
+    rewatches: { video: 'Rewatches:', games: 'Playthroughs:', books: 'Readings:' },
     seasons: 'Seasons',
     series: 'Series',
     dlcs: 'DLC',

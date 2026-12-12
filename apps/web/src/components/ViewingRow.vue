@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import type { Viewing } from '@metrack/domain';
+import type { Viewing, ViewingMedium } from '@metrack/domain';
 import { useMessages } from '../composables/useMessages';
 import { describeViewing, formIsValid, viewingFromForm } from '../logic/viewingEdits';
 import ViewingDateFields from './ViewingDateFields.vue';
@@ -14,8 +14,9 @@ const props = withDefaults(
     removable?: boolean;
     single?: boolean;
     label?: string;
+    medium?: ViewingMedium;
   }>(),
-  { removable: true, label: undefined },
+  { removable: true, label: undefined, medium: 'video' },
 );
 const emit = defineEmits<{ change: [viewing: Viewing]; remove: [] }>();
 
@@ -59,7 +60,7 @@ function save(): void {
     <template v-else>
       <span v-if="label" class="label">{{ label }}</span>
       <span class="text"
-        >{{ describeViewing(viewing, messages)
+        >{{ describeViewing(viewing, messages, medium)
         }}<span v-if="viewing.abandonedAt" class="muted">
           ·
           {{

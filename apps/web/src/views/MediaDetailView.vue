@@ -307,7 +307,7 @@ watch(
       @saved="onSaved"
     />
   </article>
-  <ErrorNotice :error="error" />
+  <ErrorNotice :error="error" :collection="collection" />
   <p v-if="!detail && !error" class="muted">{{ messages.common.loading }}</p>
 </template>
 

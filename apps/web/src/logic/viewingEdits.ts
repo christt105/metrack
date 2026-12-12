@@ -1,4 +1,4 @@
-import { normalizeViewings, type Viewing } from '@metrack/domain';
+import { normalizeViewings, type Viewing, type ViewingMedium } from '@metrack/domain';
 import type { Messages } from '../i18n/messages/Messages';
 
 /** The viewings as the list shows them: newest first, the open one on top. */
@@ -7,14 +7,18 @@ export function newestFirst(viewings: readonly Viewing[]): Viewing[] {
 }
 
 /** A viewing as a short line: one date when start and finish match or only one is known, a range otherwise. */
-export function describeViewing(viewing: Viewing, messages: Messages): string {
+export function describeViewing(
+  viewing: Viewing,
+  messages: Messages,
+  medium: ViewingMedium = 'video',
+): string {
   const date = (value: string) => messages.episodes.airDate(value);
   const { startedAt, finishedAt } = viewing;
   if (startedAt === null && finishedAt === null) return messages.history.unknownDate;
   if (finishedAt === null) {
     return startedAt === null
-      ? messages.history.watchingNoStart
-      : messages.history.watchingSince(date(startedAt));
+      ? messages.history.watchingNoStart[medium]
+      : messages.history.watchingSince[medium](date(startedAt));
   }
   if (startedAt === null || startedAt === finishedAt) return date(finishedAt);
   return messages.history.range(date(startedAt), date(finishedAt));

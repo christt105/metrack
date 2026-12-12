@@ -1,5 +1,7 @@
 import type {
   HandleProblemRule,
+  PerViewingMedium,
+  ViewingMedium,
   InviteStatus,
   UserRole,
   TokenScope,
@@ -115,9 +117,21 @@ export const es: Messages = {
       'Este proveedor aún no está configurado en el servidor (TMDB para películas y series, IGDB para juegos).',
     noMetadataSource: 'No hay ninguna fuente de metadatos para este tipo de título.',
     generic: 'Algo ha salido mal.',
-    viewingInvalid: 'El inicio de un visionado no puede ser posterior a su fin.',
-    viewingFuture: 'Un visionado no puede tener una fecha futura.',
-    viewingDuplicate: 'Ese visionado exacto ya está registrado.',
+    viewingInvalid: {
+      video: 'El inicio de un visionado no puede ser posterior a su fin.',
+      games: 'El inicio de una partida no puede ser posterior a su fin.',
+      books: 'El inicio de una lectura no puede ser posterior a su fin.',
+    } satisfies PerViewingMedium<string>,
+    viewingFuture: {
+      video: 'Un visionado no puede tener una fecha futura.',
+      games: 'Una partida no puede tener una fecha futura.',
+      books: 'Una lectura no puede tener una fecha futura.',
+    } satisfies PerViewingMedium<string>,
+    viewingDuplicate: {
+      video: 'Ese visionado exacto ya está registrado.',
+      games: 'Esa partida exacta ya está registrada.',
+      books: 'Esa lectura exacta ya está registrada.',
+    } satisfies PerViewingMedium<string>,
     passNotFound: 'Esa pasada ya no existe.',
     restartSameDay:
       'Esta temporada ya se ha empezado de nuevo hoy, o se ha visto algo después, así que no se puede hacer ahora.',
@@ -345,11 +359,11 @@ export const es: Messages = {
   manage: {
     title: 'Gestionar',
     intro: 'Los cambios de esta sección se aplican al momento. Nada de aquí espera a Guardar.',
-    rewatches: 'Revisionados',
     viewings: {
+      video: 'Revisionados',
       games: 'Partidas',
       books: 'Lecturas',
-    } satisfies Partial<Record<Collection, string>>,
+    } satisfies PerViewingMedium<string>,
     images: 'Imágenes',
     imagesHint: 'Elige o sube la portada y el banner',
     metadata: 'Metadatos',
@@ -363,10 +377,12 @@ export const es: Messages = {
     baseGameNoResults: 'Ningún juego de tu biblioteca coincide.',
     baseGameUnlink: 'Quitar enlace',
     delete: (title: string) => `Eliminar ${title}…`,
-    deleteWarning: (series: boolean) =>
-      series
-        ? 'Se eliminará para siempre la serie con sus temporadas, tu seguimiento, tu reseña y tus revisionados. No se puede deshacer.'
-        : 'Se eliminará para siempre el elemento con tu seguimiento, tu reseña y tus revisionados. No se puede deshacer.',
+    deleteWarning: (series: boolean, medium: ViewingMedium) => {
+      const viewings = { video: 'revisionados', games: 'partidas', books: 'lecturas' }[medium];
+      return series
+        ? `Se eliminará para siempre la serie con sus temporadas, tu seguimiento, tu reseña y tus ${viewings}. No se puede deshacer.`
+        : `Se eliminará para siempre el elemento con tu seguimiento, tu reseña y tus ${viewings}. No se puede deshacer.`;
+    },
     deleteConfirm: 'Eliminar para siempre',
   },
   filler: {
@@ -515,8 +531,16 @@ export const es: Messages = {
     range: (from: string | null, to: string | null) =>
       from === null || from === to ? (to ?? 'Fecha desconocida') : `${from} a ${to ?? '?'}`,
     unknownDate: 'Fecha desconocida',
-    watchingSince: (date: string) => `Viendo desde el ${date}`,
-    watchingNoStart: 'Viendo, sin fecha de inicio',
+    watchingSince: {
+      video: (date: string) => `Viendo desde el ${date}`,
+      games: (date: string) => `Jugando desde el ${date}`,
+      books: (date: string) => `Leyendo desde el ${date}`,
+    } satisfies PerViewingMedium<(date: string) => string>,
+    watchingNoStart: {
+      video: 'Viendo, sin fecha de inicio',
+      games: 'Jugando, sin fecha de inicio',
+      books: 'Leyendo, sin fecha de inicio',
+    } satisfies PerViewingMedium<string>,
     deletePass: 'Borrar pasada',
     deletePassWarning: (name: string) =>
       `¿Borrar "${name}"? Se elimina su visionado de cada episodio y la temporada se recalcula.`,
@@ -536,16 +560,44 @@ export const es: Messages = {
     rewatchesTitle: 'Revisionados',
   },
   rewatches: {
-    empty: 'Sin revisionados.',
-    add: 'Añadir visionado',
+    empty: {
+      video: 'Sin revisionados.',
+      games: 'Sin partidas.',
+      books: 'Sin lecturas.',
+    } satisfies PerViewingMedium<string>,
+    add: {
+      video: 'Añadir visionado',
+      games: 'Añadir partida',
+      books: 'Añadir lectura',
+    } satisfies PerViewingMedium<string>,
     start: 'Inicio',
     end: 'Fin',
-    seenOn: 'Visto el',
+    seenOn: {
+      video: 'Visto el',
+      games: 'Jugado el',
+      books: 'Leído el',
+    } satisfies PerViewingMedium<string>,
     differentStart: 'Inicio distinto',
-    onlyCompleted: 'Solo se pueden volver a ver los elementos completados.',
-    added: 'Visionado añadido',
-    changed: 'Visionado modificado',
-    removed: 'Visionado eliminado',
+    onlyCompleted: {
+      video: 'Solo se pueden volver a ver los elementos completados.',
+      games: 'Solo se pueden volver a jugar los juegos completados.',
+      books: 'Solo se pueden releer los libros completados.',
+    } satisfies PerViewingMedium<string>,
+    added: {
+      video: 'Visionado añadido',
+      games: 'Partida añadida',
+      books: 'Lectura añadida',
+    } satisfies PerViewingMedium<string>,
+    changed: {
+      video: 'Visionado modificado',
+      games: 'Partida modificada',
+      books: 'Lectura modificada',
+    } satisfies PerViewingMedium<string>,
+    removed: {
+      video: 'Visionado eliminado',
+      games: 'Partida eliminada',
+      books: 'Lectura eliminada',
+    } satisfies PerViewingMedium<string>,
   },
   search: {
     title: 'Buscar un título',

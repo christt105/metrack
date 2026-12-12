@@ -1,3 +1,4 @@
+import { pickByMedium } from '@metrack/domain';
 import { escapeHtml } from '@metrack/export';
 import { entryStatus } from './entryStatus.js';
 import { findEntry } from './findEntry.js';
@@ -73,7 +74,7 @@ function credits(messages: SiteMessages, entry: PublicEntry): string {
       : `<div><dt>${messages.detail.author}</dt><dd>${escapeHtml(entry.authors.join(', '))}</dd></div>`,
     entry.rewatches.length === 0
       ? ''
-      : `<div><dt>${messages.detail.rewatches}</dt><dd>${entry.rewatches.map((date) => escapeHtml(formatDate(date, messages))).join(', ')}</dd></div>`,
+      : `<div><dt>${pickByMedium(messages.detail.rewatches, entry.kind)}</dt><dd>${entry.rewatches.map((date) => escapeHtml(formatDate(date, messages))).join(', ')}</dd></div>`,
   ].join('');
   return lines === '' ? '' : `<dl class="detail-credits">${lines}</dl>`;
 }
