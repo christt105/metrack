@@ -33,9 +33,9 @@ export class SeasonCatalogBackfill {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /** Runs one batch and answers how many catalogs it stored. */
+  /** Runs one batch and answers how many seasons it tried to fetch, including those that failed. */
   async runBatch(limit = CATALOG_BACKFILL_SEASONS_PER_BATCH): Promise<number> {
-    return (await this.process(limit)).stored;
+    return (await this.process(limit)).requested;
   }
 
   /**
@@ -50,14 +50,15 @@ export class SeasonCatalogBackfill {
 
   private async process(
     limit: number,
-  ): Promise<{ stored: number; attempted: number; more: boolean }> {
+  ): Promise<{ requested: number; attempted: number; more: boolean }> {
     const since = new Date(this.now().getTime() - CATALOG_RETRY_AFTER_MS).toISOString();
     const listed = await this.store.listCandidates(limit + 1, since);
-    let stored = 0;
+    let requested = 0;
     let attempted = 0;
     for (const candidate of listed.slice(0, limit)) {
+      requested += 1;
       try {
-        if (await this.fill(candidate)) stored += 1;
+        await this.fill(candidate);
         attempted += 1;
       } catch (error) {
         this.logger.error(
@@ -66,7 +67,7 @@ export class SeasonCatalogBackfill {
         break;
       }
     }
-    return { stored, attempted, more: listed.length > limit };
+    return { requested, attempted, more: listed.length > limit };
   }
 
   private async fill(candidate: CatalogCandidate): Promise<boolean> {

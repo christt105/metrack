@@ -329,7 +329,7 @@ describe.each(backends)('$name season catalog backfill', (backend) => {
       complete: false,
     };
     await owner.seasonEpisodes.put(partial);
-    expect(await backfill().runBatch()).toBe(0);
+    expect(await backfill().runBatch()).toBe(1);
     expect(await owner.seasonEpisodes.get(seasonId)).toEqual(partial);
   });
 
@@ -339,7 +339,7 @@ describe.each(backends)('$name season catalog backfill', (backend) => {
     await owner.episodeWatches.set(seriesId, { s1e1: [viewing('2026-02-01')] });
     const job = backfill();
 
-    expect(await job.runBatch()).toBe(0);
+    expect(await job.runBatch()).toBe(1);
     expect(requested).toHaveLength(1);
     expect(await job.runBatch()).toBe(0);
     expect(requested).toHaveLength(1);
@@ -360,8 +360,20 @@ describe.each(backends)('$name season catalog backfill', (backend) => {
     answers.set('/3/tv/1/season/2', () =>
       Response.json({ episodes: [tmdbEpisode(201, 1), tmdbEpisode(202, 2)] }),
     );
-    expect(await backfill().runBatch()).toBe(1);
+    expect(await backfill().runBatch()).toBe(2);
     expect(await owner.seasonEpisodes.get(second)).toBeDefined();
+  });
+
+  it('counts the requests of a season that failed so the tick does not run more jobs on top', async () => {
+    const seriesId = await addSeries(1);
+    const season = await addSeason(seriesId, { number: 1, finishedAt: '2026-06-01' });
+    answers.set('/3/tv/1/season/1', () => new Response('down', { status: 500 }));
+    const job = backfill();
+
+    expect(await job.runBatch()).toBe(1);
+    expect(requested.length).toBeGreaterThan(0);
+    expect(await owner.seasonEpisodes.get(season)).toBeUndefined();
+    expect(await job.runCatchUp()).toEqual({ processed: 0, more: false });
   });
 
   it('stores at most the batch size and continues with the rest next time', async () => {
