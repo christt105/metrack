@@ -1,4 +1,4 @@
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
@@ -7,6 +7,7 @@ import type { D1Database } from '../src/storage/d1/D1Database.js';
 import { D1VideogameRepository } from '../src/storage/d1/D1VideogameRepository.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const BASE = 'http://localhost';
 const OWNER = 'mt_etag-owner-secret';
@@ -22,12 +23,7 @@ let DB: Awaited<ReturnType<Miniflare['getD1Database']>>;
 let queries: string[];
 
 beforeAll(async () => {
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-media-etag' },
-    r2Buckets: ['IMAGES'],
-  });
+  miniflare = localMiniflare({ d1: 'metrack-media-etag', r2: true });
   DB = await miniflare.getD1Database('DB');
   const IMAGES = await miniflare.getR2Bucket('IMAGES');
   await applyD1Migrations(DB);

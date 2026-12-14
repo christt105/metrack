@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import { generateVapidKeys } from '../src/push/generateVapidKeys.js';
@@ -7,6 +7,7 @@ import { createWorkerApp } from '../src/worker/createWorkerApp.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
 import { PushSubscriber } from './support/PushSubscriber.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const CONNECTOR_SECRET = 'mt_test-connector-secret';
 
@@ -19,12 +20,7 @@ let pushed: { url: string; message: { title: string; body: string } }[];
 let status: number;
 
 beforeAll(async () => {
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-push' },
-    r2Buckets: ['IMAGES'],
-  });
+  miniflare = localMiniflare({ d1: 'metrack-push', r2: true });
   const DB = await miniflare.getD1Database('DB');
   const IMAGES = await miniflare.getR2Bucket('IMAGES');
   await applyD1Migrations(DB);

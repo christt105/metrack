@@ -1,10 +1,11 @@
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
 import { BUMP_CATALOG_VERSION } from '../src/storage/mapping/catalogVersionSql.js';
 import { D1ContentVersions } from '../src/storage/d1/D1ContentVersions.js';
 import type { D1Database } from '../src/storage/d1/D1Database.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 describe('MemoryContentVersions.library', () => {
   it("adds the user's own counter to the base and reads the catalog version", async () => {
@@ -34,11 +35,7 @@ describe('D1ContentVersions.library', () => {
   let db: D1Database;
 
   beforeAll(async () => {
-    miniflare = new Miniflare({
-      modules: true,
-      script: 'export default { fetch() { return new Response(null); } };',
-      d1Databases: { DB: 'metrack-content-versions' },
-    });
+    miniflare = localMiniflare({ d1: 'metrack-content-versions' });
     db = (await miniflare.getD1Database('DB')) as unknown as D1Database;
     await applyD1Migrations(db);
   });

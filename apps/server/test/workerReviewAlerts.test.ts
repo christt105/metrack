@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import { generateVapidKeys } from '../src/push/generateVapidKeys.js';
@@ -19,6 +19,7 @@ import { applyD1Migrations } from './support/d1Migrations.js';
 import { SubrequestCounter } from './support/SubrequestCounter.js';
 import { EMPTY_PLAN } from './support/connectorHarness.js';
 import { PushSubscriber } from './support/PushSubscriber.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const CONNECTOR_SECRET = 'mt_test-review-connector';
 const MARKED_AT = Date.parse('2026-12-08T10:00:00.000Z');
@@ -34,12 +35,7 @@ let device: PushSubscriber;
 let pushed: Record<string, unknown>[];
 
 beforeAll(async () => {
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-review-alerts' },
-    r2Buckets: ['IMAGES'],
-  });
+  miniflare = localMiniflare({ d1: 'metrack-review-alerts', r2: true });
   DB = await miniflare.getD1Database('DB');
   const IMAGES = await miniflare.getR2Bucket('IMAGES');
   await applyD1Migrations(DB);

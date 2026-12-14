@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { Miniflare } from 'miniflare';
 import sharp from 'sharp';
 import type { D1Database } from '../src/storage/d1/D1Database.js';
 import type { D1PreparedStatement } from '../src/storage/d1/D1PreparedStatement.js';
 import type { D1Result } from '../src/storage/d1/D1Result.js';
 import { createWorkerApp } from '../src/worker/createWorkerApp.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
+import { localMiniflare } from '../test/support/localMiniflare.js';
 
 const FREE_READS_PER_DAY = 5_000_000;
 const FREE_WRITES_PER_DAY = 100_000;
@@ -122,12 +122,7 @@ interface Sample {
 const pad = (value: string | number, width: number): string => String(value).padStart(width);
 
 async function main(): Promise<void> {
-  const miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-measure' },
-    r2Buckets: ['IMAGES'],
-  });
+  const miniflare = localMiniflare({ d1: 'metrack-measure', r2: true });
   try {
     const raw = (await miniflare.getD1Database('DB')) as unknown as D1Database;
     const IMAGES = await miniflare.getR2Bucket('IMAGES');

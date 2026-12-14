@@ -1,8 +1,9 @@
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import type { D1Database } from '../../src/storage/d1/D1Database.js';
 import { applyD1Migrations } from './d1Migrations.js';
 import { D1Harness } from './D1Harness.js';
 import type { StorageBackend } from './StorageBackend.js';
+import { localMiniflare } from './localMiniflare.js';
 
 export const D1_OWNER = `INSERT INTO user (id, name, email, created_at, role)
 VALUES (1, 'Owner', NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'owner')`;
@@ -13,11 +14,7 @@ export function createD1Backend(): StorageBackend {
   let database: D1Database | undefined;
 
   async function connect(): Promise<D1Database> {
-    const instance = new Miniflare({
-      modules: true,
-      script: 'export default { fetch() { return new Response(null); } };',
-      d1Databases: { DB: 'metrack-test' },
-    });
+    const instance = localMiniflare({ d1: 'metrack-test' });
     try {
       const db = (await instance.getD1Database('DB')) as unknown as D1Database;
       await applyD1Migrations(db);

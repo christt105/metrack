@@ -1,18 +1,15 @@
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { D1ConnectorSilenceRepository } from '../src/storage/d1/D1ConnectorSilenceRepository.js';
 import type { D1Database } from '../src/storage/d1/D1Database.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 let miniflare: Miniflare;
 let db: D1Database;
 
 beforeAll(async () => {
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-silence' },
-  });
+  miniflare = localMiniflare({ d1: 'metrack-silence' });
   const DB = await miniflare.getD1Database('DB');
   await applyD1Migrations(DB);
   await DB.prepare(

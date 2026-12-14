@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
@@ -9,6 +9,7 @@ import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import { WorkerUrlGuard } from '../src/worker/WorkerUrlGuard.js';
 import { solidImage } from './support/sampleImages.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const SECRET = 'mt_test-secret-for-the-worker';
 const CONNECTOR_SECRET = 'mt_test-connector-secret';
@@ -17,12 +18,7 @@ let miniflare: Miniflare;
 let app: ReturnType<typeof createWorkerApp>;
 
 beforeAll(async () => {
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-test' },
-    r2Buckets: ['IMAGES'],
-  });
+  miniflare = localMiniflare({ d1: 'metrack-test', r2: true });
   const DB = await miniflare.getD1Database('DB');
   const IMAGES = await miniflare.getR2Bucket('IMAGES');
   await applyD1Migrations(DB);

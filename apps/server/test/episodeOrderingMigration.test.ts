@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Miniflare } from 'miniflare';
 import { describe, expect, it } from 'vitest';
 import { dumpToSql } from '../src/cloudbackup/dumpToSql.js';
 import { importD1Dump } from '../src/cloudbackup/importD1Dump.js';
@@ -10,6 +9,7 @@ import type { D1Database } from '../src/storage/d1/D1Database.js';
 import { MigrationRunner } from '../src/storage/MigrationRunner.js';
 import { migrations } from '../src/storage/migrations/index.js';
 import { applyD1Migrations, applyD1MigrationsToSqlite } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const SEED = `
   INSERT INTO user (id, name, created_at) VALUES
@@ -128,11 +128,7 @@ describe('episode ordering migration', () => {
   });
 
   it('preserves every row and the season ids when upgrading local D1 from 0026 to 0027', async () => {
-    const miniflare = new Miniflare({
-      modules: true,
-      script: 'export default { fetch() { return new Response(null); } };',
-      d1Databases: { DB: 'ordering-migration' },
-    });
+    const miniflare = localMiniflare({ d1: 'ordering-migration' });
     try {
       const db = (await miniflare.getD1Database('DB')) as unknown as D1Database;
       const query: Query = async (sql) => (await db.prepare(sql).all()).results;
