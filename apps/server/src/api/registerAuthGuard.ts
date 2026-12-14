@@ -1,4 +1,5 @@
 import type { Hono } from 'hono';
+import { matchedRoutes } from 'hono/route';
 import { canAddByHand } from '@metrack/domain';
 import type { ApiTokenService } from '../auth/ApiTokenService.js';
 import type { Authenticator } from '../auth/Authenticator.js';
@@ -32,9 +33,7 @@ export function registerAuthGuard(
   app.use('*', async (context, next) => {
     context.set('user', null);
     context.set('tokenScope', null);
-    const matched = [...context.req.matchedRoutes]
-      .reverse()
-      .find((entry) => entry.method !== 'ALL');
+    const matched = [...matchedRoutes(context)].reverse().find((entry) => entry.method !== 'ALL');
     if (matched === undefined || !matched.path.startsWith('/api/')) return next();
     const flags = routes.flagsOf(matched.method, matched.path);
     if (flags.public) return next();
