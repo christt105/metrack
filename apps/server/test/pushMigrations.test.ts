@@ -1,10 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
-import { Miniflare } from 'miniflare';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MigrationRunner } from '../src/storage/MigrationRunner.js';
 import { migrations } from '../src/storage/migrations/index.js';
 import { LATEST_SCHEMA_VERSION } from './support/latestSchemaVersion.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const SEED = `
   INSERT INTO user (id, name, role, created_at) VALUES (7, 'Nia', 'normal', '2026-01-01T00:00:00.000Z');
@@ -65,11 +65,7 @@ describe('push subscription migration', () => {
   });
 
   describe('in D1', () => {
-    const miniflare = new Miniflare({
-      modules: true,
-      script: 'export default { fetch() { return new Response(null); } };',
-      d1Databases: { DB: 'metrack-migrations' },
-    });
+    const miniflare = localMiniflare({ d1: 'metrack-migrations' });
     afterAll(() => miniflare.dispose());
 
     it('does the same from 0027 to 0028', async () => {

@@ -1,4 +1,4 @@
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Episode } from '@metrack/domain';
 import { hashSecret } from '../src/auth/hashSecret.js';
@@ -14,6 +14,7 @@ import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import { D1_OWNER } from './support/d1Backend.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
 import { SubrequestCounter } from './support/SubrequestCounter.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const FREE_PLAN_SUBREQUESTS = 50;
 const FREE_PLAN_D1_QUERIES = 50;
@@ -118,11 +119,7 @@ async function seed(db: D1Database): Promise<void> {
 
 beforeEach(async () => {
   vi.stubGlobal('fetch', network);
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-catalog-refresh-budget' },
-  });
+  miniflare = localMiniflare({ d1: 'metrack-catalog-refresh-budget' });
   const DB = await miniflare.getD1Database('DB');
   await applyD1Migrations(DB);
   await DB.batch(

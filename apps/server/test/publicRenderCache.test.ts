@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import { matchesEtag } from '../src/site/matchesEtag.js';
@@ -7,6 +7,7 @@ import { renderEtag } from '../src/site/renderEtag.js';
 import { createWorkerApp } from '../src/worker/createWorkerApp.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const SECRET = 'mt_test-secret-for-the-render-cache';
 const auth = { authorization: `Bearer ${SECRET}` };
@@ -23,12 +24,7 @@ let clock = START;
 const RENDERED_AT = START / 1000;
 
 beforeAll(async () => {
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-render-cache' },
-    r2Buckets: ['IMAGES'],
-  });
+  miniflare = localMiniflare({ d1: 'metrack-render-cache', r2: true });
   DB = await miniflare.getD1Database('DB');
   const IMAGES = await miniflare.getR2Bucket('IMAGES');
   await applyD1Migrations(DB);

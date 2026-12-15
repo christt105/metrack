@@ -1,4 +1,4 @@
-import { Miniflare } from 'miniflare';
+import type { Miniflare } from 'miniflare';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { STEAM_APPLY_BATCH_SIZE } from '@metrack/domain';
 import { hashSecret } from '../src/auth/hashSecret.js';
@@ -16,6 +16,7 @@ import { D1_OWNER } from './support/d1Backend.js';
 import { solidImage } from './support/sampleImages.js';
 import { SubrequestCounter } from './support/SubrequestCounter.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
+import { localMiniflare } from './support/localMiniflare.js';
 
 const FREE_PLAN_SUBREQUESTS = 50;
 const SECRET = 'mt_steam-budget-secret';
@@ -114,12 +115,7 @@ async function network(input: string | URL | Request, init?: RequestInit): Promi
 
 beforeAll(async () => {
   vi.stubGlobal('fetch', network);
-  miniflare = new Miniflare({
-    modules: true,
-    script: 'export default { fetch() { return new Response(null); } };',
-    d1Databases: { DB: 'metrack-steam-budget' },
-    r2Buckets: ['IMAGES'],
-  });
+  miniflare = localMiniflare({ d1: 'metrack-steam-budget', r2: true });
   const DB = await miniflare.getD1Database('DB');
   rawDb = DB as unknown as D1Database;
   const IMAGES = await miniflare.getR2Bucket('IMAGES');
