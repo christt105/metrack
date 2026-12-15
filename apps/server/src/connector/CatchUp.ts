@@ -65,7 +65,7 @@ export class CatchUp {
         break;
       }
       processed += result.processed;
-      if (!result.more || result.processed === 0) break;
+      if (!result.more || (result.processed === 0 && !result.progressed)) break;
     }
     return { processed, calls };
   }

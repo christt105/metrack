@@ -30,29 +30,35 @@ export class SeasonCatalogRefresh {
   }
 
   /**
-   * Runs one batch and answers how many series it checked or made progress on. With `graceMs`, a series is only
+   * Runs one batch and answers how many series it checked, or made progress on. With `graceMs`, a series is only
    * taken once its check is overdue by more than that (a series never checked is always taken), so a fallback runner
    * leaves the series due recently to the main one.
    */
   async runBatch(limits: CatalogRefreshLimits, graceMs = 0): Promise<number> {
-    return (await this.process(limits, graceMs)).processed;
+    return (await this.process(limits, graceMs)).touched;
   }
 
   /**
-   * Runs one batch for the home connector: `processed` counts the series checked or, when their seasons did not all
-   * fit, with at least one season fetched again (such a series is counted again by the batch that finishes it), and
-   * `more` tells whether due series were left.
+   * Runs one batch for the home connector: `processed` counts the series checked (each one once, by the batch that
+   * finishes it), `progressed` is set when it checked none but fetched at least one season again, and `more` tells
+   * whether due series were left.
    */
-  runCatchUp(limits: CatalogRefreshLimits): Promise<CatchUpBatch> {
-    return this.process(limits, 0);
+  async runCatchUp(limits: CatalogRefreshLimits): Promise<CatchUpBatch> {
+    const { processed, more, progressed } = await this.process(limits, 0);
+    return processed === 0 && progressed ? { processed, more, progressed } : { processed, more };
   }
 
-  private async process(limits: CatalogRefreshLimits, graceMs: number): Promise<CatchUpBatch> {
+  private async process(
+    limits: CatalogRefreshLimits,
+    graceMs: number,
+  ): Promise<CatchUpBatch & { progressed: boolean; touched: number }> {
     const now = this.now();
     const dueBy = new Date(now.getTime() - graceMs).toISOString();
     const listed = await this.deps.store.listDue(dueBy, limits.series + 1);
     let budget = limits.requests;
     let processed = 0;
+    let progressed = false;
+    let touched = 0;
     let stopped = false;
     for (const candidate of listed.slice(0, limits.series)) {
       if (budget < 1) {
@@ -71,7 +77,9 @@ export class SeasonCatalogRefresh {
       try {
         const outcome = await this.refresh(candidate, airing, budget, now);
         budget = outcome.budget;
-        if (outcome.finished || outcome.refetched > 0) processed += 1;
+        if (outcome.finished) processed += 1;
+        if (outcome.refetched > 0) progressed = true;
+        if (outcome.finished || outcome.refetched > 0) touched += 1;
         if (!outcome.finished) {
           stopped = true;
           break;
@@ -82,7 +90,8 @@ export class SeasonCatalogRefresh {
         break;
       }
     }
-    return { processed, more: stopped || listed.length > limits.series };
+    const more = stopped || listed.length > limits.series;
+    return { processed, more, progressed, touched };
   }
 
   private async refresh(

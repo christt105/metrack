@@ -4,7 +4,10 @@ import { CloudClient } from '../src/connector/CloudClient.js';
 import { runCatchUpCommand } from '../src/connector/runCatchUpCommand.js';
 import type { ConnectorConfig } from '../src/connector/ConnectorConfig.js';
 
-type Script = Record<string, Array<{ status?: number; processed?: number; more?: boolean }>>;
+type Script = Record<
+  string,
+  Array<{ status?: number; processed?: number; more?: boolean; progressed?: boolean }>
+>;
 
 function setup(script: Script) {
   const calls: string[] = [];
@@ -18,7 +21,11 @@ function setup(script: Script) {
     if (step.status) {
       return new Response(JSON.stringify({ error: 'nope', code: 'x' }), { status: step.status });
     }
-    return Response.json({ processed: step.processed, more: step.more });
+    return Response.json({
+      processed: step.processed,
+      more: step.more,
+      progressed: step.progressed,
+    });
   }) as typeof fetch;
   const logger = { info: (m: string) => logs.push(m), error: (m: string) => errors.push(m) };
   const catchUp = (maxCalls = 200) =>
@@ -61,6 +68,18 @@ describe('CatchUp', () => {
     expect(t.logs).toEqual([
       'Catch-up: 5 season catalogs, 9 series checked, 2 Steam libraries, 8 Steam games, 9 requests',
     ]);
+  });
+
+  it('keeps asking while a batch only progressed and counts the series it finished once', async () => {
+    const t = setup({
+      'season-catalog-refresh': [
+        { processed: 0, more: true, progressed: true },
+        { processed: 1, more: false },
+      ],
+    });
+    const totals = await t.catchUp().run();
+    expect(totals.catalogRefresh).toBe(1);
+    expect(t.calls.filter((c) => c === 'season-catalog-refresh')).toHaveLength(2);
   });
 
   it('makes a single request per job when nothing is pending', async () => {

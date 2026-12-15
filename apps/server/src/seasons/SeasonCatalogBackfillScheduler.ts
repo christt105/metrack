@@ -28,7 +28,7 @@ export class SeasonCatalogBackfillScheduler {
     }
   }
 
-  /** Runs one batch unless one is still going; answers how many catalogs it stored. */
+  /** Runs one batch unless one is still going; answers how many seasons it tried to fetch, failed ones included. */
   async tick(): Promise<number> {
     if (this.running) return 0;
     this.running = true;

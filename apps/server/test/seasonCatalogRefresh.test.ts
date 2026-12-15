@@ -405,7 +405,11 @@ describe.each(backends)('$name season catalog refresh', (backend) => {
     seasonAnswer(9, 2, weekly(3));
     const limits = { series: 5, requests: 20 };
 
-    expect(await refresh().runCatchUp(limits)).toEqual({ processed: 1, more: true });
+    expect(await refresh().runCatchUp(limits)).toEqual({
+      processed: 0,
+      progressed: true,
+      more: true,
+    });
     expect(requested).toEqual(['/3/tv/9', '/3/tv/9/season/1']);
     expect((await seriesRow(seriesId))?.catalog_refresh_at).toBeNull();
 
