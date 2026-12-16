@@ -1,4 +1,4 @@
-import type { Language, UserSettings } from '@metrack/domain';
+import { DEFAULT_NEXT_STALE_AFTER_DAYS, type Language, type UserSettings } from '@metrack/domain';
 import type { Row } from './Row.js';
 import { text } from './rowMapping.js';
 
@@ -14,5 +14,11 @@ export function settingsFromRow(row: Row): UserSettings {
     language: language(row.language),
     steamId: text(row.steam_id),
     reviewAlerts: row.review_alerts === undefined || Number(row.review_alerts) !== 0,
+    nextStaleAfterDays:
+      row.next_stale_after_days === undefined || row.next_stale_after_days === null
+        ? DEFAULT_NEXT_STALE_AFTER_DAYS
+        : Number(row.next_stale_after_days) === 0
+          ? null
+          : Number(row.next_stale_after_days),
   };
 }

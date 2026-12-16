@@ -1,6 +1,8 @@
 import {
   buildNextEpisodeRow,
   latestViewingDate,
+  sortNextRows,
+  DEFAULT_NEXT_STALE_AFTER_DAYS,
   pickNextSeason,
   type NextEpisodeRow,
   type NextEpisodesResponse,
@@ -33,18 +35,20 @@ export class NextEpisodesService {
       seriesId === undefined
         ? await this.deps.seasons.list()
         : await this.deps.seasons.listBySeries(seriesId);
-    const hidden = await this.deps.series.listNextHidden();
+    const marks = await this.deps.series.listNextMarks();
+    const staleAfterDays = await this.staleAfterDays();
     const today = this.now().toISOString().slice(0, 10);
     const candidates = this.candidates(seasons, today);
     const series = new Map(
       (await this.deps.series.getMany(candidates.map((c) => c.seriesId))).map((s) => [s.id, s]),
     );
-    const rows: { row: NextEpisodeRow; viewed: string | null }[] = [];
+    const rows: NextEpisodeRow[] = [];
     for (const { seriesId: id, pick } of candidates) {
       const owner = series.get(id);
       if (!owner) continue;
       const entry = await this.deps.watches.getEntry(id);
-      if (isHiddenFromNext(hidden.get(id), entry?.lastActivityAt ?? null)) continue;
+      if (isHiddenFromNext(marks.get(id)?.hiddenAt ?? undefined, entry?.lastActivityAt ?? null))
+        continue;
       const watches = entry?.watched ?? {};
       const catalog = await this.deps.catalog.get(pick.season.id);
       const row = buildNextEpisodeRow({
@@ -62,11 +66,13 @@ export class NextEpisodesService {
             : ((await this.deps.filler.get(pick.season.id))?.categories ?? {}),
         today,
         lastActivityAt: entry?.lastActivityAt ?? null,
+        pinned: marks.get(id)?.pinnedAt != null,
+        latestViewing: latestViewingDate(watches),
+        staleAfterDays,
       });
-      if (row) rows.push({ row, viewed: latestViewingDate(watches) });
+      if (row) rows.push(row);
     }
-    rows.sort((a, b) => compare(a, b));
-    return { rows: rows.map((r) => r.row) };
+    return { rows: sortNextRows(rows) };
   }
 
   /** Takes the series off the list until something of it is marked or skipped; false when it is not in the library. */
@@ -77,6 +83,21 @@ export class NextEpisodesService {
   /** Puts a series taken off the list back; false when it is not in the library. */
   async unhide(seriesId: number): Promise<boolean> {
     return this.deps.series.setNextHidden(seriesId, null);
+  }
+
+  /** Pins a series to the top of the list, showing it again if it was taken off; false when it is not in the library. */
+  async pin(seriesId: number): Promise<boolean> {
+    return this.deps.series.setNextPinned(seriesId, this.now().toISOString());
+  }
+
+  /** Unpins a series; false when it is not in the library. */
+  async unpin(seriesId: number): Promise<boolean> {
+    return this.deps.series.setNextPinned(seriesId, null);
+  }
+
+  private async staleAfterDays(): Promise<number | null> {
+    const settings = await this.deps.settings.get(this.deps.scope.userId());
+    return settings === undefined ? DEFAULT_NEXT_STALE_AFTER_DAYS : settings.nextStaleAfterDays;
   }
 
   private candidates(seasons: readonly Season[], today: string): Candidate[] {
@@ -93,18 +114,4 @@ export class NextEpisodesService {
     }
     return found;
   }
-}
-
-function compare(
-  a: { row: NextEpisodeRow; viewed: string | null },
-  b: { row: NextEpisodeRow; viewed: string | null },
-): number {
-  const left = a.row.lastActivityAt;
-  const right = b.row.lastActivityAt;
-  if (left !== null && right !== null) return left < right ? 1 : left > right ? -1 : 0;
-  if (left !== null) return -1;
-  if (right !== null) return 1;
-  const viewedLeft = a.viewed ?? '';
-  const viewedRight = b.viewed ?? '';
-  return viewedLeft < viewedRight ? 1 : viewedLeft > viewedRight ? -1 : 0;
 }

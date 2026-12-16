@@ -16,4 +16,7 @@ export interface NextEpisodeInput {
   filler: Readonly<Record<string, FillerCategory>>;
   today: string;
   lastActivityAt: string | null;
+  pinned: boolean;
+  latestViewing: string | null;
+  staleAfterDays: number | null;
 }

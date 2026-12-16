@@ -81,3 +81,25 @@ describe('the interface language setting', () => {
     expect(users.find((entry: { user: User }) => entry.user.id === 2).settings.language).toBe('es');
   });
 });
+
+describe('the stale delay setting of the next-episode list', () => {
+  const stored = () =>
+    api.db
+      .prepare('SELECT next_stale_after_days AS days FROM user_setting WHERE user_id = 2')
+      .get();
+
+  it('defaults to 90 days, stores 0 for never and refuses other values', async () => {
+    expect((await as(FRIEND).get('/api/settings')).json().settings.nextStaleAfterDays).toBe(90);
+    const set = await as(FRIEND).patch('/api/settings', { nextStaleAfterDays: 30 });
+    expect(set.json().nextStaleAfterDays).toBe(30);
+    expect(stored()).toEqual({ days: 30 });
+    const never = await as(FRIEND).patch('/api/settings', { nextStaleAfterDays: null });
+    expect(never.json().nextStaleAfterDays).toBeNull();
+    expect(stored()).toEqual({ days: 0 });
+    expect((await as(FRIEND).get('/api/settings')).json().settings.nextStaleAfterDays).toBeNull();
+    for (const bad of [0, 45, 'soon']) {
+      const response = await as(FRIEND).patch('/api/settings', { nextStaleAfterDays: bad });
+      expect(response.statusCode).toBe(400);
+    }
+  });
+});

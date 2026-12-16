@@ -2,6 +2,7 @@ import type { ApiRoutes } from './ApiRoutes.js';
 import {
   ASSIGNABLE_ROLES,
   LANGUAGES,
+  NEXT_STALE_AFTER_DAYS,
   PUBLIC_PAGE_LIMITS,
   isGiscusRepo,
   applySettingsPatch,
@@ -49,6 +50,7 @@ const selfSettingsBody = {
     language: { type: ['string', 'null'], enum: [...LANGUAGES, null] },
     steamId: { type: ['string', 'null'], maxLength: 200 },
     reviewAlerts: { type: 'boolean' },
+    nextStaleAfterDays: { type: ['integer', 'null'], enum: [...NEXT_STALE_AFTER_DAYS, null] },
   },
   minProperties: 1,
   additionalProperties: false,
@@ -160,10 +162,11 @@ export function registerSettingsRoutes(
     { config: { sessionOnly: true }, schema: { body: selfSettingsBody } },
     async (request): Promise<UserSettings> => {
       const userId = request.user?.id ?? 0;
-      const { language, steamId, reviewAlerts } = request.body;
+      const { language, steamId, reviewAlerts, nextStaleAfterDays } = request.body;
       const next = { ...(await settingsOf(userId)) };
       if (language !== undefined) next.language = language;
       if (reviewAlerts !== undefined) next.reviewAlerts = reviewAlerts;
+      if (nextStaleAfterDays !== undefined) next.nextStaleAfterDays = nextStaleAfterDays;
       if (steamId !== undefined) {
         const typed = steamId?.trim() ?? '';
         next.steamId =

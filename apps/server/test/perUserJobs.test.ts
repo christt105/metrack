@@ -442,6 +442,7 @@ describe('owner settings from the environment', () => {
       language: null,
       steamId: null,
       reviewAlerts: true,
+      nextStaleAfterDays: 90,
     });
     expect(await repos.settings.get(FRIEND_ID)).toBeUndefined();
   });

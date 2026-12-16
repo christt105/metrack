@@ -14,4 +14,6 @@ export interface UserSettings {
   steamId: string | null;
   /** Whether a push notification says when a title is left pending review. */
   reviewAlerts: boolean;
+  /** Days without activity after which a series ready to watch goes to the stale group of the next-episode list: 30, 60, 90 or 180; `null` never. */
+  nextStaleAfterDays: number | null;
 }

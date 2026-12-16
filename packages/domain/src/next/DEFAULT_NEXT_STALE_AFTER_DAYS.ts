@@ -1,0 +1,1 @@
+export const DEFAULT_NEXT_STALE_AFTER_DAYS = 90;

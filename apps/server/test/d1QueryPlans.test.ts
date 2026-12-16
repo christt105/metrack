@@ -51,6 +51,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     language: null,
     steamId: null,
     reviewAlerts: true,
+    nextStaleAfterDays: 90,
   };
   await owner.settings.save(created.id, settings);
   await owner.settings.get(created.id);
@@ -109,8 +110,9 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.series.findByTmdbId(2);
   await owner.series.findByTvdbId(3);
   await owner.series.listFollowed();
-  await owner.series.listNextHidden();
+  await owner.series.listNextMarks();
   await owner.series.setNextHidden(series.id, null);
+  await owner.series.setNextPinned(series.id, null);
   await owner.series.list();
   const season = await owner.seasons.create({ ...emptySeason(), seriesId: series.id });
   await owner.seasons.listSeriesIds();
