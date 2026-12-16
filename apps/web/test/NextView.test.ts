@@ -26,6 +26,9 @@ const row = (id: number, patch: Partial<NextEpisodeRow> = {}): NextEpisodeRow =>
   labels: [],
   progress: { watched: 6, total: 12, skipped: 0, rewatch: false },
   lastActivityAt: null,
+  group: 'active',
+  pinned: false,
+  activityOn: null,
   ...patch,
 });
 

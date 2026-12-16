@@ -15,15 +15,16 @@ export class SqliteUserSettingsRepository implements UserSettingsRepository {
     this.db
       .prepare(
         `INSERT INTO user_setting
-           (user_id, jellyfin_user, mirror_dir, mirror_link_prefix, language, steam_id, review_alerts)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+           (user_id, jellyfin_user, mirror_dir, mirror_link_prefix, language, steam_id, review_alerts, next_stale_after_days)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id) DO UPDATE SET
            jellyfin_user = excluded.jellyfin_user,
            mirror_dir = excluded.mirror_dir,
            mirror_link_prefix = excluded.mirror_link_prefix,
            language = excluded.language,
            steam_id = excluded.steam_id,
-           review_alerts = excluded.review_alerts`,
+           review_alerts = excluded.review_alerts,
+           next_stale_after_days = excluded.next_stale_after_days`,
       )
       .run(
         userId,
@@ -33,6 +34,7 @@ export class SqliteUserSettingsRepository implements UserSettingsRepository {
         settings.language,
         settings.steamId,
         settings.reviewAlerts ? 1 : 0,
+        settings.nextStaleAfterDays ?? 0,
       );
   }
 

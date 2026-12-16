@@ -8,6 +8,7 @@ const empty: UserSettings = {
   language: null,
   steamId: null,
   reviewAlerts: true,
+  nextStaleAfterDays: 90,
 };
 
 describe('settingProblem', () => {

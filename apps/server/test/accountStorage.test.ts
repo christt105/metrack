@@ -79,6 +79,7 @@ describe.each(backends)('$name: accounts and settings', (backend) => {
       language: null,
       steamId: null,
       reviewAlerts: true,
+      nextStaleAfterDays: 90,
     };
     await repos.settings.save(2, settings);
     await repos.settings.save(2, { ...settings, mirrorDir: '/other' });

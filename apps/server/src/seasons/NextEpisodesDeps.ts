@@ -3,6 +3,8 @@ import type { SeasonEpisodesRepository } from '../storage/repositories/SeasonEpi
 import type { SeasonFillerRepository } from '../storage/repositories/SeasonFillerRepository.js';
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
+import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
+import type { UserScope } from '../users/UserScope.js';
 
 export interface NextEpisodesDeps {
   seasons: SeasonRepository;
@@ -10,5 +12,7 @@ export interface NextEpisodesDeps {
   catalog: SeasonEpisodesRepository;
   watches: EpisodeWatchRepository;
   filler: SeasonFillerRepository;
+  settings: UserSettingsRepository;
+  scope: UserScope;
   now?: () => Date;
 }

@@ -17,6 +17,7 @@ const noSettings: UserSettings = {
   language: null,
   steamId: null,
   reviewAlerts: true,
+  nextStaleAfterDays: 90,
 };
 const owner: User = { id: 1, name: 'Owner', email: null, role: 'owner' };
 

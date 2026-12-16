@@ -53,6 +53,8 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
       catalog: deps.seasonEpisodes,
       filler: deps.seasonFiller,
       watches: deps.episodeWatches,
+      settings: deps.settings,
+      scope: deps.scope,
       ...(deps.now ? { now: deps.now } : {}),
     }),
     filler: new FillerService({
