@@ -253,6 +253,48 @@ describe('playback of episodes deleted from the library', () => {
     expect(plan.series).toEqual([]);
   });
 
+  it('never adds up plays more than a week apart', () => {
+    const plan = run({
+      plays: [play('old1', '2026-04-01', 750), play('old1', '2026-04-09', 700)],
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.series).toEqual([]);
+    const sittings = run({
+      plays: [play('old1', '2026-04-01', 750), play('old1', '2026-04-08', 700)],
+    });
+    expect(sittings.series[0]?.watches?.['502']).toEqual([
+      { startedAt: '2026-04-01', finishedAt: '2026-04-01' },
+    ]);
+  });
+
+  it('dates a viewing in several sittings on the day with the most playback of that run', () => {
+    const plan = run({
+      plays: [
+        play('old1', '2026-01-10', 1000),
+        play('old1', '2026-04-01', 700),
+        play('old1', '2026-04-03', 650),
+      ],
+    });
+    expect(plan.series[0]?.watches?.['502']).toEqual([
+      { startedAt: '2026-04-01', finishedAt: '2026-04-01' },
+    ]);
+  });
+
+  it('adds no viewing to an archived episode already watched in one day', () => {
+    const plays = [
+      play('old1', '2026-04-10', 1450),
+      play('old1', '2026-04-12', 700),
+      play('old1', '2026-04-13', 700),
+      play('old1', '2026-05-20', 800),
+      play('old1', '2026-05-22', 700),
+    ];
+    const plan = run({ plays });
+    expect(plan.series[0]?.watches?.['502']).toEqual([
+      { startedAt: '2026-04-10', finishedAt: '2026-04-10' },
+    ]);
+    expect(plan).toEqual(run({ plays: [play('old1', '2026-04-10', 1450)] }));
+  });
+
   it('leaves out archived episodes without a runtime, so their playback stays unmatched', () => {
     const noRuntime = archivedSeries();
     noRuntime.seasons[0]!.episodes[0] = archivedEpisode(1, '1998-04-03', { runtimeSeconds: null });

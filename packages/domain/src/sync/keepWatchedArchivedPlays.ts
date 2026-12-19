@@ -4,16 +4,16 @@ import { WATCHED_FRACTION } from './WATCHED_FRACTION.js';
 
 /**
  * The playback without the plays of archived items that were not watched: a play of an id in `runtimes` is kept only
- * when that id's playback on its day, in `timeZone`, reaches `WATCHED_FRACTION` of the archived runtime, and never
- * when the runtime is unknown. Every play of an id in `watchedInTotal` (see `findArchivedWatchedInTotal`) is kept too.
- * So a short play of a deleted file is never taken as a sign of when something was watched. Plays of other ids are
- * kept as they are.
+ * when that id's playback on its day, in `timeZone`, reaches `WATCHED_FRACTION` of the archived runtime (never when
+ * the runtime is unknown), or when its day belongs to one of the id's `sittings` (see `findArchivedSittings`). So a
+ * short play of a deleted file is never taken as a sign of when something was watched. Plays of other ids are kept as
+ * they are.
  */
 export function keepWatchedArchivedPlays(
   plays: readonly PlayRecord[],
   runtimes: ReadonlyMap<string, number | null>,
   timeZone: string,
-  watchedInTotal: ReadonlySet<string> = new Set(),
+  sittings: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): PlayRecord[] {
   const dateOf = makeDateOf(timeZone);
   const keyOf = (play: PlayRecord) => `${play.itemId}\n${dateOf(play.playedAt)}`;
@@ -24,7 +24,8 @@ export function keepWatchedArchivedPlays(
     seconds.set(key, (seconds.get(key) ?? 0) + play.watchedSeconds);
   }
   return plays.filter((play) => {
-    if (!runtimes.has(play.itemId) || watchedInTotal.has(play.itemId)) return true;
+    if (!runtimes.has(play.itemId)) return true;
+    if (sittings.get(play.itemId)?.has(dateOf(play.playedAt))) return true;
     const runtime = runtimes.get(play.itemId) ?? null;
     return runtime !== null && (seconds.get(keyOf(play)) ?? 0) >= runtime * WATCHED_FRACTION;
   });
