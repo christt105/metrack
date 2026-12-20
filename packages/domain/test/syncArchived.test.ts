@@ -233,6 +233,68 @@ describe('playback of episodes deleted from the library', () => {
     expect(plan.series).toEqual([]);
   });
 
+  it('dates an archived episode watched in several sittings on the day with the most playback', () => {
+    const plan = run({
+      plays: [play('old1', '2026-04-12', 600), play('old1', '2026-04-13', 800)],
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.series[0]?.watches).toEqual({
+      '501': [],
+      '502': [{ startedAt: '2026-04-13', finishedAt: '2026-04-13' }],
+      '503': [],
+    });
+  });
+
+  it('ignores an archived episode whose sittings add up to less than the watched threshold', () => {
+    const plan = run({
+      plays: [play('old1', '2026-04-12', 600), play('old1', '2026-04-13', 700)],
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.series).toEqual([]);
+  });
+
+  it('never adds up plays more than a week apart', () => {
+    const plan = run({
+      plays: [play('old1', '2026-04-01', 750), play('old1', '2026-04-09', 700)],
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.series).toEqual([]);
+    const sittings = run({
+      plays: [play('old1', '2026-04-01', 750), play('old1', '2026-04-08', 700)],
+    });
+    expect(sittings.series[0]?.watches?.['502']).toEqual([
+      { startedAt: '2026-04-01', finishedAt: '2026-04-01' },
+    ]);
+  });
+
+  it('dates a viewing in several sittings on the day with the most playback of that run', () => {
+    const plan = run({
+      plays: [
+        play('old1', '2026-01-10', 1000),
+        play('old1', '2026-04-01', 700),
+        play('old1', '2026-04-03', 650),
+      ],
+    });
+    expect(plan.series[0]?.watches?.['502']).toEqual([
+      { startedAt: '2026-04-01', finishedAt: '2026-04-01' },
+    ]);
+  });
+
+  it('adds no viewing to an archived episode already watched in one day', () => {
+    const plays = [
+      play('old1', '2026-04-10', 1450),
+      play('old1', '2026-04-12', 700),
+      play('old1', '2026-04-13', 700),
+      play('old1', '2026-05-20', 800),
+      play('old1', '2026-05-22', 700),
+    ];
+    const plan = run({ plays });
+    expect(plan.series[0]?.watches?.['502']).toEqual([
+      { startedAt: '2026-04-10', finishedAt: '2026-04-10' },
+    ]);
+    expect(plan).toEqual(run({ plays: [play('old1', '2026-04-10', 1450)] }));
+  });
+
   it('leaves out archived episodes without a runtime, so their playback stays unmatched', () => {
     const noRuntime = archivedSeries();
     noRuntime.seasons[0]!.episodes[0] = archivedEpisode(1, '1998-04-03', { runtimeSeconds: null });
@@ -418,6 +480,55 @@ describe('playback of movies deleted from the library', () => {
       state,
     });
     expect(watched.movies).toMatchObject([{ jellyfinId: 'newm', action: 'complete' }]);
+  });
+
+  it('completes a movie watched in several sittings on the day with the most playback', () => {
+    const plan = run({
+      plays: [
+        play('oldm', '2026-02-05', 1200, 'Mamá te quiere'),
+        play('oldm', '2026-02-06', 2400, 'Mamá te quiere'),
+        play('oldm', '2026-02-07', 1300, 'Mamá te quiere'),
+      ],
+      archived: { movies: [archivedMovie], series: [] },
+      state,
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.movies).toMatchObject([
+      { movieId: 52, action: 'complete', startedAt: '2026-02-06', finishedAt: '2026-02-06' },
+    ]);
+  });
+
+  it('leaves a movie whose sittings add up to less than the watched threshold untouched', () => {
+    const plan = run({
+      plays: [
+        play('oldm', '2026-02-05', 2400, 'Mamá te quiere'),
+        play('oldm', '2026-02-06', 2400, 'Mamá te quiere'),
+      ],
+      archived: { movies: [archivedMovie], series: [] },
+      state,
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.movies).toEqual([]);
+  });
+
+  it('never marks a library movie as played from the sittings of its deleted copy', () => {
+    const live: LibraryMovie = {
+      ...archivedMovie,
+      jellyfinId: 'newm',
+      tmdbId: 546121,
+      runtimeSeconds: 6000,
+    };
+    const plan = run({
+      plays: [
+        play('oldm', '2026-02-05', 2600, 'Mamá te quiere'),
+        play('oldm', '2026-02-06', 2600, 'Mamá te quiere'),
+      ],
+      archived: { movies: [archivedMovie], series: [] },
+      live: { movies: [live], series: [] },
+      state,
+    });
+    expect(plan.ignoredPlays).toBe(0);
+    expect(plan.movies).toEqual([]);
   });
 
   it('leaves out a stored-only archived movie without a runtime', () => {
