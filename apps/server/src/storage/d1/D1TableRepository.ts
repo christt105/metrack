@@ -4,6 +4,7 @@ import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import { EntryWriteConflict } from '../EntryWriteConflict.js';
 import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
 import type { MediaTableSpec } from '../mapping/MediaTableSpec.js';
@@ -32,6 +33,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
+  unchangedEntry,
   unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
@@ -115,20 +117,30 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
   }
 
   async update(id: number, patch: Partial<Omit<T, 'id'>>, options: UpdateOptions = {}): Promise<T> {
-    const { base, overrides, row } = await this.requireStored(id);
-    const rest: Record<string, unknown> = {};
-    const nextOverrides = { ...overrides };
-    for (const [field, value] of Object.entries(patch)) {
-      if (field in overrides) nextOverrides[field] = value;
-      else rest[field] = value;
+    for (let attempt = 0; ; attempt += 1) {
+      const { base, overrides, row } = await this.requireStored(id);
+      const rest: Record<string, unknown> = {};
+      const nextOverrides = { ...overrides };
+      for (const [field, value] of Object.entries(patch)) {
+        if (field in overrides) nextOverrides[field] = value;
+        else rest[field] = value;
+      }
+      const next = this.split(this.spec.toRow({ ...withoutId(base), ...rest } as Omit<T, 'id'>));
+      const changed = changedColumns(row, next.catalog);
+      if (changed.length > 0 && !options.allowSharedCatalog && (await this.sharedWithOthers(id))) {
+        throw new SharedCatalogError(this.table, changed);
+      }
+      const before = { ...base, ...overrides };
+      const after = { ...base, ...rest, ...nextOverrides };
+      const activity = options.recordActivity?.(before, after);
+      try {
+        await this.write(id, next, nextOverrides, row, activity);
+      } catch (error) {
+        if (error instanceof EntryWriteConflict && attempt < 2) continue;
+        throw error;
+      }
+      return this.require(id);
     }
-    const next = this.split(this.spec.toRow({ ...withoutId(base), ...rest } as Omit<T, 'id'>));
-    const changed = changedColumns(row, next.catalog);
-    if (changed.length > 0 && !options.allowSharedCatalog && (await this.sharedWithOthers(id))) {
-      throw new SharedCatalogError(this.table, changed);
-    }
-    await this.write(id, next, nextOverrides, row, options.activity);
-    return this.require(id);
   }
 
   async updateCatalog(
@@ -202,7 +214,7 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const { base, overrides, row } = await this.requireStored(id);
     await this.write(
       id,
-      this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)),
+      { catalog: this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)).catalog, entry: {} },
       {
         ...overrides,
         ...fields,
@@ -216,7 +228,8 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const { base, overrides, row } = await this.requireStored(id);
     const next = { ...overrides };
     delete next[field];
-    await this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), next, row);
+    const { catalog } = this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>));
+    await this.write(id, { catalog, entry: {} }, next, row);
     return this.require(id);
   }
 
@@ -354,27 +367,35 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
     const changed = changedValues(before, catalog);
-    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
-    await this.db.batch([
+    const expected = activity && unchangedEntry(this.spec, before);
+    const guard = expected && {
+      sql: `EXISTS (SELECT 1 FROM ${this.entryTable} WHERE user_id = ? AND ${this.key} = ? AND ${expected.sql})`,
+      params: [userId, id, ...expected.params],
+    };
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed, guard);
+    const nextEntry = { ...entry, overrides: JSON.stringify(overrides) };
+    const results = await this.db.batch([
       ...(bump ? [statement(this.db, bump.sql, bump.params)] : []),
       ...(Object.keys(changed).length > 0
         ? [
-            statement(this.db, `UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`, [
-              ...Object.values(changed),
-              id,
-            ]),
+            statement(
+              this.db,
+              `UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?${guard ? ` AND ${guard.sql}` : ''}`,
+              [...Object.values(changed), id, ...(guard?.params ?? [])],
+            ),
           ]
         : []),
-      statement(
-        this.db,
-        `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?
-           WHERE user_id = ? AND ${this.key} = ?`,
-        [...Object.values(entry), JSON.stringify(overrides), userId, id],
-      ),
-      ...activityWrites(userId, this.table, id, activity).map(({ sql, params }) =>
+      ...activityWrites(userId, this.table, id, activity, guard).map(({ sql, params }) =>
         statement(this.db, sql, params),
       ),
+      statement(
+        this.db,
+        `UPDATE ${this.entryTable} SET ${assignments(nextEntry)}
+           WHERE user_id = ? AND ${this.key} = ?${expected ? ` AND ${expected.sql}` : ''}`,
+        [...Object.values(nextEntry), userId, id, ...(expected?.params ?? [])],
+      ),
     ]);
+    if (expected && results.at(-1)?.meta.changes === 0) throw new EntryWriteConflict();
   }
 
   private split(values: RowValues): { catalog: RowValues; entry: RowValues } {

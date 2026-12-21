@@ -5,6 +5,7 @@ import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import { EntryWriteConflict } from '../EntryWriteConflict.js';
 import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
 import type { MediaTableSpec } from '../mapping/MediaTableSpec.js';
@@ -32,6 +33,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
+  unchangedEntry,
   unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
@@ -117,7 +119,10 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     if (changed.length > 0 && !options.allowSharedCatalog && this.sharedWithOthers(id)) {
       throw new SharedCatalogError(this.table, changed);
     }
-    this.write(id, next, nextOverrides, row, options.activity);
+    const before = { ...base, ...overrides };
+    const after = { ...base, ...rest, ...nextOverrides };
+    const activity = options.recordActivity?.(before, after);
+    this.write(id, next, nextOverrides, row, activity);
     return this.require(id);
   }
 
@@ -318,6 +323,7 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     omitUnchangedOrdering(this.spec, before, catalog, entry);
     const changed = changedValues(before, catalog);
     const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
+    const expected = activity && unchangedEntry(this.spec, before);
     this.atomically(() => {
       if (bump) this.db.prepare(bump.sql).run(...bump.params);
       if (Object.keys(changed).length > 0) {
@@ -325,12 +331,19 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
           .prepare(`UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`)
           .run(...Object.values(changed), id);
       }
-      this.db
+      const written = this.db
         .prepare(
           `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?
-           WHERE user_id = ? AND ${this.key} = ?`,
+           WHERE user_id = ? AND ${this.key} = ?${expected ? ` AND ${expected.sql}` : ''}`,
         )
-        .run(...Object.values(entry), JSON.stringify(overrides), userId, id);
+        .run(
+          ...Object.values(entry),
+          JSON.stringify(overrides),
+          userId,
+          id,
+          ...(expected?.params ?? []),
+        );
+      if (expected && Number(written.changes) === 0) throw new EntryWriteConflict();
       for (const { sql, params } of activityWrites(userId, this.table, id, activity)) {
         this.db.prepare(sql).run(...params);
       }

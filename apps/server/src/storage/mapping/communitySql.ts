@@ -1,6 +1,8 @@
 import { USER_ORDERING_SQL } from './seasonOrderingSql.js';
 
 export const ACTIVITY_PAGE_LIMIT = 120;
+export const ACTIVITY_DENSE_LIMIT = 1200;
+export const ACTIVITY_PRUNE_LIMIT = 500;
 
 const VISIBLE =
   'settings.public_page = 1 AND u.handle IS NOT NULL AND u.deletion_requested_at IS NULL';
@@ -25,9 +27,10 @@ export const UNFOLLOW_SQL = `DELETE FROM follow WHERE follower_id = ? AND follow
 export const FOLLOW_EXPORT_SQL =
   'SELECT followee_id, created_at FROM follow WHERE follower_id = ? ORDER BY followee_id';
 export const ACTIVITY_EXPORT_SQL =
-  'SELECT * FROM activity WHERE user_id = ? ORDER BY day DESC, updated_at DESC, id DESC';
-export const PRUNE_ACTIVITY_SQL =
-  'DELETE FROM activity WHERE user_id IN (SELECT id FROM user) AND day < ?';
+  'SELECT * FROM activity WHERE user_id = ? AND suppressed = 0 ORDER BY day DESC, updated_at DESC, id DESC';
+export const PRUNE_ACTIVITY_SQL = `DELETE FROM activity WHERE id IN (
+  SELECT id FROM activity WHERE day < ? ORDER BY day, id LIMIT ${ACTIVITY_PRUNE_LIMIT}
+)`;
 
 const SERIES_PUBLISHED_SQL = `COALESCE((
   SELECT MAX(1 - e.pending_review) FROM season c JOIN season_entry e ON e.season_id = c.id
@@ -70,7 +73,7 @@ export function activityRowsSql(profile: boolean): string {
       CASE a.collection WHEN 'series' THEN a.item_id WHEN 'season' THEN sn.series_id END
     LEFT JOIN series sc ON sc.id = se.series_id
     WHERE ${profile ? 'a.user_id = ?' : 'f.follower_id = ?'} AND ${VISIBLE}
-      AND a.day BETWEEN ? AND ?
+      AND a.suppressed = 0 AND a.day BETWEEN ? AND ?
       AND CASE a.collection
         WHEN 'movie' THEN me.pending_review = 0
         WHEN 'videogame' THEN ge.pending_review = 0
@@ -81,5 +84,5 @@ export function activityRowsSql(profile: boolean): string {
         )
         WHEN 'series' THEN sc.id IS NOT NULL AND ${SERIES_PUBLISHED_SQL}
       END
-    ORDER BY a.day DESC, a.updated_at DESC, a.id DESC LIMIT ${ACTIVITY_PAGE_LIMIT} OFFSET ?`;
+    ORDER BY a.day DESC, a.updated_at DESC, a.id DESC LIMIT ${ACTIVITY_DENSE_LIMIT + 1}`;
 }

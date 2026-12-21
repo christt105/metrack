@@ -12,6 +12,7 @@ import {
 } from '@metrack/domain';
 import { ActivityRecorder } from '../community/ActivityRecorder.js';
 import { ApiError } from '../api/ApiError.js';
+import { EntryWriteConflict } from '../storage/EntryWriteConflict.js';
 import type { UpdateOptions } from '../storage/repositories/UpdateOptions.js';
 import type { MetadataStateRepository } from '../storage/repositories/MetadataStateRepository.js';
 import { fieldsOf } from './fieldsOf.js';
@@ -82,6 +83,15 @@ export class MediaEditor {
     id: number,
     patch: Record<string, unknown>,
     options: UpdateOptions = {},
+  ): Promise<MediaDetail<MediaEntity>> {
+    return this.retryEdit(() => this.applyPatch(collection, id, patch, options));
+  }
+
+  private async applyPatch(
+    collection: Collection,
+    id: number,
+    patch: Record<string, unknown>,
+    options: UpdateOptions,
   ): Promise<MediaDetail<MediaEntity>> {
     const kind = this.kinds[collection];
     const current = fieldsOf(await this.require(collection, id));
@@ -163,7 +173,7 @@ export class MediaEditor {
     }
     let updated = await kind.repository.update(id, others, {
       ...options,
-      activity: this.activity.entry(current, working, this.now()),
+      recordActivity: this.recordEdit(current),
     });
     if (Object.keys(edits).length > 0) updated = await kind.repository.override(id, edits);
     await kind.afterChanges?.(id, changes);
@@ -180,6 +190,15 @@ export class MediaEditor {
     date: string,
     startedAt: string | null = null,
   ): Promise<MediaDetail<MediaEntity>> {
+    return this.retryEdit(() => this.appendRewatch(collection, id, date, startedAt));
+  }
+
+  private async appendRewatch(
+    collection: Collection,
+    id: number,
+    date: string,
+    startedAt: string | null,
+  ): Promise<MediaDetail<MediaEntity>> {
     const kind = this.trackable(collection);
     if (!isIsoDate(date)) throw ApiError.badRequest('invalid_date', `Not a valid date: ${date}`);
     if (startedAt !== null && !isIsoDate(startedAt)) {
@@ -188,7 +207,8 @@ export class MediaEditor {
     if (startedAt !== null && startedAt > date) {
       throw ApiError.badRequest('invalid_dates', 'finishedAt cannot be before startedAt');
     }
-    const current = fieldsOf(await this.require(collection, id)) as unknown as Tracking;
+    const fields = fieldsOf(await this.require(collection, id));
+    const current = fields as unknown as Tracking;
     let next: Tracking;
     try {
       next = addRewatch(current, date, startedAt);
@@ -204,7 +224,7 @@ export class MediaEditor {
         id,
         { rewatches: next.rewatches },
         {
-          activity: this.activity.entry(current, next, this.now()),
+          recordActivity: this.recordEdit(fields),
         },
       ),
     );
@@ -215,8 +235,17 @@ export class MediaEditor {
     id: number,
     date: string,
   ): Promise<MediaDetail<MediaEntity>> {
+    return this.retryEdit(() => this.deleteRewatch(collection, id, date));
+  }
+
+  private async deleteRewatch(
+    collection: Collection,
+    id: number,
+    date: string,
+  ): Promise<MediaDetail<MediaEntity>> {
     const kind = this.trackable(collection);
-    const current = fieldsOf(await this.require(collection, id)) as unknown as Tracking;
+    const fields = fieldsOf(await this.require(collection, id));
+    const current = fields as unknown as Tracking;
     if (!current.rewatches.some((v) => v.finishedAt === date)) {
       throw ApiError.notFound('No rewatch on that date');
     }
@@ -227,10 +256,33 @@ export class MediaEditor {
         id,
         { rewatches },
         {
-          activity: this.activity.entry(current, { ...current, rewatches }, this.now()),
+          recordActivity: this.recordEdit(fields),
         },
       ),
     );
+  }
+
+  private recordEdit(
+    expected: Record<string, unknown>,
+  ): NonNullable<UpdateOptions['recordActivity']> {
+    return (before, after) => {
+      if (TRACKING_FIELDS.some((field) => !same(expected[field], before[field]))) {
+        throw new EntryWriteConflict();
+      }
+      return this.activity.entry(before, after, this.now());
+    };
+  }
+
+  private async retryEdit<T>(edit: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await edit();
+      } catch (error) {
+        if (!(error instanceof EntryWriteConflict)) throw error;
+        if (attempt === 2)
+          throw ApiError.conflict('entry_changed', 'The entry changed during the edit');
+      }
+    }
   }
 
   /** Lets a provider refresh overwrite the field again. */

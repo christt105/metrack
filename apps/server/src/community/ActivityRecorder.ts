@@ -6,6 +6,7 @@ import {
   type Episode,
   type EpisodePlacement,
   type EpisodeWatches,
+  type PlannedEpisodePosition,
 } from '@metrack/domain';
 import type { ActivityRecording } from './ActivityRecording.js';
 import type { EpisodeActivityRecording } from './EpisodeActivityRecording.js';
@@ -25,6 +26,7 @@ export class ActivityRecorder {
     after: EpisodeWatches,
     seasons: readonly { id: number; number: number; episodes: readonly Episode[] }[],
     now: Date,
+    positions: readonly PlannedEpisodePosition[] = [],
   ): EpisodeActivityRecording[] {
     const placement = new Map<string, EpisodePlacement>();
     for (const season of seasons) {
@@ -35,6 +37,11 @@ export class ActivityRecorder {
       }
     }
     const byNumber = new Map(seasons.map((season) => [season.number, season.id]));
+    const ids = new Set(byNumber.values());
+    for (const { key, season, seasonId, number } of positions) {
+      const id = seasonId === undefined ? byNumber.get(season) : seasonId;
+      if (id !== undefined && ids.has(id)) placement.set(key, { seasonId: id, number });
+    }
     for (const key of [...Object.keys(before), ...Object.keys(after)]) {
       if (placement.has(key)) continue;
       const numbered = /^s(\d+)e(\d+)$/.exec(key);

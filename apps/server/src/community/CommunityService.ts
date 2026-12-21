@@ -8,7 +8,7 @@ import {
   type CommunityProfile,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
-import { ACTIVITY_PAGE_LIMIT } from '../storage/mapping/communitySql.js';
+import { ACTIVITY_DENSE_LIMIT, ACTIVITY_PAGE_LIMIT } from '../storage/mapping/communitySql.js';
 import type { ActivityRepository } from '../storage/repositories/ActivityRepository.js';
 
 const PAGE_DAYS = 14;
@@ -45,19 +45,26 @@ export class CommunityService {
     const first = shiftDay(end, 1 - PAGE_DAYS);
     const start = first > oldest ? first : oldest;
     const rows = await this.repository.rows(viewer, userId, start, end);
-    const last = rows.at(-1)?.day;
-    if (rows.length === ACTIVITY_PAGE_LIMIT && last) {
-      if (rows[0]?.day !== last) {
-        return { entries: groupActivity(rows.filter(({ day }) => day !== last)), next: last };
+    const boundary = rows[ACTIVITY_PAGE_LIMIT - 1]?.day;
+    if (boundary && rows[ACTIVITY_PAGE_LIMIT]?.day === boundary) {
+      if (rows[0]?.day !== boundary) {
+        return {
+          entries: groupActivity(
+            rows.slice(0, ACTIVITY_PAGE_LIMIT).filter(({ day }) => day !== boundary),
+          ),
+          next: boundary,
+        };
       }
-      let offset = rows.length;
-      while (true) {
-        const batch = await this.repository.rows(viewer, userId, last, last, offset);
-        rows.push(...batch);
-        if (batch.length < ACTIVITY_PAGE_LIMIT) break;
-        offset += batch.length;
-      }
-      return { entries: groupActivity(rows), next: last > oldest ? shiftDay(last, -1) : null };
+      const dayRows = rows.slice(0, ACTIVITY_DENSE_LIMIT).filter(({ day }) => day === boundary);
+      return {
+        entries: groupActivity(dayRows),
+        next: boundary > oldest ? shiftDay(boundary, -1) : null,
+        ...(rows[ACTIVITY_DENSE_LIMIT]?.day === boundary ? { truncatedDay: boundary } : {}),
+      };
+    }
+    const following = rows[ACTIVITY_PAGE_LIMIT];
+    if (following) {
+      return { entries: groupActivity(rows.slice(0, ACTIVITY_PAGE_LIMIT)), next: following.day };
     }
     return { entries: groupActivity(rows), next: start > oldest ? shiftDay(start, -1) : null };
   }

@@ -237,10 +237,10 @@ See [steam-import.md](steam-import.md). The routes answer 501 `steam_not_configu
 
 - `GET /api/community/users` returns the other visible people in the instance (`CommunityPerson[]`), with `id`, `name`, `handle`, `avatar`, `following` and `followsYou`.
 - `PUT /api/community/follows/{userId}` follows the person, and `DELETE` unfollows them. Both are idempotent and return 204. A missing or hidden person or the caller's own ID returns 404.
-- `GET /api/community/feed?from=YYYY-MM-DD` returns `CommunityFeed` (`entries` and the inclusive `next` day, or null). The first page starts today, in Europe/Madrid. The feed covers 14 days per page and groups activity by person, day and title. The query reads at most 120 activity rows per batch and pages on whole days. The response has a weak ETag and `Cache-Control: private, no-cache`.
+- `GET /api/community/feed?from=YYYY-MM-DD` returns `CommunityFeed` (`entries` and the inclusive `next` day, or null). The first page starts today, in Europe/Madrid. The feed covers 14 days per page and groups activity by person, day and title. Pages normally cap at 120 rows and break between days. A dense day is served in one query, with up to 1,200 rows. When a day exceeds that cap, `truncatedDay` identifies the day and `next` advances to earlier activity. Feed and profile responses have weak ETags.
 - `GET /api/community/users/{handle}` returns `CommunityProfile` (`person` and `feed`) for a visible person, whether the caller follows them or not. It accepts the same optional `from` day and returns 404 when the person is unavailable.
 
-People must have a handle, an enabled public page and no pending account deletion. Activity is visible only for entries shown on their public pages. Community writes leave the caller's library content version unchanged.
+People must have a handle, an enabled public page and no pending account deletion. Activity is visible only for entries shown on their public pages. All community responses use `Cache-Control: private, no-store`. Community writes leave the caller's library content version unchanged.
 
 ## Account
 

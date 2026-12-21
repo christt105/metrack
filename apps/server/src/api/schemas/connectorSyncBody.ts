@@ -86,6 +86,19 @@ const series = {
     title: text,
     seasons: { type: 'array', items: season },
     watches: { type: 'object' },
+    episodePositions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string', pattern: '^[1-9][0-9]{0,11}$' },
+          season: { type: 'integer', minimum: 0 },
+          seasonId: id,
+          number: { type: 'integer', minimum: 1 },
+        },
+        required: ['key', 'season', 'number'],
+      },
+    },
     skipped: { type: 'array', items: { type: 'string' } },
     unmatched: { type: 'array', maxItems: 500, items: unmatchedEpisode },
   },

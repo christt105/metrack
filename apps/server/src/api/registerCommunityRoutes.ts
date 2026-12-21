@@ -24,7 +24,6 @@ async function feedResponse(data: unknown, requestHeaders: Headers): Promise<Res
   const tag = `"${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}"`;
   const headers = {
     ETag: `W/${tag}`,
-    'Cache-Control': 'private, no-cache',
     'Content-Type': 'application/json',
   };
   return matchesEtag(requestHeaders.get('if-none-match'), tag)

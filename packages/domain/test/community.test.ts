@@ -52,6 +52,26 @@ describe('recording community activity', () => {
     expect(activityFromWatches(after, after, PLACEMENT, TODAY)).toEqual([]);
   });
 
+  it('accepts one day ahead for viewings and rejects activity further into the future', () => {
+    const tomorrow = '2026-12-22';
+    const later = '2026-12-23';
+    expect(
+      activityFromWatches(
+        {},
+        {
+          '1': [{ startedAt: null, finishedAt: tomorrow }],
+          '2': [{ startedAt: null, finishedAt: later }],
+        },
+        PLACEMENT,
+        TODAY,
+      ),
+    ).toMatchObject([{ day: tomorrow, value: { episodes: [1] } }]);
+    expect(activityFromEntry(undefined, { finishedAt: tomorrow }, TODAY)).toMatchObject([
+      { day: tomorrow },
+    ]);
+    expect(activityFromEntry(undefined, { finishedAt: later }, TODAY)).toEqual([]);
+  });
+
   it('corrects retained activity without adding historical rows or duplicating numbered aliases', () => {
     const day = '2026-12-10';
     const viewing = [{ startedAt: null, finishedAt: day }];

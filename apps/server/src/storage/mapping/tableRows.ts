@@ -44,6 +44,13 @@ export function unchangedSince(before: Row, columns: readonly string[]): SqlStat
   };
 }
 
+export function unchangedEntry(spec: MediaTableSpec<{ id: number }>, row: Row): SqlStatement {
+  const defaults = spec.entryDefaultsFromCatalog ?? [];
+  const entry = { ...row };
+  for (const column of defaults) entry[column] = row[`entry_${column}`];
+  return unchangedSince(entry, [...spec.entryColumns, ...defaults, 'overrides']);
+}
+
 export function assignments(values: RowValues): string {
   return Object.keys(values)
     .map((column) => `${column} = ?`)

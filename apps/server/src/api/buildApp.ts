@@ -145,6 +145,12 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   const routes = new ApiRoutes(app);
   registerSecurityHeaders(app);
   registerErrorHandler(app, deps.logger);
+  if (deps.community) {
+    app.use('/api/community/*', async (context, next) => {
+      await next();
+      context.header('Cache-Control', 'private, no-store');
+    });
+  }
   registerAuthGuard(app, routes, deps.authenticator, deps.scope, deps.tokens);
   if (deps.contentVersions) bumpContentVersionOnWrite(app, deps.contentVersions, deps.logger);
   if (deps.mirrorQueues) {

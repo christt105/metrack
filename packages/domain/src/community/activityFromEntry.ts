@@ -22,13 +22,14 @@ export function activityFromEntry(
   const previous = finishes(before ?? {});
   const current = finishes(after);
   const firstDay = shiftDay(today, 1 - ACTIVITY_WINDOW_DAYS);
+  const lastDay = shiftDay(today, 1);
   const value = { episodeCount: 0, episodes: [] };
   const changes: ActivityChange[] = [];
   for (const day of previous) {
     if (!current.has(day)) changes.push({ kind: 'finished', day, value: null });
   }
   for (const day of current) {
-    if (day >= firstDay && day <= today && !previous.has(day)) {
+    if (day >= firstDay && day <= lastDay && !previous.has(day)) {
       changes.push({ kind: 'finished', day, value });
     }
   }

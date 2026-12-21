@@ -100,7 +100,13 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.movies.list();
   await owner.movies.listFollowed();
   await owner.movies.findByTmdbId(1);
-  await owner.movies.update(movie.id, { rating: 5 });
+  await owner.movies.update(
+    movie.id,
+    { rating: 5 },
+    {
+      recordActivity: () => ({ updatedAt: 'now', changes: [] }),
+    },
+  );
   await expect(owner.movies.update(movie.id, { originalTitle: 'x' })).rejects.toThrow();
   await owner.movies.pinCatalogValues(movie.id, { title: 'N' });
   await owner.movies.updateCatalog(movie.id, { title: 'N' }, { expected: movie });

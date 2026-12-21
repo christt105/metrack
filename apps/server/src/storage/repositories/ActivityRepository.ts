@@ -16,7 +16,6 @@ export interface ActivityRepository {
     userId: number | null,
     from: string,
     through: string,
-    offset?: number,
   ): Promise<ActivityRow[]>;
   follows(userId: number): Promise<ExportedFollow[]>;
   activity(userId: number): Promise<StoredActivity[]>;

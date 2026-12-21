@@ -89,7 +89,11 @@ export function draftOrderedSeasons(
       );
     }
     const episodes = index.episodes.filter((e) => e.seasonNumber === seasonNumber);
-    const expected = episodes.map((e) => ({ key: String(e.tmdbId), airDate: e.airDate }));
+    const expected = episodes.map((e) => ({
+      key: String(e.tmdbId),
+      airDate: e.airDate,
+      number: e.number,
+    }));
     const ordering = index.seasons.find((s) => s.number === seasonNumber);
     const dates = episodes.flatMap((e) => (e.airDate === null ? [] : [e.airDate]));
     const firstAirDate =

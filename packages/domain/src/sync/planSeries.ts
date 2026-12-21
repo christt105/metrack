@@ -125,6 +125,19 @@ export function planSeries(
       (existing.jellyfinId === null ||
         (existing.tmdbId === null && (item.tmdbId !== null || item.tvdbId !== null)));
     if (seasons.length === 0 && !watches && !skipped && !needsLink && !unmatchedChanged) continue;
+    const episodePositions =
+      index && watches
+        ? drafted.drafts.flatMap((draft) =>
+            draft.expected
+              .filter(({ key }) => !key.startsWith('s') && Object.hasOwn(watches, key))
+              .map(({ key, number }) => ({
+                key,
+                number,
+                season: draft.number,
+                ...(draft.stored ? { seasonId: draft.stored.id } : {}),
+              })),
+          )
+        : [];
     plan.changes.push({
       seriesId: existing?.id ?? null,
       jellyfinId: (item.archived ? existing?.jellyfinId : null) ?? item.jellyfinId,
@@ -134,6 +147,7 @@ export function planSeries(
       year: item.year,
       seasons,
       ...(watches ? { watches } : {}),
+      ...(episodePositions.length ? { episodePositions } : {}),
       ...(skipped ? { skipped } : {}),
       ...(unmatched && unmatchedChanged ? { unmatched } : {}),
     });

@@ -10,6 +10,7 @@ export const communityEn = {
   feedEmpty: 'No activity from people you follow in this period.',
   profileEmpty: 'No activity in this period.',
   peopleEmpty: 'No other people have a public page yet.',
+  truncatedDay: 'Some activity on this day is omitted because it exceeds the page limit.',
   older: 'Load older activity',
   today: 'Today',
   yesterday: 'Yesterday',

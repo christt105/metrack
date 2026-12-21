@@ -81,6 +81,7 @@ export function draftNumberedSeasons(
       episodeCount: pair.library.episodes.length,
       expected: numbered.map((episode) => ({
         key: keyOf(episode.number),
+        number: episode.number,
         airDate: episode.airDate,
       })),
     } satisfies SeasonDraft);

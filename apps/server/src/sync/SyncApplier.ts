@@ -3,6 +3,7 @@ import {
   readViewings,
   sameEpisodeWatches,
   type EpisodeWatches,
+  type PlannedEpisodePosition,
   viewingsFromDates,
   type EntityRef,
   type Season,
@@ -16,6 +17,7 @@ import { emptyMovie, emptySeason, emptySeries } from '../media/emptyEntities.js'
 import { mergeMovieViewings } from './mergeMovieViewings.js';
 import { SharedCatalogError } from '../storage/SharedCatalogError.js';
 import type { ReviewSubject } from '../storage/repositories/ReviewSubject.js';
+import type { UpdateOptions } from '../storage/repositories/UpdateOptions.js';
 import type { TransactionRunner } from '../storage/repositories/TransactionRunner.js';
 import type { SyncApplyOutcome } from './SyncApplyOutcome.js';
 import type { SyncTargets } from './SyncTargets.js';
@@ -90,7 +92,7 @@ export class SyncApplier {
           jellyfinId: change.jellyfinId,
         };
         await movies.update(change.movieId, patch, {
-          activity: this.activity.entry(stored, { ...stored, ...patch }, now),
+          recordActivity: (before, after) => this.activity.entry(before, after, now),
         });
         if (!stored?.pendingReview) pending.push({ type: 'movie', id: change.movieId });
         result.moviesUpdated += 1;
@@ -139,7 +141,13 @@ export class SyncApplier {
         }
       }
       if (change.watches || change.skipped) {
-        await this.mergeWatches(seriesId, change.watches ?? {}, change.skipped, now);
+        await this.mergeWatches(
+          seriesId,
+          change.watches ?? {},
+          change.skipped,
+          now,
+          change.episodePositions,
+        );
       }
       if (change.unmatched) {
         await this.targets.episodeWatches.setUnmatched(seriesId, change.unmatched);
@@ -177,6 +185,7 @@ export class SyncApplier {
     incoming: EpisodeWatches,
     skipped: readonly string[] | undefined,
     now: Date,
+    positions: readonly PlannedEpisodePosition[] = [],
   ): Promise<void> {
     const watches = this.targets.episodeWatches;
     const stored = await watches.get(seriesId);
@@ -186,7 +195,7 @@ export class SyncApplier {
       const activity =
         Object.keys(incoming).length === 0
           ? []
-          : await this.watchActivity(seriesId, stored ?? {}, merged, now);
+          : await this.watchActivity(seriesId, stored ?? {}, merged, now, positions);
       await watches.set(seriesId, merged, [], skipped, now.toISOString(), activity);
     }
   }
@@ -196,15 +205,23 @@ export class SyncApplier {
     before: EpisodeWatches,
     after: EpisodeWatches,
     now: Date,
+    positions: readonly PlannedEpisodePosition[],
   ) {
     const seasons = await this.targets.seasons.listBySeries(seriesId);
-    const catalogs = (await this.targets.seasonEpisodes?.listForSeries(seriesId)) ?? [];
+    const planned = new Set(positions.map(({ key }) => key));
+    const needsCatalog = [...Object.keys(before), ...Object.keys(after)].some(
+      (key) => !key.startsWith('s') && !planned.has(key),
+    );
+    const catalogs = needsCatalog
+      ? ((await this.targets.seasonEpisodes?.listForSeries(seriesId)) ?? [])
+      : [];
     const episodes = new Map(catalogs.map((catalog) => [catalog.seasonId, catalog.episodes]));
     return this.activity.watches(
       before,
       after,
       seasons.map((season) => ({ ...season, episodes: episodes.get(season.id) ?? [] })),
       now,
+      positions,
     );
   }
 
@@ -230,13 +247,10 @@ export class SyncApplier {
   ) {
     const { seasons } = this.targets;
     const review = this.personalExtras(stored, change);
-    const activity = this.activity.entry(
-      stored,
-      { ...stored, ...seasonFields(change), ...review },
-      now,
-    );
+    const recordActivity: NonNullable<UpdateOptions['recordActivity']> = (before, after) =>
+      this.activity.entry(before, after, now);
     try {
-      await seasons.update(id, { ...seasonFields(change), ...review }, { activity });
+      await seasons.update(id, { ...seasonFields(change), ...review }, { recordActivity });
     } catch (error) {
       if (!(error instanceof SharedCatalogError)) throw error;
       await seasons.update(
@@ -248,7 +262,7 @@ export class SyncApplier {
           finishedAt: change.finishedAt,
           ...review,
         },
-        { activity },
+        { recordActivity },
       );
       const metadata = {
         title: change.title,

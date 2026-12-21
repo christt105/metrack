@@ -15,6 +15,7 @@ const props = defineProps<{
 const messages = useMessages();
 const locale = useLocale();
 const older = ref<CommunityFeed | null>(null);
+const truncatedDays = ref<string[]>([]);
 const loading = ref(false);
 const error = ref<unknown>(null);
 const entries = computed(() => [...props.feed.entries, ...(older.value?.entries ?? [])]);
@@ -38,6 +39,7 @@ async function more(): Promise<void> {
   error.value = null;
   try {
     const page = await props.loadOlder(next.value);
+    if (page.truncatedDay) truncatedDays.value.push(page.truncatedDay);
     older.value = {
       entries: [...(older.value?.entries ?? []), ...page.entries],
       next: page.next,
@@ -69,6 +71,13 @@ async function more(): Promise<void> {
       </a>
     </li>
   </ul>
+  <p
+    v-for="day in [...(feed.truncatedDay ? [feed.truncatedDay] : []), ...truncatedDays]"
+    :key="day"
+    class="muted"
+  >
+    <time :datetime="day">{{ dayLabel(day) }}</time>. {{ messages.community.truncatedDay }}
+  </p>
   <ErrorNotice :error="error" />
   <button v-if="next" type="button" class="ghost older" :disabled="loading" @click="more">
     {{ messages.community.older }}

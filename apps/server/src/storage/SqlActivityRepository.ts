@@ -62,11 +62,10 @@ export abstract class SqlActivityRepository implements ActivityRepository {
     userId: number | null,
     from: string,
     through: string,
-    offset = 0,
   ): Promise<ActivityRow[]> {
-    return (
-      await this.read(activityRowsSql(userId !== null), userId ?? viewer, from, through, offset)
-    ).map(activityFromRow);
+    return (await this.read(activityRowsSql(userId !== null), userId ?? viewer, from, through)).map(
+      activityFromRow,
+    );
   }
 
   async follows(userId: number): Promise<ExportedFollow[]> {

@@ -13,5 +13,5 @@ export interface SeasonDraft {
   firstAirDate: string | null;
   episodeCount: number;
   /** The episodes the season is expected to have. */
-  expected: ExpectedEpisode[];
+  expected: (ExpectedEpisode & { number: number })[];
 }

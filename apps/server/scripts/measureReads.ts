@@ -1,3 +1,4 @@
+import { communityDay } from '@metrack/domain';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -370,6 +371,16 @@ async function main(): Promise<void> {
       const revalidated = warm.etag ? await sample(probe, warm.etag) : undefined;
       results.set(probe.name, { cold, warm, revalidated });
     }
+
+    const dense = probes.find(({ name }) => name === 'GET /api/community/feed')!;
+    await raw
+      .prepare('UPDATE activity SET day = ? WHERE user_id BETWEEN 100 AND 109')
+      .bind(communityDay(new Date().toISOString()))
+      .run();
+    const cold = await sample(dense);
+    const warm = await sample(dense);
+    const revalidated = warm.etag ? await sample(dense, warm.etag) : undefined;
+    results.set('GET /api/community/feed (dense)', { cold, warm, revalidated });
 
     console.log(
       `${'route'.padEnd(26)} ${pad('cold q', 5)} ${pad('cold r/w', 12)} ${pad('ms', 6)} | ${pad('warm q', 6)} ${pad('warm r/w', 12)} ${pad('ms', 6)} | ${pad('304 q', 5)} ${pad('304 r/w', 10)} ${pad('ms', 6)}  status`,

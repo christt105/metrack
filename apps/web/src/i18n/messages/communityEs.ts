@@ -10,6 +10,7 @@ export const communityEs: typeof communityEn = {
   feedEmpty: 'No hay actividad de las personas que sigues en este periodo.',
   profileEmpty: 'No hay actividad en este periodo.',
   peopleEmpty: 'Todavía no hay otras personas con página pública.',
+  truncatedDay: 'Parte de la actividad de este día se omite porque supera el límite de la página.',
   older: 'Cargar actividad anterior',
   today: 'Hoy',
   yesterday: 'Ayer',

@@ -442,3 +442,4 @@ export * from './community/ActivityGroup.js';
 export * from './community/groupActivity.js';
 export * from './community/CommunityFeed.js';
 export * from './community/CommunityProfile.js';
+export type { PlannedEpisodePosition } from './sync/PlannedEpisodePosition.js';
