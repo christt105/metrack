@@ -43,3 +43,23 @@ test('returns a 404 for a missing app bundle', async ({ page }) => {
   expect(response?.status()).toBe(404);
   expect(response?.headers()['content-type']).toMatch(/^application\/json/);
 });
+
+test('serves the advertised account preview image without signing in', async ({
+  page,
+  baseURL,
+}) => {
+  const crawler = { 'user-agent': 'TelegramBot (like TwitterBot)' };
+  await page.goto(profile);
+  const href = `${baseURL}${profile}preview.png`;
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', href);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    'content',
+    'summary_large_image',
+  );
+  const png = await page.request.get(href, { headers: crawler });
+  expect(png.status()).toBe(200);
+  expect(png.headers()['content-type']).toBe('image/png');
+  const bytes = await png.body();
+  expect(bytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+});

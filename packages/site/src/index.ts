@@ -41,3 +41,12 @@ export type { SiteAsset } from './SiteAsset.js';
 export type { EpisodeWatchesOfSeries } from './EpisodeWatchesOfSeries.js';
 export type { SiteInput } from './SiteInput.js';
 export type { SiteProfile } from './SiteProfile.js';
+export {
+  PREVIEW_WIDTH,
+  PREVIEW_HEIGHT,
+  previewPath,
+  profileShare,
+  publicPreview,
+} from './buildPublicPreview.js';
+export type { PublicPreview } from './PublicPreview.js';
+export type { ShareCard } from './ShareCard.js';

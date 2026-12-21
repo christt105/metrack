@@ -2,7 +2,7 @@ import { normalizeHandle, type Language } from '@metrack/domain';
 import type { PublicRenderCache } from '../../site/PublicRenderCache.js';
 import type { PublicRenderLookup } from '../../site/PublicRenderLookup.js';
 import type { D1Database } from './D1Database.js';
-import { execute, queryFirst } from './d1Query.js';
+import { execute, queryAll, queryFirst } from './d1Query.js';
 
 /** How long a stored render counts as fresh, so changes the version cannot see (shared catalog rows, the year) show up within a day. */
 export const RENDER_MAX_AGE_SECONDS = 24 * 3600;
@@ -15,6 +15,15 @@ export class D1PublicRenderCache implements PublicRenderCache {
     private readonly now: () => Date = () => new Date(),
     private readonly maxAgeSeconds = RENDER_MAX_AGE_SECONDS,
   ) {}
+
+  async enabledHandles(): Promise<string[]> {
+    const rows = await queryAll(
+      this.db,
+      `SELECT u.handle FROM user_setting s JOIN user u ON u.id = s.user_id
+         WHERE s.public_page = 1 AND u.handle IS NOT NULL ORDER BY u.id`,
+    );
+    return rows.map((row) => String(row.handle));
+  }
 
   async lookup(handle: string, cacheKey: string): Promise<PublicRenderLookup | undefined> {
     const row = await queryFirst(

@@ -189,7 +189,7 @@ describe('a public page', () => {
   it('answers 304 to a matching If-None-Match, with a strong ETag of user, version and page', async () => {
     const first = await get('/u/test/');
     const etag = first.headers.get('etag');
-    expect(etag).toBe(renderEtag(1, 0, RENDERED_AT, 'home#es@dev'));
+    expect(etag).toBe(renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#es@dev'));
     expect(etag).not.toMatch(/^W\//);
     const again = await get('/u/test/', { 'if-none-match': etag ?? '' });
     expect(again.status).toBe(304);
@@ -214,7 +214,9 @@ describe('a public page', () => {
     clock = START + 24 * 3_600_000;
     const expired = await get('/u/test/', { 'if-none-match': etag });
     expect(expired.status).toBe(200);
-    expect(expired.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT + 86_400, 'home#es@dev'));
+    expect(expired.headers.get('etag')).toBe(
+      renderEtag(1, 0, RENDERED_AT + 86_400, 'home@http://localhost#es@dev'),
+    );
     expect(expired.headers.get('etag')).not.toBe(etag);
     expect(await expired.text()).toContain('Changed behind the cache');
     const again = await get('/u/test/', { 'if-none-match': expired.headers.get('etag') ?? '' });
@@ -264,12 +266,17 @@ describe('a public page', () => {
     const rebuilt = await next.request(`${BASE}/u/test/`, { headers: { 'if-none-match': etag } });
     expect(rebuilt.status).toBe(200);
     expect(await rebuilt.text()).toContain('Changed behind the cache');
-    expect(rebuilt.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT, 'home#es@v2'));
+    expect(rebuilt.headers.get('etag')).toBe(
+      renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#es@v2'),
+    );
     expect(rebuilt.headers.get('etag')).not.toBe(etag);
     const keys = (
       await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
     ).results.map((row: Record<string, unknown>) => row.cache_key);
-    expect(keys).toEqual(['home#es@v2', 'stats@wrapped2025#es@dev']);
+    expect(keys).toEqual([
+      'home@http://localhost#es@v2',
+      'stats@wrapped2025@http://localhost#es@dev',
+    ]);
     const hit = await next.request(`${BASE}/u/test/`, {
       headers: { 'if-none-match': rebuilt.headers.get('etag') ?? '' },
     });
@@ -302,7 +309,9 @@ describe('a public page', () => {
     const english = await get('/u/test/', { 'if-none-match': spanish.headers.get('etag') ?? '' });
     expect(english.status).toBe(200);
     expect(await english.text()).toContain('<html lang="en"');
-    expect(english.headers.get('etag')).toBe(renderEtag(1, 0, RENDERED_AT, 'home#en@dev'));
+    expect(english.headers.get('etag')).toBe(
+      renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#en@dev'),
+    );
     expect(english.headers.get('etag')).not.toBe(spanish.headers.get('etag'));
     expect(await stored()).toBe(1);
     const hit = await get('/u/test/');

@@ -21,34 +21,41 @@ export interface LayoutOptions {
   page: string;
   /** Data the shared script reads, written into the page as JSON. */
   data?: unknown;
-  /** The picture shown when the page is shared, for pages about one item. */
   share?: ShareCard;
 }
 
 const SHARE_TEXT_LIMIT = 300;
 
 function shareTags(options: LayoutOptions, description: string | null): string {
+  const { share } = options;
   const tags: [string, string][] = [
     ['og:type', 'website'],
-    ['og:site_name', ownerName(options.library)],
-    ['og:title', options.title],
+    ['og:site_name', share?.siteName ?? ownerName(options.library)],
+    ['og:title', share?.title ?? options.title],
   ];
   if (description !== null) tags.push(['og:description', description]);
-  const image = options.share?.image ?? null;
-  if (image !== null) tags.push(['og:image', image]);
-  const card = image !== null && options.share?.wide === true ? 'summary_large_image' : 'summary';
+  if (share?.url) tags.push(['og:url', share.url]);
+  const image = share?.image ?? null;
+  if (image !== null) {
+    tags.push(['og:image', image]);
+    if (share?.width) tags.push(['og:image:width', String(share.width)]);
+    if (share?.height) tags.push(['og:image:height', String(share.height)]);
+    if (share?.alt) tags.push(['og:image:alt', share.alt]);
+  }
+  const card = image !== null && share?.wide === true ? 'summary_large_image' : 'summary';
   return [
     ...tags.map(
       ([property, content]) => `<meta property="${property}" content="${escapeHtml(content)}">\n`,
     ),
     `<meta name="twitter:card" content="${card}">\n`,
+    share?.url ? `<link rel="canonical" href="${escapeHtml(share.url)}">\n` : '',
   ].join('');
 }
 
 /** The shell shared by every page of a user: dark, always asking search engines to stay away. */
 export function renderLayout(options: LayoutOptions): string {
   const { library } = options;
-  const full = options.description ?? library.profile.description;
+  const full = options.share?.description ?? options.description ?? library.profile.description;
   const description = full === null ? null : shortText(full, SHARE_TEXT_LIMIT);
   const data =
     options.data === undefined
