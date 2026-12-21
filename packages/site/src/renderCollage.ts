@@ -1,3 +1,4 @@
+import type { ShareCard } from './ShareCard.js';
 import { icon } from './icon.js';
 import type { Library } from './Library.js';
 import type { SiteMessages } from './messages/SiteMessages.js';
@@ -18,10 +19,11 @@ function controls(messages: SiteMessages): string {
 }
 
 /** The collage page: a cover grid of what was finished in a period, drawn in the browser from the library index. */
-export function renderCollage(library: Library): string {
+export function renderCollage(library: Library, share?: ShareCard): string {
   const { collage } = library.messages;
   return renderLayout({
     library,
+    ...(share === undefined ? {} : { share }),
     title: `${collage.title} | ${ownerName(library)}`,
     active: 'collage',
     page: `<main class="wrap collage" aria-label="${library.messages.contentLabel}"><h1 class="visually-hidden">${collage.title}</h1>${controls(library.messages)}<div class="collage-preview"><div class="collage-grid" id="collage-grid"></div></div></main>`,

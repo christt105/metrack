@@ -61,6 +61,8 @@ import { createSyncService } from './sync/createSyncService.js';
 import { loadSyncConfig } from './sync/loadSyncConfig.js';
 import { PushNotifier } from './push/PushNotifier.js';
 import { WebPushSender } from './push/WebPushSender.js';
+import { LocalPreviewImages } from './site/LocalPreviewImages.js';
+import { PreviewRenderer } from './site/PreviewRenderer.js';
 import { MemoryContentVersions } from './site/MemoryContentVersions.js';
 import { ConnectorService } from './sync/ConnectorService.js';
 import { SyncApplier } from './sync/SyncApplier.js';
@@ -426,6 +428,7 @@ const app = buildApp({
     sources: siteSources,
     publicUrl: config.publicUrl,
     trustForwardedHeaders: true,
+    previewImages: new LocalPreviewImages(new PreviewRenderer(), imageStore, fetchForServer),
     contactEmail: config.contactEmail,
   },
   wrapped: new WrappedService(siteSources, scope, null),

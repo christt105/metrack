@@ -1,3 +1,4 @@
+import type { ShareCard } from './ShareCard.js';
 import { escapeHtml } from '@metrack/export';
 import { allEntries } from './allEntries.js';
 import { entryStatus } from './entryStatus.js';
@@ -77,7 +78,7 @@ function banners(library: Library): string[] {
 }
 
 /** The library home: the profile, the search and filters, what is in progress, what is finished by year and, folded away, what is paused or dropped. */
-export function renderHome(library: Library): string {
+export function renderHome(library: Library, share?: ShareCard): string {
   const entries = homeEntries(library);
   const everything = allEntries(library);
   const current = inProgress(library, entries);
@@ -88,6 +89,7 @@ export function renderHome(library: Library): string {
       : `${renderFilterBar(everything, shownTypes, library.messages)}${current}${completed(library, entries, current !== '')}${setAside(library, entries)}`;
   return renderLayout({
     library,
+    ...(share === undefined ? {} : { share }),
     title: ownerName(library),
     active: 'home',
     profileShown: true,

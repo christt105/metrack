@@ -1,3 +1,5 @@
+import { R2PreviewImages } from '../site/R2PreviewImages.js';
+import { registerPreviewConnectorRoutes } from '../site/registerPreviewConnectorRoutes.js';
 import type { Hono } from 'hono';
 import { AccountExporter } from '../account/AccountExporter.js';
 import { WatchlistService } from '../alerts/WatchlistService.js';
@@ -55,6 +57,8 @@ export function createWorkerApp(
     steamLibrary: repositories.steamLibrary,
     timeEntries: repositories.timeEntries,
   };
+  const renderCache = new D1PublicRenderCache(env.DB, config.appVersion, now);
+  const previewImages = new R2PreviewImages(env.IMAGES, renderCache);
   return buildApp({
     appVersion: config.appVersion,
     migrationRunner: new D1SchemaVersion(env.DB),
@@ -108,7 +112,8 @@ export function createWorkerApp(
       publicUrl: config.publicUrl,
       trustForwardedHeaders: false,
       contactEmail: config.contactEmail,
-      renderCache: new D1PublicRenderCache(env.DB, config.appVersion, now),
+      renderCache,
+      previewImages,
     },
     contentVersions,
     wrapped: new WrappedService(
@@ -117,6 +122,16 @@ export function createWorkerApp(
       new D1WrappedCache(env.DB, config.appVersion, now),
       now,
     ),
+    connectorPreviews: (routes) =>
+      registerPreviewConnectorRoutes(
+        routes,
+        previewImages,
+        renderCache,
+        () => renderCache.enabledHandles(),
+        repositories.profiles,
+        siteSources,
+        scope,
+      ),
     connector: new ConnectorService({
       users: repositories.users,
       settings: repositories.settings,

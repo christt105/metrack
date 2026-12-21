@@ -8,7 +8,11 @@ import type { PublicRenderLookup } from './PublicRenderLookup.js';
  */
 export interface PublicRenderCache {
   /** The user a handle belongs to with the stored body for `cacheKey` in the owner's current language, or undefined for an unknown handle. */
-  lookup(handle: string, cacheKey: string): Promise<PublicRenderLookup | undefined>;
+  lookup(
+    handle: string,
+    cacheKey: string,
+    variant?: string,
+  ): Promise<PublicRenderLookup | undefined>;
   /** Keeps a body rendered in `language` at `version`, replacing the previous one. Answers when it was rendered (epoch seconds). */
   store(
     userId: number,
@@ -17,5 +21,6 @@ export interface PublicRenderCache {
     version: number,
     contentType: string,
     body: string,
+    variant?: string,
   ): Promise<number | null>;
 }
