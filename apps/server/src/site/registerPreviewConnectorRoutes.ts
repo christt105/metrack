@@ -7,7 +7,11 @@ import type { PublicProfileRepository } from '../storage/repositories/PublicProf
 import type { UserScope } from '../users/UserScope.js';
 import { loadLibrary } from './loadLibrary.js';
 import type { PublicRenderCache } from './PublicRenderCache.js';
-import { MAX_PREVIEW_BYTES, PREVIEW_RECIPE_KEY } from './hashPreviewRecipe.js';
+import {
+  MAX_PREVIEW_BYTES,
+  PREVIEW_RECIPE_KEY,
+  PREVIEW_STYLE_VERSION,
+} from './hashPreviewRecipe.js';
 import type { PublicSiteSources } from './PublicSiteSources.js';
 import type { R2PreviewImages } from './R2PreviewImages.js';
 
@@ -57,6 +61,7 @@ export function registerPreviewConnectorRoutes(
   });
   routes.get(`${ROOT}/:handle`, OPTIONS, async (request) => {
     const { handle, found } = await profile(request);
+    if (request.query.style !== String(PREVIEW_STYLE_VERSION)) return null;
     return images.pending(found, async () =>
       publicPreview(
         await loadLibrary(
@@ -79,6 +84,7 @@ export function registerPreviewConnectorRoutes(
       const digest = request.query.digest;
       const replaces = request.query.replaces ?? null;
       if (
+        request.query.style !== String(PREVIEW_STYLE_VERSION) ||
         typeof digest !== 'string' ||
         !/^[0-9a-f]{64}$/.test(digest) ||
         (replaces !== null && (typeof replaces !== 'string' || !/^[0-9a-f]{32}$/.test(replaces))) ||

@@ -147,12 +147,7 @@ export function runConnector(
     port: app.port,
     hostname: app.host,
   });
-  const previews = new PublicPreviewRefresh(
-    cloud,
-    new PreviewRenderer(config.dataDir),
-    config.cloudUrl,
-    logger,
-  );
+  const previews = new PublicPreviewRefresh(cloud, new PreviewRenderer(), config.cloudUrl, logger);
   const stopPreviews = previews.start();
   queue.restore();
   void pass.run();

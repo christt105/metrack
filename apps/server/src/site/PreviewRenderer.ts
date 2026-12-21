@@ -1,12 +1,11 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp, { type OverlayOptions } from 'sharp';
 import { PREVIEW_HEIGHT, PREVIEW_WIDTH, siteAsset, type PublicPreview } from '@metrack/site';
 import { escapeHtml } from '@metrack/export';
 import { MAX_PREVIEW_BYTES } from './hashPreviewRecipe.js';
 
-const FONT_ASSET = 'fonts/host-grotesk-latin.woff2';
-const FONT_FAMILY = 'Host Grotesk Light';
+const FONT_FILE = fileURLToPath(new URL('../../assets/fonts/HostGrotesk.ttf', import.meta.url));
+const FONT_FAMILY = 'Host Grotesk';
 const WIDTH = PREVIEW_WIDTH;
 const HEIGHT = PREVIEW_HEIGHT;
 const INK = '#e3e2da';
@@ -61,20 +60,16 @@ async function crop(bytes: Uint8Array, width: number, height: number): Promise<B
   return sharp(bytes, { limitInputPixels: 24_000_000 })
     .autoOrient()
     .resize(width, height, { fit: 'cover' })
+    .blur(4)
     .png()
     .toBuffer();
 }
 
 export class PreviewRenderer {
-  private font?: Promise<string>;
-
-  constructor(private readonly dataDir: string) {}
-
   async render(
     preview: PublicPreview | null,
     load: (src: string) => Promise<Uint8Array | null>,
   ): Promise<Buffer> {
-    const font = await this.fontFile();
     const [banner, avatar, ...covers] = await Promise.all([
       this.art(preview?.banner, load, (bytes) => crop(bytes, WIDTH, HEIGHT)),
       this.art(preview?.avatar, load, (bytes) =>
@@ -89,7 +84,7 @@ export class PreviewRenderer {
     if (preview === null) {
       layers.push(
         { input: rounded(7, 85, 3, MINT), top: 241, left: MARGIN },
-        await this.text(font, 'Media Tracker', 90, INK, 84, 249, 1020, true),
+        await this.text('Media Tracker', 90, INK, 84, 249, 1020, true),
       );
     } else {
       const y = visibleCovers.length ? 107 : 192;
@@ -105,16 +100,16 @@ export class PreviewRenderer {
           top: y - 3,
         },
         { input: photo, left: MARGIN, top: y },
-        await this.text(font, preview.name, 80, INK, left, y + 3, 918, true),
+        await this.text(preview.name, 80, INK, left, y + 3, 918, true),
       );
       if (preview.name.toLowerCase() !== 'media tracker') {
-        layers.push(await this.text(font, 'Media Tracker', 29, MINT, 103, 37, 400, true));
+        layers.push(await this.text('Media Tracker', 29, MINT, 103, 37, 400, true));
       }
       const handle = `@${preview.handle}`;
       if (preview.name !== handle) {
-        layers.push(await this.text(font, handle, 38, MINT, left, y + 98, 918));
+        layers.push(await this.text(handle, 38, MINT, left, y + 98, 918));
       }
-      layers.push(await this.text(font, preview.counts, 39, INK, MARGIN, y + 176, 1096));
+      layers.push(await this.text(preview.counts, 39, INK, MARGIN, y + 176, 1096));
       for (const [index, input] of visibleCovers.entries()) {
         layers.push({ input, left: MARGIN + index * 159, top: 365 });
       }
@@ -126,7 +121,10 @@ export class PreviewRenderer {
     const card = sharp(rgb, { raw: { width: WIDTH, height: HEIGHT, channels: 3 } });
     const palettes = preview === null ? [24] : [256, 96, 48, 16, 4];
     for (const colors of palettes) {
-      const png = await card.clone().png({ palette: true, colors, dither: 0 }).toBuffer();
+      const png = await card
+        .clone()
+        .png({ palette: true, colors, dither: 0, compressionLevel: 9, adaptiveFiltering: true })
+        .toBuffer();
       if (png.length <= MAX_PREVIEW_BYTES) return png;
     }
     throw new Error('Public preview exceeds the PNG size limit');
@@ -147,7 +145,6 @@ export class PreviewRenderer {
   }
 
   private async text(
-    fontfile: string,
     value: string,
     size: number,
     color: string,
@@ -158,26 +155,13 @@ export class PreviewRenderer {
   ): Promise<OverlayOptions> {
     const font = `${FONT_FAMILY}, ${size}`;
     const text = `<span foreground="${color}" weight="${bold ? 'bold' : 'medium'}">${escapeHtml(value.replace(/\s+/g, ' '))}</span>`;
-    const { data, info } = await sharp({ text: { text, font, fontfile, rgba: true, dpi: 72 } })
+    const { data, info } = await sharp({
+      text: { text, font, fontfile: FONT_FILE, rgba: true, dpi: 72 },
+    })
       .png()
       .toBuffer({ resolveWithObject: true });
     const input =
       info.width > maxWidth ? await sharp(data).resize({ width: maxWidth }).png().toBuffer() : data;
     return { input, top, left };
-  }
-
-  private fontFile(): Promise<string> {
-    this.font ??= this.writeFont().catch((error: unknown) => {
-      this.font = undefined;
-      throw error;
-    });
-    return this.font;
-  }
-
-  private async writeFont(): Promise<string> {
-    await mkdir(this.dataDir, { recursive: true });
-    const file = join(this.dataDir, 'host-grotesk-preview.woff2');
-    await writeFile(file, siteAsset(FONT_ASSET)!.body);
-    return file;
   }
 }

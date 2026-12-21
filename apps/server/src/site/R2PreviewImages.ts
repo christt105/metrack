@@ -18,6 +18,14 @@ export class R2PreviewImages implements PreviewImageSource {
     private readonly renders: PublicRenderCache,
   ) {}
 
+  async publishedVersion(handle: string): Promise<string | undefined> {
+    const found = await this.renders.lookup(handle, PREVIEW_RECIPE_KEY);
+    if (!found?.enabled || !found.cached) return undefined;
+    const { digest } = JSON.parse(found.cached.body) as PreviewRecipe;
+    const object = await this.bucket.head(key(found.userId));
+    return object?.customMetadata?.digest === digest ? object.etag : undefined;
+  }
+
   async read(found: PublicRenderLookup): Promise<PreviewImage | undefined> {
     if (!found.cached) return undefined;
     const { digest } = JSON.parse(found.cached.body) as PreviewRecipe;

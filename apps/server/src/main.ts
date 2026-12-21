@@ -428,11 +428,7 @@ const app = buildApp({
     sources: siteSources,
     publicUrl: config.publicUrl,
     trustForwardedHeaders: true,
-    previewImages: new LocalPreviewImages(
-      new PreviewRenderer(config.dataDir),
-      imageStore,
-      fetchForServer,
-    ),
+    previewImages: new LocalPreviewImages(new PreviewRenderer(), imageStore, fetchForServer),
     contactEmail: config.contactEmail,
   },
   wrapped: new WrappedService(siteSources, scope, null),

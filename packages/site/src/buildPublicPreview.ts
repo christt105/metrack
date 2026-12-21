@@ -25,7 +25,7 @@ export function profileShare(
   library: Library,
   origin: string,
   path: string,
-  image: boolean,
+  imageVersion?: string,
 ): ShareCard {
   const name = nameOf(library);
   const description =
@@ -42,7 +42,10 @@ export function profileShare(
     siteName: 'Media Tracker',
     description,
     url: `${origin}${path}`,
-    image: image ? `${origin}${previewPath(library.handle)}` : null,
+    image:
+      imageVersion === undefined
+        ? null
+        : `${origin}${previewPath(library.handle)}?v=${encodeURIComponent(imageVersion)}`,
     width: PREVIEW_WIDTH,
     height: PREVIEW_HEIGHT,
     alt:

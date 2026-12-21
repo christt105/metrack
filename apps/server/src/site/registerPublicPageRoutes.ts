@@ -47,7 +47,7 @@ import { UncachedPublicRenders } from './UncachedPublicRenders.js';
 import { robotsResponse } from './robotsResponse.js';
 import { siteOrigin } from './siteOrigin.js';
 import type { PreviewImageSource } from './PreviewImageSource.js';
-import { PREVIEW_RECIPE_KEY } from './hashPreviewRecipe.js';
+import { PREVIEW_RECIPE_KEY, PREVIEW_STYLE_VERSION, previewRecipe } from './hashPreviewRecipe.js';
 import { DEFAULT_PREVIEW_PNG } from './DEFAULT_PREVIEW_PNG.js';
 
 export interface PublicPageDeps {
@@ -75,6 +75,7 @@ const JSON_TYPE = 'application/json; charset=utf-8';
 const PUBLISHED_IMAGES = 'published-images';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const STAND_IN = 'public, max-age=3600';
+const GENERIC_PREVIEW_VERSION = `generic-${PREVIEW_STYLE_VERSION}`;
 const PREVIEW_CACHE = 'public, max-age=0, must-revalidate';
 const GENERIC_PREVIEW = Uint8Array.from(atob(DEFAULT_PREVIEW_PNG), (char) => char.charCodeAt(0));
 const MAX_STORED_CHARS = 1_000_000;
@@ -140,9 +141,10 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     cacheKey: string,
     contentType: string,
     produce: (found: PublicRenderLookup, handle: string) => Promise<string | null>,
+    variant = '',
   ): Promise<Response> => {
     const handle = context.req.param('handle') ?? '';
-    const found = await renders.lookup(handle, cacheKey);
+    const found = await renders.lookup(handle, cacheKey, variant);
     if (!found?.enabled) return notFound(context);
     const tagOf = (renderedAt: number | null): string | undefined =>
       found.version === null || found.build === null || renderedAt === null
@@ -151,7 +153,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
             found.userId,
             found.version,
             renderedAt,
-            `${cacheKey}#${found.language}@${found.build}`,
+            `${cacheKey}#${found.language}@${found.build}${variant}`,
           );
     if (found.cached) {
       const etag = tagOf(found.cached.renderedAt);
@@ -162,7 +164,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     }
     const body = await produce(found, handle);
     if (body === null) return notFound(context);
-    const renderedAt = await keep(found, cacheKey, contentType, body);
+    const renderedAt = await keep(found, cacheKey, contentType, body, variant);
     return publicResponse(body, contentType, 'no-cache', 200, tagOf(renderedAt));
   };
 
@@ -171,9 +173,15 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     cacheKey: string,
     contentType: string,
     render: (library: Library, userId: number) => string | Promise<string | null> | null,
+    variant = '',
   ): Promise<Response> =>
-    answer(context, cacheKey, contentType, async (found, handle) =>
-      render(await libraryOf(found.userId, handle, found.language), found.userId),
+    answer(
+      context,
+      cacheKey,
+      contentType,
+      async (found, handle) =>
+        render(await libraryOf(found.userId, handle, found.language), found.userId),
+      variant,
     );
 
   const keep = async (
@@ -181,6 +189,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
     cacheKey: string,
     contentType: string,
     body: string,
+    variant = '',
   ): Promise<number | null> => {
     if (found.version === null || body.length > MAX_STORED_CHARS) return null;
     try {
@@ -191,6 +200,7 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
         found.version,
         contentType,
         body,
+        variant,
       );
     } catch {
       return null;
@@ -207,18 +217,28 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
         userId: number,
       ) => string | null | Promise<string | null>,
     ) =>
-    (context: Context): Promise<Response> => {
+    async (context: Context): Promise<Response> => {
       const origin = siteOrigin(context.req.raw, deps.publicUrl, deps.trustForwardedHeaders);
+      const previews = deps.previewImages;
+      const cloudVersion = previews?.publishedVersion
+        ? ((await previews
+            .publishedVersion(context.req.param('handle') ?? '')
+            .catch(() => undefined)) ?? GENERIC_PREVIEW_VERSION)
+        : undefined;
       return cached(
         context,
         `${typeof key === 'function' ? key() : key}@${origin}`,
         HTML,
-        (library, userId) =>
-          render(
+        async (library, userId) => {
+          const version =
+            cloudVersion ?? (previews && (await previewRecipe(publicPreview(library))).digest);
+          return render(
             library,
-            profileShare(library, origin, path(library.handle), deps.previewImages !== undefined),
+            profileShare(library, origin, path(library.handle), version),
             userId,
-          ),
+          );
+        },
+        cloudVersion === undefined ? '' : `.${cloudVersion}`,
       );
     };
   const home = accountPage('home', homePath, renderHome);

@@ -1,3 +1,4 @@
+import { PREVIEW_STYLE_VERSION } from '../site/hashPreviewRecipe.js';
 import type { PreviewRenderJob } from '../site/PreviewRenderJob.js';
 import { bytesBody } from '../api/bytesBody.js';
 import type {
@@ -108,7 +109,10 @@ export class CloudClient {
   }
 
   publicPreview(handle: string): Promise<PreviewRenderJob | null> {
-    return this.request('GET', `/public-previews/${encodeURIComponent(handle)}`);
+    return this.request(
+      'GET',
+      `/public-previews/${encodeURIComponent(handle)}?style=${PREVIEW_STYLE_VERSION}`,
+    );
   }
 
   async publishPublicPreview(
@@ -116,7 +120,7 @@ export class CloudClient {
     job: PreviewRenderJob,
     png: Uint8Array,
   ): Promise<void> {
-    const query = new URLSearchParams({ digest: job.digest });
+    const query = new URLSearchParams({ digest: job.digest, style: String(PREVIEW_STYLE_VERSION) });
     if (job.replaces !== null) query.set('replaces', job.replaces);
     await this.send(
       'PUT',

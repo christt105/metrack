@@ -50,13 +50,16 @@ test('serves the advertised account preview image without signing in', async ({
 }) => {
   const crawler = { 'user-agent': 'TelegramBot (like TwitterBot)' };
   await page.goto(profile);
-  const href = `${baseURL}${profile}preview.png`;
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', href);
+  const image = page.locator('meta[property="og:image"]');
+  const href = new URL((await image.getAttribute('content'))!);
+  expect(href.origin).toBe(baseURL);
+  expect(href.pathname).toBe(`${profile}preview.png`);
+  expect(href.searchParams.get('v')).toMatch(/^(generic-\d+|[a-f0-9]{64})$/);
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
     'content',
     'summary_large_image',
   );
-  const png = await page.request.get(href, { headers: crawler });
+  const png = await page.request.get(href.href, { headers: crawler });
   expect(png.status()).toBe(200);
   expect(png.headers()['content-type']).toBe('image/png');
   const bytes = await png.body();

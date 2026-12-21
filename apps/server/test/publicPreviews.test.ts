@@ -1,7 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Miniflare } from 'miniflare';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -9,6 +6,7 @@ import { hashSecret } from '../src/auth/hashSecret.js';
 import { CloudClient } from '../src/connector/CloudClient.js';
 import { PublicPreviewRefresh } from '../src/connector/PublicPreviewRefresh.js';
 import { fetchPreviewArtwork } from '../src/site/fetchPreviewArtwork.js';
+import { PREVIEW_STYLE_VERSION } from '../src/site/hashPreviewRecipe.js';
 import { PreviewRenderer } from '../src/site/PreviewRenderer.js';
 import type { PreviewRenderJob } from '../src/site/PreviewRenderJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
@@ -37,14 +35,12 @@ const CRAWLERS = [
 let miniflare: Miniflare;
 let db: Awaited<ReturnType<Miniflare['getD1Database']>>;
 let env: WorkerEnv;
-let tmp: string;
 const edge = vi.fn();
 const worker = createWorkerHandler(edge);
 const request = (path: string, init?: RequestInit): Promise<Response> =>
   Promise.resolve(worker.fetch(new Request(ROOT + path, init), env, {} as never));
 
 beforeAll(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'metrack-previews-'));
   miniflare = localMiniflare({ d1: 'metrack-previews', r2: true });
   db = await miniflare.getD1Database('DB');
   await applyD1Migrations(db);
@@ -78,7 +74,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await miniflare?.dispose();
-  await rm(tmp, { recursive: true, force: true });
 });
 
 describe('account sharing on the Worker', () => {
@@ -95,7 +90,9 @@ describe('account sharing on the Worker', () => {
       expect(html).toContain('<meta property="og:description" content="Hola Películas y series">');
       expect(html).toContain(`<meta property="og:url" content="${canonical}">`);
       expect(html).toContain(`<link rel="canonical" href="${canonical}">`);
-      expect(html).toContain(`<meta property="og:image" content="${CANONICAL}${CARD}">`);
+      expect(html).toContain(
+        `<meta property="og:image" content="${CANONICAL}${CARD}?v=generic-2">`,
+      );
       expect(html).toContain('<meta property="og:image:width" content="1200">');
       expect(html).toContain('<meta property="og:image:height" content="630">');
       expect(html).toContain(
@@ -127,8 +124,9 @@ describe('account sharing on the Worker', () => {
     expect(await (await request(CONNECTOR, { headers: AUTH })).json()).toEqual(['test']);
     expect((await request(`${CONNECTOR}/hidden`, { headers: AUTH })).status).toBe(404);
 
+    expect(await (await request(`${CONNECTOR}/test`, { headers: AUTH })).json()).toBeNull();
     const job = (await (
-      await request(`${CONNECTOR}/test`, { headers: AUTH })
+      await request(`${CONNECTOR}/test?style=${PREVIEW_STYLE_VERSION}`, { headers: AUTH })
     ).json()) as PreviewRenderJob;
     expect(job.preview).toMatchObject({
       name: 'Ana & Cris',
@@ -138,7 +136,11 @@ describe('account sharing on the Worker', () => {
     });
     expect(job.replaces).toBeNull();
 
-    const font = new PreviewRenderer(tmp);
+    const pendingPage = await request(PAGE);
+    expect(await pendingPage.text()).toContain(`${CARD}?v=generic-2`);
+    const pendingPageTag = pendingPage.headers.get('etag')!;
+
+    const font = new PreviewRenderer();
     const render = vi.fn(font.render.bind(font));
     const cloud = new CloudClient(ROOT, TOKEN, (input, init) =>
       request(new URL(String(input)).pathname + new URL(String(input)).search, init),
@@ -151,13 +153,25 @@ describe('account sharing on the Worker', () => {
     await refresh.run();
     expect(render).toHaveBeenCalledOnce();
 
+    const publishedPage = await request(PAGE, { headers: { 'if-none-match': pendingPageTag } });
+    expect(publishedPage.status).toBe(200);
+    const firstVersion = (await publishedPage.text()).match(/preview\.png\?v=([a-f0-9]+)"/)?.[1];
+    expect(firstVersion).toMatch(/^[a-f0-9]+$/);
+    expect(
+      (await request(PAGE, { headers: { 'if-none-match': publishedPage.headers.get('etag')! } }))
+        .status,
+    ).toBe(304);
     const output = (await render.mock.results[0]!.value) as Buffer;
-    for (const agent of CRAWLERS) {
-      const returned = await request(CARD, { headers: { 'User-Agent': agent } });
-      expect(returned.status).toBe(200);
-      expect(returned.headers.get('content-type')).toBe('image/png');
-      expect(Buffer.from(await returned.arrayBuffer())).toEqual(output);
-    }
+    await Promise.all(
+      CRAWLERS.map(async (agent) => {
+        const returned = await request(`${CARD}?v=${firstVersion}`, {
+          headers: { 'User-Agent': agent },
+        });
+        expect(returned.status).toBe(200);
+        expect(returned.headers.get('content-type')).toBe('image/png');
+        expect(Buffer.from(await returned.arrayBuffer())).toEqual(output);
+      }),
+    );
     const card = await request(CARD);
     const etag = card.headers.get('etag')!;
     expect(etag).toMatch(/^"[^"]+"$/);
@@ -169,7 +183,7 @@ describe('account sharing on the Worker', () => {
     expect(edge).not.toHaveBeenCalled();
 
     const publish = (query: string, body: Uint8Array<ArrayBuffer>) =>
-      request(`${CONNECTOR}/test?${query}`, {
+      request(`${CONNECTOR}/test?style=${PREVIEW_STYLE_VERSION}&${query}`, {
         method: 'PUT',
         headers: { ...AUTH, 'Content-Type': 'image/png' },
         body,
@@ -188,6 +202,7 @@ describe('account sharing on the Worker', () => {
     const home = await (await request(PAGE)).text();
     expect(home).toContain('<meta property="og:title" content="@test · Media Tracker">');
     expect(home).toContain("@test's movies, series and games on Media Tracker.");
+    expect(home).toContain(`${CARD}?v=generic-2`);
     expect(
       (await request(CARD, { headers: { 'if-none-match': etag } })).headers.get('cache-control'),
     ).toBe('no-store');
@@ -195,7 +210,15 @@ describe('account sharing on the Worker', () => {
     await refresh.run();
     expect(logger.error).not.toHaveBeenCalled();
     expect(render).toHaveBeenCalledTimes(2);
-    expect((await request(CARD)).headers.get('etag')).not.toBe(etag);
+    const updatedPage = await (await request(PAGE)).text();
+    const latestVersion = updatedPage.match(/preview\.png\?v=([a-f0-9]+)"/)?.[1];
+    expect(latestVersion).toMatch(/^[a-f0-9]+$/);
+    expect(latestVersion).not.toBe(firstVersion);
+    const latest = await request(`${CARD}?v=${latestVersion}`);
+    const older = await request(`${CARD}?v=${firstVersion}`);
+    expect(latest.headers.get('etag')).not.toBe(etag);
+    expect(older.headers.get('etag')).toBe(latest.headers.get('etag'));
+    expect(Buffer.from(await older.arrayBuffer())).toEqual(Buffer.from(await latest.arrayBuffer()));
     expect((await publish(`digest=${job.digest}`, new Uint8Array(output))).status).toBe(409);
 
     await db.prepare('UPDATE user_setting SET public_page = 0 WHERE user_id = 1').run();
@@ -205,7 +228,7 @@ describe('account sharing on the Worker', () => {
     expect((await request(PAGE)).status).toBe(404);
     expect((await request('/u/unknown/preview.png')).status).toBe(404);
     expect(await (await request(CONNECTOR, { headers: AUTH })).json()).toEqual([]);
-  });
+  }, 15_000);
 });
 
 describe('preview artwork on the connector', () => {
