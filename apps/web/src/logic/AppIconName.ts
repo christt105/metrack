@@ -4,6 +4,8 @@ export type AppIconName =
   | 'next'
   | 'add'
   | 'following'
+  | 'community'
+  | 'person'
   | 'inbox'
   | 'settings'
   | 'logout'

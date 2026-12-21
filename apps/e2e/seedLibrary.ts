@@ -7,6 +7,7 @@ import {
 import type { Repositories } from '../server/src/storage/repositories/Repositories.js';
 import type { UserScope } from '../server/src/users/UserScope.js';
 import { FAKE_SERIES_TMDB_ID } from '../server/src/providers/fakeTmdbFixtures.js';
+import { NO_SETTINGS } from '../server/src/users/NO_SETTINGS.js';
 import { OWNER_ID } from '../server/src/users/OWNER_ID.js';
 import {
   EDIT_MOVIE,
@@ -20,10 +21,11 @@ import {
   PUBLIC_MOVIE,
   PUBLIC_REVIEW,
   writeUser,
+  communityViewer,
 } from './fixtures.js';
 
 export async function seedLibrary(
-  { movies, series, seasons, videogames, seasonEpisodes, users, profiles }: Repositories,
+  { movies, series, seasons, videogames, seasonEpisodes, users, profiles, settings }: Repositories,
   scope: UserScope,
   projects: string[],
 ): Promise<void> {
@@ -82,6 +84,8 @@ export async function seedLibrary(
   for (const project of projects) {
     for (const retry of [0, 1]) {
       const user = await users.create({ name: writeUser(project, retry), email: null });
+      const viewer = await users.create({ name: communityViewer(project, retry), email: null });
+      await settings.save(viewer.id, { ...NO_SETTINGS, jellyfinUser: 'community-viewer' });
       await scope.run(user.id, async () => {
         await movies.create({ ...emptyMovie(), title: EDIT_MOVIE });
         await videogames.create({ ...emptyVideogame(), title: GAME });

@@ -57,6 +57,7 @@ export const es: SiteMessages = {
     tmdbNotice: TMDB_NOTICE,
   },
   home: {
+    followInApp: 'Seguir en metrack',
     emptyLibrary: 'Esta biblioteca está vacía.',
     noneCompleted: 'Aún no hay elementos completados.',
     unknownYear: 'No recuerdo cuándo',

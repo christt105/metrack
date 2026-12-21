@@ -41,6 +41,7 @@ export interface SiteMessages {
     tmdbNotice: string;
   };
   home: {
+    followInApp: string;
     emptyLibrary: string;
     noneCompleted: string;
     unknownYear: string;

@@ -20,6 +20,8 @@ export const privacyEn = (email: string | null, tmdbLogo: string): string => {
 </ul>
 <p>The information about each title (name, synopsis, cast, release dates, standard covers) comes from public providers and sits in a catalog shared by everyone; it is not personal data. If you switch your public page on, your library, ratings and public reviews are visible at <code>/u/&lt;handle&gt;/</code> to anyone with the address, and that page is off until you turn it on.</p>
 
+<p>When your public page is on, other signed-in users of this instance can follow you without approval. They can see your name, handle and public avatar, along with activity on published titles for the last 60 days, including episodes watched, titles finished and reviews published, grouped by calendar day. They can see whether you follow them. Switching your public page off hides you and your activity from the community. The people you follow and your retained activity are included in your export. Follow relationships and activity are erased when your account is deleted.</p>
+
 <h2>Where</h2>
 <p>metrack runs on Cloudflare. A Cloudflare Worker serves the website and the API, your data sits in a Cloudflare D1 database, and the images you upload sit in a Cloudflare R2 bucket.</p>
 <p>The person who operates metrack also runs a small program at home, next to their own Jellyfin and Jellystat servers, to keep your tracking in step with what you played there. It only works for accounts that have a Jellyfin account name set. It reads which titles and episodes you played and when, compares them with your tracking, and sends only the resulting changes (watched status and dates) to metrack. The operator may also keep daily copies of the database and the images at home, see below.</p>

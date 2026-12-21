@@ -15,3 +15,7 @@ export const ORDERED_REVIEW = 'Una temporada redonda.';
 export function writeUser(project: string, retry: number): string {
   return `Prueba de edición ${project} ${retry + 1}`;
 }
+
+export function communityViewer(project: string, retry: number): string {
+  return `Persona de prueba ${project} ${retry + 1}`;
+}

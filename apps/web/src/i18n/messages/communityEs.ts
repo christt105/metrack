@@ -1,0 +1,30 @@
+import type { communityEn } from './communityEn';
+
+export const communityEs: typeof communityEn = {
+  people: 'Personas',
+  follow: 'Seguir',
+  unfollow: 'Dejar de seguir',
+  followsYou: 'Te sigue',
+  publicPage: 'Abrir página pública',
+  privateActivity: 'Tus amigos no ven tu actividad mientras tu página pública esté apagada.',
+  feedEmpty: 'No hay actividad de las personas que sigues en este periodo.',
+  profileEmpty: 'No hay actividad en este periodo.',
+  peopleEmpty: 'Todavía no hay otras personas con página pública.',
+  older: 'Cargar actividad anterior',
+  today: 'Hoy',
+  yesterday: 'Ayer',
+  range: (first, last) => `${first} a ${last}`,
+  episodes: (count, season) =>
+    `${count} ${count === 1 ? 'episodio' : 'episodios'} de la T${season}`,
+  watched: (episodes, title) => `vio ${episodes}${title ? ` de ${title}` : ''}`,
+  finished: (kind, title, season) => {
+    if (season !== null) return `terminó la temporada ${season}${title ? ` de ${title}` : ''}`;
+    const verb = kind === 'movie' ? 'vio' : kind === 'book' ? 'leyó' : 'terminó';
+    return `${verb} ${title}`;
+  },
+  reviewed: (kind, title, season) => {
+    if (season !== null) return `reseñó la temporada ${season}${title ? ` de ${title}` : ''}`;
+    if (title) return `reseñó ${title}`;
+    return kind === 'movie' || kind === 'series' ? 'la reseñó' : 'lo reseñó';
+  },
+};

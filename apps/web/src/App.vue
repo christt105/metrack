@@ -46,10 +46,22 @@ async function signOut(): Promise<void> {
   <a class="skip-link" href="#content">{{ messages.shell.skip }}</a>
   <header v-if="!bare" class="nav" :class="{ focused }">
     <div class="nav__wrap">
-      <RouterLink to="/" class="brand" :aria-label="messages.appName">
-        <span class="mark" aria-hidden="true"></span>
-        <span class="brand__word">{{ messages.appName }}</span>
-      </RouterLink>
+      <div class="brand-group">
+        <RouterLink to="/" class="brand" :aria-label="messages.appName">
+          <span class="mark" aria-hidden="true"></span>
+          <span class="brand__word">{{ messages.appName }}</span>
+        </RouterLink>
+        <RouterLink
+          v-if="signedIn && navItems.length === 7"
+          to="/settings"
+          class="icon-link mobile-settings"
+          :aria-label="messages.nav.settings"
+          :title="messages.nav.settings"
+          :aria-current="route.name === 'settings' ? 'page' : undefined"
+        >
+          <AppIcon name="settings" />
+        </RouterLink>
+      </div>
       <nav v-if="signedIn" class="nav__links" :aria-label="messages.shell.mainNav">
         <RouterLink
           v-for="item in navItems"
@@ -99,7 +111,7 @@ async function signOut(): Promise<void> {
   <nav
     v-if="signedIn && !bare"
     class="tabbar"
-    :class="{ focused }"
+    :class="{ focused, 'seven-tabs': navItems.length === 7 }"
     :aria-label="messages.shell.mainNav"
   >
     <RouterLink
@@ -107,6 +119,7 @@ async function signOut(): Promise<void> {
       :key="item.to"
       :to="item.to"
       class="tab"
+      :class="{ 'settings-tab': item.label === 'settings' }"
       :aria-current="isCurrent(item.routes) ? 'page' : undefined"
     >
       <AppIcon :name="item.icon" />
@@ -150,6 +163,12 @@ async function signOut(): Promise<void> {
   height: var(--nav);
   margin: 0 auto;
   padding: 0 var(--gut);
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
 }
 
 .brand {
@@ -266,8 +285,23 @@ async function signOut(): Promise<void> {
   margin-right: var(--s-4);
 }
 
-.tabbar {
+.tabbar,
+.mobile-settings {
   display: none;
+}
+
+@media (min-width: 760px) and (max-width: 1023px) {
+  .nav__wrap {
+    gap: var(--s-2);
+  }
+
+  .nav__link {
+    padding-inline: var(--s-2);
+  }
+
+  .account__name {
+    display: none;
+  }
 }
 
 @media (max-width: 759px) {
@@ -330,6 +364,26 @@ async function signOut(): Promise<void> {
 
   .focused {
     display: none;
+  }
+}
+
+@media (max-width: 479px) {
+  .mobile-settings {
+    display: inline-flex;
+  }
+
+  .mobile-settings[aria-current='page'] {
+    color: var(--primary);
+  }
+
+  .seven-tabs .settings-tab {
+    display: none;
+  }
+
+  .tab span {
+    text-align: center;
+    white-space: normal;
+    line-height: 1.1;
   }
 }
 </style>
