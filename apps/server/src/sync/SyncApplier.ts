@@ -127,10 +127,9 @@ export class SyncApplier {
         result.seriesUpdated += 1;
       }
       const episodeGroup = (await series.get(seriesId))?.entryTmdbEpisodeGroup ?? null;
-      let seasonAdded = false;
+      const newSeasons = new Map<SeasonChange, number>();
       for (const season of change.seasons) {
         if (season.seasonId === null) {
-          seasonAdded = true;
           const input = {
             ...emptySeason(),
             ...seasonFields(season),
@@ -143,7 +142,7 @@ export class SyncApplier {
               season.watchedEpisodes ?? (season.status === 'completed' ? season.episodeCount : 0),
           };
           const added = await seasons.create(input, this.activity.entry(undefined, input, now));
-          if (season.completes) pending.push({ type: 'season', id: added.id });
+          newSeasons.set(season, added.id);
           result.seasonsCreated += 1;
         }
       }
@@ -160,7 +159,10 @@ export class SyncApplier {
       const expectedWatches =
         writesWatches || change.watchVersion !== undefined ? { seriesId, version } : undefined;
       for (const season of change.seasons) {
-        if (season.seasonId === null) continue;
+        if (season.seasonId === null) {
+          if (season.completes) pending.push({ type: 'season', id: newSeasons.get(season)! });
+          continue;
+        }
         const stored = await seasons.get(season.seasonId);
         await this.updateSeason(season.seasonId, season, stored, now, expectedWatches);
         if (season.completes && !stored?.pendingReview)
@@ -170,7 +172,7 @@ export class SyncApplier {
       if (change.unmatched) {
         await this.targets.episodeWatches.setUnmatched(seriesId, change.unmatched);
       }
-      if (seasonAdded && !created.some((r) => r.type === 'series' && r.id === seriesId)) {
+      if (newSeasons.size > 0 && !created.some((r) => r.type === 'series' && r.id === seriesId)) {
         if (((await series.get(seriesId))?.tmdbId ?? null) !== null) {
           created.push({ type: 'series', id: seriesId });
         }
