@@ -1,3 +1,5 @@
+import type { EpisodeActivityRecording } from '../../community/EpisodeActivityRecording.js';
+import { activityWrites } from '../mapping/activityWrites.js';
 import type { EpisodeWatches, SeasonEntryUpdate, UnmatchedEpisode } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { episodeWatchesFromRow } from '../mapping/episodeWatchesFromRow.js';
@@ -74,8 +76,17 @@ export class D1EpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
+    activity?: readonly EpisodeActivityRecording[],
   ): Promise<void> {
-    await this.replace(this.scope.userId(), seriesId, watched, seasons, skipped, activityAt);
+    await this.replace(
+      this.scope.userId(),
+      seriesId,
+      watched,
+      seasons,
+      skipped,
+      activityAt,
+      activity,
+    );
   }
 
   async listForSeries(seriesId: number): Promise<StoredEpisodeWatches[]> {
@@ -94,6 +105,7 @@ export class D1EpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
+    activity?: readonly EpisodeActivityRecording[],
   ): Promise<void> {
     await this.db.batch([
       skipped === undefined
@@ -112,6 +124,11 @@ export class D1EpisodeWatchRepository implements EpisodeWatchRepository {
           ]),
       ...seasons.map((update) =>
         statement(this.db, UPDATE_TRACKING_SQL, seasonEntryUpdateParams(userId, update)),
+      ),
+      ...(activity ?? []).flatMap((recording) =>
+        activityWrites(userId, 'season', recording.seasonId, recording).map(({ sql, params }) =>
+          statement(this.db, sql, params),
+        ),
       ),
     ]);
   }

@@ -34,6 +34,7 @@ const DEFAULT_PROFILE: Record<string, number> = {
   'owner GET connector sync-state': 20,
   'owner GET /api/account': 5,
   'owner GET /api/settings': 10,
+  'GET /api/community/feed': 10,
   'owner PATCH title': 15,
 };
 
@@ -201,6 +202,28 @@ async function main(): Promise<void> {
       .bind(USER_ID)
       .run();
 
+    await raw.batch([
+      raw.prepare(`WITH RECURSIVE ids(id) AS (SELECT 100 UNION ALL SELECT id + 1 FROM ids WHERE id < 109)
+        INSERT INTO user (id, name, created_at, handle)
+        SELECT id, 'Community ' || id, datetime('now'), 'community-' || id FROM ids`),
+      raw.prepare(
+        'INSERT INTO user_setting (user_id, public_page) SELECT id, 1 FROM user WHERE id BETWEEN 100 AND 109',
+      ),
+      raw
+        .prepare(
+          `INSERT INTO follow (follower_id, followee_id, created_at)
+        SELECT ?, id, datetime('now') FROM user WHERE id BETWEEN 100 AND 109
+        UNION ALL SELECT id, ?, datetime('now') FROM user WHERE id BETWEEN 100 AND 109`,
+        )
+        .bind(USER_ID, USER_ID),
+      raw.prepare(`INSERT INTO movie_entry (user_id, movie_id)
+        SELECT u.id, m.id FROM user u CROSS JOIN (SELECT id FROM movie ORDER BY id LIMIT 100) m
+        WHERE u.id BETWEEN 100 AND 109`),
+      raw.prepare(`INSERT INTO activity (user_id, kind, collection, item_id, day, updated_at)
+        SELECT user_id, 'finished', 'movie', movie_id, date('now', printf('-%d days', (movie_id + user_id) % 60)),
+          datetime('now') FROM movie_entry WHERE user_id BETWEEN 100 AND 109`),
+    ]);
+
     const meter: Counters = { read: 0, written: 0, queries: 0 };
     const app = createWorkerApp({
       DB: meterOf(raw, meter),
@@ -239,6 +262,13 @@ async function main(): Promise<void> {
       { name: 'public index.json', method: 'GET', path: '/u/bulk/index.json', owner: false },
       { name: 'public feed.xml', method: 'GET', path: '/u/bulk/feed.xml', owner: false },
       { name: 'public image', method: 'GET', path: `/u/bulk/images/${hash}`, owner: false },
+      {
+        name: 'GET /api/community/feed',
+        method: 'GET',
+        path: '/api/community/feed',
+        owner: true,
+        session: true,
+      },
       { name: 'owner GET /api/media', method: 'GET', path: '/api/media', owner: true },
       {
         name: 'owner GET media status',

@@ -1,3 +1,5 @@
+import type { ActivityRecording } from '../../community/ActivityRecording.js';
+import { activityWrites } from '../mapping/activityWrites.js';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
@@ -41,7 +43,7 @@ import {
  * `overrides` and win over the catalog when reading.
  */
 export class SqliteTableRepository<T extends { id: number }> implements MediaEntityRepository<T> {
-  private readonly table: string;
+  private readonly table: MediaTableSpec<T>['table'];
   protected readonly entryTable: string;
   protected readonly key: string;
   private readonly entryColumns: ReadonlySet<string>;
@@ -57,7 +59,7 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     this.entryColumns = new Set(spec.entryColumns);
   }
 
-  async create(input: Omit<T, 'id'>): Promise<T> {
+  async create(input: Omit<T, 'id'>, activity?: ActivityRecording): Promise<T> {
     const { catalog, entry } = this.split(this.spec.toRow(input));
     const userId = this.scope.userId();
     const id = this.atomically(() => {
@@ -66,6 +68,9 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
         this.insertCatalogRow(ownedCatalog(this.spec, catalog, userId));
       const { sql, params } = insertEntry(this.spec, entry, userId, catalogId);
       this.db.prepare(sql).run(...params);
+      for (const { sql, params } of activityWrites(userId, this.table, catalogId, activity)) {
+        this.db.prepare(sql).run(...params);
+      }
       return catalogId;
     });
     return this.require(id);
@@ -112,7 +117,7 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     if (changed.length > 0 && !options.allowSharedCatalog && this.sharedWithOthers(id)) {
       throw new SharedCatalogError(this.table, changed);
     }
-    this.write(id, next, nextOverrides, row);
+    this.write(id, next, nextOverrides, row, options.activity);
     return this.require(id);
   }
 
@@ -211,6 +216,9 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
           .run(userId, id).changes,
       );
       if (removed === 0) return false;
+      this.db
+        .prepare('DELETE FROM activity WHERE user_id = ? AND collection = ? AND item_id = ?')
+        .run(userId, this.table, id);
       for (const sql of this.spec.relatedDeletes) this.db.prepare(sql).run(userId, id);
       const left = this.db
         .prepare(`SELECT 1 FROM ${this.entryTable} WHERE ${this.key} = ? LIMIT 1`)
@@ -302,6 +310,7 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     values: { catalog: RowValues; entry: RowValues },
     overrides: Record<string, unknown>,
     before: Row,
+    activity?: ActivityRecording,
   ): void {
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
@@ -322,6 +331,9 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
            WHERE user_id = ? AND ${this.key} = ?`,
         )
         .run(...Object.values(entry), JSON.stringify(overrides), userId, id);
+      for (const { sql, params } of activityWrites(userId, this.table, id, activity)) {
+        this.db.prepare(sql).run(...params);
+      }
     });
   }
 

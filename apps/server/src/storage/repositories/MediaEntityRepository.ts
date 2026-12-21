@@ -1,3 +1,4 @@
+import type { ActivityRecording } from '../../community/ActivityRecording.js';
 import type { EntityRepository } from './EntityRepository.js';
 import type { CatalogUpdateOptions } from './CatalogUpdateOptions.js';
 import type { UpdateOptions } from './UpdateOptions.js';
@@ -11,6 +12,7 @@ import type { UpdateOptions } from './UpdateOptions.js';
  * nobody has it.
  */
 export interface MediaEntityRepository<T extends { id: number }> extends EntityRepository<T> {
+  create(input: Omit<T, 'id'>, activity?: ActivityRecording): Promise<T>;
   update(id: number, patch: Partial<Omit<T, 'id'>>, options?: UpdateOptions): Promise<T>;
   /** The user's entities among these ids, ordered by id; ids the user does not have are left out. */
   getMany(ids: readonly number[]): Promise<T[]>;

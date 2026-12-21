@@ -11,6 +11,8 @@ import { SessionService } from './auth/SessionService.js';
 import { AsyncUserScope } from './users/AsyncUserScope.js';
 import { seedOwnerSettings } from './users/seedOwnerSettings.js';
 import { UserJobContext } from './users/UserJobContext.js';
+import { pruneCommunityActivity } from './community/pruneCommunityActivity.js';
+import { CommunityService } from './community/CommunityService.js';
 import { createEditServices } from './api/createEditServices.js';
 import { IgdbImageProvider } from './artwork/IgdbImageProvider.js';
 import { SteamGridDbImageProvider } from './artwork/SteamGridDbImageProvider.js';
@@ -242,6 +244,7 @@ const syncServices =
             series,
             seasons,
             unlinked,
+            seasonEpisodes: repositories.seasonEpisodes,
             episodeWatches: repositories.episodeWatches,
           },
           tmdb && { client: tmdb, metadata: metadataCache },
@@ -347,6 +350,7 @@ const connector = new ConnectorService({
     series,
     seasons,
     unlinked,
+    seasonEpisodes: repositories.seasonEpisodes,
     episodeWatches: repositories.episodeWatches,
   }),
   versions: contentVersions,
@@ -397,6 +401,7 @@ const app = buildApp({
   syncQueues,
   connector,
   contentVersions,
+  community: new CommunityService(repositories.community),
   account: {
     exporter: new AccountExporter({ ...repositories, images: imageStore }),
     serverZip: true,
@@ -438,6 +443,7 @@ const app = buildApp({
 const shutdown = async (): Promise<void> => {
   scheduler.stop();
   accountScheduler.stop();
+  clearInterval(activityCleanupTimer);
   seasonCacheScheduler.stop();
   runtimeScheduler?.stop();
   seasonCatalogScheduler?.stop();
@@ -461,6 +467,9 @@ if (config.backup.enabled) {
 }
 releaseScheduler?.start();
 accountScheduler.start();
+const pruneActivity = () => void pruneCommunityActivity(repositories.community, logger);
+pruneActivity();
+const activityCleanupTimer = setInterval(pruneActivity, 60 * 60 * 1000).unref();
 seasonCacheScheduler.start();
 runtimeScheduler?.start();
 seasonCatalogScheduler?.start();

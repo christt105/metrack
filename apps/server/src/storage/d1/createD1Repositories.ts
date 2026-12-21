@@ -1,3 +1,4 @@
+import { D1ActivityRepository } from './D1ActivityRepository.js';
 import type { UserScope } from '../../users/UserScope.js';
 import type { Repositories } from '../repositories/Repositories.js';
 import type { D1Database } from './D1Database.js';
@@ -36,6 +37,7 @@ import { D1VideogameRepository } from './D1VideogameRepository.js';
 /** Every repository over one D1 database. Personal data is read and written as the user in scope. */
 export function createD1Repositories(db: D1Database, scope: UserScope): Repositories {
   return {
+    community: new D1ActivityRepository(db),
     movies: new D1MovieRepository(db, scope),
     series: new D1SeriesRepository(db, scope),
     seasons: new D1SeasonRepository(db, scope),

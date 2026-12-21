@@ -9,6 +9,7 @@ import {
   type Season,
   type SeasonEntryUpdate,
 } from '@metrack/domain';
+import { ActivityRecorder } from '../community/ActivityRecorder.js';
 import { driftOf } from './driftOf.js';
 import type { SeasonCacheDrift } from './SeasonCacheDrift.js';
 import type { SeriesWatchState } from './SeriesWatchState.js';
@@ -20,6 +21,7 @@ import type { SeriesWatchTrackerDeps } from './SeriesWatchTrackerDeps.js';
  * known are computed again from them (`deriveSeriesTracking`) and written in the same atomic step as the watches.
  */
 export class SeriesWatchTracker {
+  private readonly activity = new ActivityRecorder();
   private readonly now: () => Date;
 
   constructor(private readonly deps: SeriesWatchTrackerDeps) {
@@ -42,6 +44,11 @@ export class SeriesWatchTracker {
         .map((catalog) => [catalog.seasonId, catalog.episodes]),
     );
     return {
+      placement: seasons.map((season) => ({
+        id: season.id,
+        number: season.number,
+        episodes: known.get(season.id) ?? catalogs.get(season.id) ?? [],
+      })),
       seasons: seasons.flatMap((season) => {
         const episodes = known.get(season.id) ?? catalogs.get(season.id);
         if (!episodes || episodes.length === 0) return [];
@@ -105,7 +112,20 @@ export class SeriesWatchTracker {
     const skipChanged =
       JSON.stringify([...state.skipped].sort()) !== JSON.stringify([...skipped].sort());
     if (changed || skipChanged || updates.length > 0) {
-      await this.deps.watches.set(seriesId, next.watches, updates, skipped, now.toISOString());
+      const activity = this.activity.watches(base, next.watches, state.placement, now);
+      const tracking = new Map(state.seasons.map((season) => [season.seasonId, season.tracking]));
+      for (const { seasonId, tracking: after } of updates) {
+        const recording = this.activity.entry(tracking.get(seasonId), after, now);
+        if (recording.changes.length) activity.push({ seasonId, ...recording });
+      }
+      await this.deps.watches.set(
+        seriesId,
+        next.watches,
+        updates,
+        skipped,
+        now.toISOString(),
+        activity,
+      );
     }
     return { watches: next.watches, skipped, updates };
   }

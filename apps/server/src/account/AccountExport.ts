@@ -12,6 +12,8 @@ import type {
   UserSettings,
   Videogame,
 } from '@metrack/domain';
+import type { ExportedFollow } from '../storage/repositories/ExportedFollow.js';
+import type { StoredActivity } from '../storage/repositories/StoredActivity.js';
 import type { PlaytimeSnapshot } from '../storage/repositories/PlaytimeSnapshot.js';
 import type { ExportedEpisodeWatches } from './ExportedEpisodeWatches.js';
 
@@ -56,4 +58,6 @@ export interface AccountExport {
   unlinkedTitles: UnlinkedTitle[];
   releaseAlerts: ReleaseAlert[];
   images: ExportedImage[];
+  follows: ExportedFollow[];
+  activity: StoredActivity[];
 }

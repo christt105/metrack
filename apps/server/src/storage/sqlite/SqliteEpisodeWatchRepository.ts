@@ -1,3 +1,5 @@
+import type { EpisodeActivityRecording } from '../../community/EpisodeActivityRecording.js';
+import { activityWrites } from '../mapping/activityWrites.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { EpisodeWatches, SeasonEntryUpdate, UnmatchedEpisode } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
@@ -58,8 +60,17 @@ export class SqliteEpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
+    activity?: readonly EpisodeActivityRecording[],
   ): Promise<void> {
-    await this.replace(this.scope.userId(), seriesId, watched, seasons, skipped, activityAt);
+    await this.replace(
+      this.scope.userId(),
+      seriesId,
+      watched,
+      seasons,
+      skipped,
+      activityAt,
+      activity,
+    );
   }
 
   async listForSeries(seriesId: number): Promise<StoredEpisodeWatches[]> {
@@ -76,6 +87,7 @@ export class SqliteEpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
+    activity?: readonly EpisodeActivityRecording[],
   ): Promise<void> {
     const own = !this.db.isTransaction;
     if (own) this.db.exec('BEGIN');
@@ -97,6 +109,16 @@ export class SqliteEpisodeWatchRepository implements EpisodeWatchRepository {
       }
       for (const update of seasons) {
         this.db.prepare(UPDATE_TRACKING_SQL).run(...seasonEntryUpdateParams(userId, update));
+      }
+      for (const recording of activity ?? []) {
+        for (const { sql, params } of activityWrites(
+          userId,
+          'season',
+          recording.seasonId,
+          recording,
+        )) {
+          this.db.prepare(sql).run(...params);
+        }
       }
       if (own) this.db.exec('COMMIT');
     } catch (error) {

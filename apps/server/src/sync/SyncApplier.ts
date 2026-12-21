@@ -11,6 +11,7 @@ import {
   type SyncApplyResult,
   type SyncPlan,
 } from '@metrack/domain';
+import { ActivityRecorder } from '../community/ActivityRecorder.js';
 import { emptyMovie, emptySeason, emptySeries } from '../media/emptyEntities.js';
 import { mergeMovieViewings } from './mergeMovieViewings.js';
 import { SharedCatalogError } from '../storage/SharedCatalogError.js';
@@ -29,6 +30,8 @@ export const SYNC_SOURCE = 'jellyfin';
  * value, and the season title, air date and episode count the library has become this user's overrides.
  */
 export class SyncApplier {
+  private readonly activity = new ActivityRecorder();
+
   constructor(
     private readonly transactions: TransactionRunner,
     private readonly targets: SyncTargets,
@@ -58,6 +61,7 @@ export class SyncApplier {
     pending: ReviewSubject[],
   ): Promise<void> {
     const { movies, series, seasons, unlinked } = this.targets;
+    const now = this.now();
     for (const change of plan.movies) {
       const tracking = {
         status: 'completed' as const,
@@ -66,23 +70,27 @@ export class SyncApplier {
         pendingReview: true,
       };
       if (change.movieId === null) {
-        const movie = await movies.create({
+        const input = {
           ...emptyMovie(),
           ...tracking,
           rewatches: viewingsFromDates(change.rewatches),
           tmdbId: change.tmdbId,
           jellyfinId: change.jellyfinId,
           title: change.title,
-        });
+        };
+        const movie = await movies.create(input, this.activity.entry(undefined, input, now));
         created.push({ type: 'movie', id: movie.id });
         pending.push({ type: 'movie', id: movie.id });
         result.moviesCreated += 1;
       } else {
         const stored = await movies.get(change.movieId);
-        await movies.update(change.movieId, {
+        const patch = {
           ...tracking,
           rewatches: mergeMovieViewings(stored?.rewatches ?? [], change.rewatches),
           jellyfinId: change.jellyfinId,
+        };
+        await movies.update(change.movieId, patch, {
+          activity: this.activity.entry(stored, { ...stored, ...patch }, now),
         });
         if (!stored?.pendingReview) pending.push({ type: 'movie', id: change.movieId });
         result.moviesUpdated += 1;
@@ -108,7 +116,7 @@ export class SyncApplier {
       for (const season of change.seasons) {
         if (season.seasonId === null) {
           seasonAdded = true;
-          const added = await seasons.create({
+          const input = {
             ...emptySeason(),
             ...seasonFields(season),
             seriesId,
@@ -118,20 +126,20 @@ export class SyncApplier {
             wantsRewatch: season.wantsRewatch ?? false,
             watchedCount:
               season.watchedEpisodes ?? (season.status === 'completed' ? season.episodeCount : 0),
-          });
+          };
+          const added = await seasons.create(input, this.activity.entry(undefined, input, now));
           if (season.completes) pending.push({ type: 'season', id: added.id });
           result.seasonsCreated += 1;
         } else {
-          const wasPending = season.completes
-            ? ((await seasons.get(season.seasonId))?.pendingReview ?? false)
-            : true;
-          await this.updateSeason(season.seasonId, season);
-          if (!wasPending) pending.push({ type: 'season', id: season.seasonId });
+          const stored = await seasons.get(season.seasonId);
+          await this.updateSeason(season.seasonId, season, stored, now);
+          if (season.completes && !stored?.pendingReview)
+            pending.push({ type: 'season', id: season.seasonId });
           result.seasonsUpdated += 1;
         }
       }
       if (change.watches || change.skipped) {
-        await this.mergeWatches(seriesId, change.watches ?? {}, change.skipped);
+        await this.mergeWatches(seriesId, change.watches ?? {}, change.skipped, now);
       }
       if (change.unmatched) {
         await this.targets.episodeWatches.setUnmatched(seriesId, change.unmatched);
@@ -168,23 +176,39 @@ export class SyncApplier {
     seriesId: number,
     incoming: EpisodeWatches,
     skipped: readonly string[] | undefined,
+    now: Date,
   ): Promise<void> {
     const watches = this.targets.episodeWatches;
     const stored = await watches.get(seriesId);
     const merged = { ...stored, ...normalizeEpisodeWatches(incoming) };
     const skipChanged = skipped !== undefined;
     if (stored === undefined || skipChanged || !sameEpisodeWatches(stored, merged)) {
-      await watches.set(
-        seriesId,
-        merged,
-        [],
-        skipChanged ? skipped : undefined,
-        this.now().toISOString(),
-      );
+      const activity =
+        Object.keys(incoming).length === 0
+          ? []
+          : await this.watchActivity(seriesId, stored ?? {}, merged, now);
+      await watches.set(seriesId, merged, [], skipped, now.toISOString(), activity);
     }
   }
 
-  private async personalExtras(id: number, change: SeasonChange): Promise<Partial<Season>> {
+  private async watchActivity(
+    seriesId: number,
+    before: EpisodeWatches,
+    after: EpisodeWatches,
+    now: Date,
+  ) {
+    const seasons = await this.targets.seasons.listBySeries(seriesId);
+    const catalogs = (await this.targets.seasonEpisodes?.listForSeries(seriesId)) ?? [];
+    const episodes = new Map(catalogs.map((catalog) => [catalog.seasonId, catalog.episodes]));
+    return this.activity.watches(
+      before,
+      after,
+      seasons.map((season) => ({ ...season, episodes: episodes.get(season.id) ?? [] })),
+      now,
+    );
+  }
+
+  private personalExtras(stored: Season | undefined, change: SeasonChange): Partial<Season> {
     const extras: Partial<Season> = change.completes ? { pendingReview: true } : {};
     if (change.rewatches) extras.rewatches = readViewings(change.rewatches);
     if (change.wantsRewatch !== undefined) extras.wantsRewatch = change.wantsRewatch;
@@ -193,27 +217,39 @@ export class SyncApplier {
     if (change.watchedEpisodes !== undefined) {
       extras.watchedCount = change.watchedEpisodes;
     } else if (change.status === 'completed') {
-      const stored = await this.targets.seasons.get(id);
       extras.watchedCount = Math.max(stored?.watchedCount ?? 0, change.episodeCount);
     }
     return extras;
   }
 
-  private async updateSeason(id: number, change: SeasonChange) {
+  private async updateSeason(
+    id: number,
+    change: SeasonChange,
+    stored: Season | undefined,
+    now: Date,
+  ) {
     const { seasons } = this.targets;
-    const review = await this.personalExtras(id, change);
+    const review = this.personalExtras(stored, change);
+    const activity = this.activity.entry(
+      stored,
+      { ...stored, ...seasonFields(change), ...review },
+      now,
+    );
     try {
-      await seasons.update(id, { ...seasonFields(change), ...review });
+      await seasons.update(id, { ...seasonFields(change), ...review }, { activity });
     } catch (error) {
       if (!(error instanceof SharedCatalogError)) throw error;
-      const stored = await seasons.get(id);
-      await seasons.update(id, {
-        jellyfinId: change.jellyfinSeasonId,
-        status: change.status,
-        startedAt: change.startedAt,
-        finishedAt: change.finishedAt,
-        ...review,
-      });
+      await seasons.update(
+        id,
+        {
+          jellyfinId: change.jellyfinSeasonId,
+          status: change.status,
+          startedAt: change.startedAt,
+          finishedAt: change.finishedAt,
+          ...review,
+        },
+        { activity },
+      );
       const metadata = {
         title: change.title,
         firstAirDate: change.firstAirDate,

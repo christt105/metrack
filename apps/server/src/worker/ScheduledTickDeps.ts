@@ -1,3 +1,4 @@
+import type { ActivityRepository } from '../storage/repositories/ActivityRepository.js';
 import type { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
 import type { AccountDeletionService } from '../account/AccountDeletionService.js';
 import type { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
@@ -13,6 +14,7 @@ import type { ReviewReminderJob } from '../review-alerts/ReviewReminderJob.js';
 
 export interface ScheduledTickDeps {
   accounts: AccountDeletionService;
+  community?: ActivityRepository;
   connectorWatch?: ConnectorSilenceWatch;
   reviewReminders?: ReviewReminderJob;
   runtimes?: MovieRuntimeBackfill;

@@ -1,3 +1,5 @@
+import type { ActivityRecording } from '../../community/ActivityRecording.js';
+import { activityWrites } from '../mapping/activityWrites.js';
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
@@ -42,7 +44,7 @@ import { execute, queryAll, queryFirst, statement } from './d1Query.js';
  * writes that touch the catalog and the entry together go through `batch`, which D1 runs atomically.
  */
 export class D1TableRepository<T extends { id: number }> implements MediaEntityRepository<T> {
-  private readonly table: string;
+  private readonly table: MediaTableSpec<T>['table'];
   private readonly entryTable: string;
   private readonly key: string;
   private readonly entryColumns: ReadonlySet<string>;
@@ -58,20 +60,25 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     this.entryColumns = new Set(spec.entryColumns);
   }
 
-  async create(input: Omit<T, 'id'>): Promise<T> {
+  async create(input: Omit<T, 'id'>, activity?: ActivityRecording): Promise<T> {
     const { catalog, entry } = this.split(this.spec.toRow(input));
     const userId = this.scope.userId();
     const existing = await this.findCatalogRow(catalog);
     const { sql, params } = insertEntry(this.spec, entry, userId, existing);
+    const recording = activityWrites(userId, this.table, existing, activity).map((write) =>
+      statement(this.db, write.sql, write.params),
+    );
     let id: number;
     if (existing !== undefined) {
-      await execute(this.db, sql, ...params);
+      if (recording.length === 0) await execute(this.db, sql, ...params);
+      else await this.db.batch([statement(this.db, sql, params), ...recording]);
       id = existing;
     } else {
       const insert = insertCatalog(this.spec, ownedCatalog(this.spec, catalog, userId));
       const [inserted] = await this.db.batch([
         statement(this.db, insert.sql, insert.params),
         statement(this.db, sql, params),
+        ...recording,
       ]);
       id = Number(inserted?.meta.last_row_id);
     }
@@ -120,7 +127,7 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     if (changed.length > 0 && !options.allowSharedCatalog && (await this.sharedWithOthers(id))) {
       throw new SharedCatalogError(this.table, changed);
     }
-    await this.write(id, next, nextOverrides, row);
+    await this.write(id, next, nextOverrides, row, options.activity);
     return this.require(id);
   }
 
@@ -231,6 +238,11 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
         userId,
         id,
       ]),
+      statement(
+        this.db,
+        'DELETE FROM activity WHERE user_id = ? AND collection = ? AND item_id = ?',
+        [userId, this.table, id],
+      ),
       ...this.spec.relatedDeletes.map((sql) => statement(this.db, sql, [userId, id])),
       statement(
         this.db,
@@ -335,6 +347,7 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     values: { catalog: RowValues; entry: RowValues },
     overrides: Record<string, unknown>,
     before: Row,
+    activity?: ActivityRecording,
   ): Promise<void> {
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
@@ -357,6 +370,9 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
         `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?
            WHERE user_id = ? AND ${this.key} = ?`,
         [...Object.values(entry), JSON.stringify(overrides), userId, id],
+      ),
+      ...activityWrites(userId, this.table, id, activity).map(({ sql, params }) =>
+        statement(this.db, sql, params),
       ),
     ]);
   }

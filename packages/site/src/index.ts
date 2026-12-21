@@ -41,3 +41,4 @@ export type { SiteAsset } from './SiteAsset.js';
 export type { EpisodeWatchesOfSeries } from './EpisodeWatchesOfSeries.js';
 export type { SiteInput } from './SiteInput.js';
 export type { SiteProfile } from './SiteProfile.js';
+export { imageSrc } from './imageSrc.js';

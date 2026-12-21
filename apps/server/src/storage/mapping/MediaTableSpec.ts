@@ -1,3 +1,4 @@
+import type { ActivityCollection } from '@metrack/domain';
 import type { Row } from './Row.js';
 import type { RowValues } from './RowValues.js';
 
@@ -9,7 +10,7 @@ import type { RowValues } from './RowValues.js';
  * entry. In an `ownable` table a catalog row without any key belongs to the user who created it.
  */
 export interface MediaTableSpec<T extends { id: number }> {
-  table: string;
+  table: ActivityCollection;
   entryColumns: readonly string[];
   /** Columns on both rows whose personal value starts as a copy of the catalog value. */
   entryDefaultsFromCatalog?: readonly string[];

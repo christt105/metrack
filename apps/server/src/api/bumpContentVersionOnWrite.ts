@@ -17,7 +17,11 @@ export function bumpContentVersionOnWrite(
     await next();
     const method = context.req.method;
     const user = context.get('user');
-    if (context.req.path.startsWith('/api/connector/')) return;
+    if (
+      context.req.path.startsWith('/api/connector/') ||
+      context.req.path.startsWith('/api/community/')
+    )
+      return;
     if (!user || method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return;
     if (context.res.status >= 400) return;
     try {

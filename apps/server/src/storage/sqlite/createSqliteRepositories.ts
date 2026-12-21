@@ -1,3 +1,4 @@
+import { SqliteActivityRepository } from './SqliteActivityRepository.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { UserScope } from '../../users/UserScope.js';
 import { SqliteAccountRepository } from './SqliteAccountRepository.js';
@@ -36,6 +37,7 @@ import { SqliteVideogameRepository } from './SqliteVideogameRepository.js';
 /** Every repository over one SQLite connection. Personal data is read and written as the user in scope. */
 export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Repositories {
   return {
+    community: new SqliteActivityRepository(db),
     movies: new SqliteMovieRepository(db, scope),
     series: new SqliteSeriesRepository(db, scope),
     seasons: new SqliteSeasonRepository(db, scope),

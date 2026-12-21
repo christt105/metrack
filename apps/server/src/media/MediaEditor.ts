@@ -1,6 +1,7 @@
 import {
   addRewatch,
   brokenViewingRule,
+  communityDay,
   readViewings,
   transitionStatus,
   type Collection,
@@ -9,6 +10,7 @@ import {
   type Tracking,
   type Viewing,
 } from '@metrack/domain';
+import { ActivityRecorder } from '../community/ActivityRecorder.js';
 import { ApiError } from '../api/ApiError.js';
 import type { UpdateOptions } from '../storage/repositories/UpdateOptions.js';
 import type { MetadataStateRepository } from '../storage/repositories/MetadataStateRepository.js';
@@ -37,6 +39,8 @@ function same(a: unknown, b: unknown): boolean {
  * hand-edited so a later provider refresh does not overwrite them.
  */
 export class MediaEditor {
+  private readonly activity = new ActivityRecorder();
+
   constructor(
     private readonly kinds: Record<Collection, MediaKind>,
     private readonly states: MetadataStateRepository,
@@ -66,7 +70,10 @@ export class MediaEditor {
     this.validate(values);
     if (Array.isArray(values.rewatches)) values.rewatches = readViewings(values.rewatches);
     await kind.checkReferences?.(values);
-    const created = await kind.repository.create(values);
+    const created = await kind.repository.create(
+      values,
+      this.activity.entry(undefined, values, this.now()),
+    );
     return this.describe(collection, created);
   }
 
@@ -154,7 +161,10 @@ export class MediaEditor {
       if (kind.metadataFields.includes(field) && field in rest) edits[field] = value;
       else others[field] = value;
     }
-    let updated = await kind.repository.update(id, others, options);
+    let updated = await kind.repository.update(id, others, {
+      ...options,
+      activity: this.activity.entry(current, working, this.now()),
+    });
     if (Object.keys(edits).length > 0) updated = await kind.repository.override(id, edits);
     await kind.afterChanges?.(id, changes);
     return this.describe(collection, updated);
@@ -190,7 +200,13 @@ export class MediaEditor {
     }
     return this.describe(
       collection,
-      await kind.repository.update(id, { rewatches: next.rewatches }),
+      await kind.repository.update(
+        id,
+        { rewatches: next.rewatches },
+        {
+          activity: this.activity.entry(current, next, this.now()),
+        },
+      ),
     );
   }
 
@@ -205,7 +221,16 @@ export class MediaEditor {
       throw ApiError.notFound('No rewatch on that date');
     }
     const rewatches = current.rewatches.filter((v) => v.finishedAt !== date);
-    return this.describe(collection, await kind.repository.update(id, { rewatches }));
+    return this.describe(
+      collection,
+      await kind.repository.update(
+        id,
+        { rewatches },
+        {
+          activity: this.activity.entry(current, { ...current, rewatches }, this.now()),
+        },
+      ),
+    );
   }
 
   /** Lets a provider refresh overwrite the field again. */
@@ -278,7 +303,7 @@ export class MediaEditor {
   }
 
   private today(): string {
-    return this.now().toISOString().slice(0, 10);
+    return communityDay(this.now().toISOString());
   }
 
   private validate(values: Record<string, unknown>): void {
