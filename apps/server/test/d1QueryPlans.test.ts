@@ -67,6 +67,15 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.profiles.save(created.id, page);
   await owner.profiles.get(created.id);
   await owner.profiles.findByHandle('third');
+  await owner.community.people(1);
+  await owner.community.person(1, 'third');
+  await owner.community.setFollowing(1, created.id, true, 'now');
+  await owner.community.rows(1, null, '2026-01-01', '2026-01-02');
+  await owner.community.rows(1, created.id, '2026-01-01', '2026-01-02');
+  await owner.community.follows(1);
+  await owner.community.activity(1);
+  await owner.community.setFollowing(1, created.id, false, 'now');
+  await owner.community.prune('2026-01-01');
   await owner.sessions.create({ id: 's', userId: 1, createdAt: 'a', expiresAt: 'b' });
   await owner.sessions.get('s');
   await owner.sessions.deleteExpired('c');
@@ -459,6 +468,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT u\.invite_id, u\.user_id, u\.used_at, x\.name AS user_name FROM invite_use u LEFT JOIN user x ON x\.id = u\.user_id ORDER BY u\.id$/,
     scan: /^SCAN u/,
     why: 'the owner lists who used every invitation',
+  },
+  {
+    sql: /^SELECT u\.id, u\.name, u\.handle, settings\.public_avatar AS avatar, .* ORDER BY u\.name COLLATE NOCASE, u\.id$/,
+    scan: /^SCAN u USING INDEX user_handle$/,
+    why: 'the community people list walks the handle index for profiles that can be shown',
   },
   { sql: /^SELECT \* FROM user ORDER BY id$/, scan: /^SCAN user/, why: 'admin account list' },
   {

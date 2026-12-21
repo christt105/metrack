@@ -26,7 +26,8 @@ export const FOLLOW_EXPORT_SQL =
   'SELECT followee_id, created_at FROM follow WHERE follower_id = ? ORDER BY followee_id';
 export const ACTIVITY_EXPORT_SQL =
   'SELECT * FROM activity WHERE user_id = ? ORDER BY day DESC, updated_at DESC, id DESC';
-export const PRUNE_ACTIVITY_SQL = 'DELETE FROM activity WHERE day < ?';
+export const PRUNE_ACTIVITY_SQL =
+  'DELETE FROM activity WHERE user_id IN (SELECT id FROM user) AND day < ?';
 
 const SERIES_PUBLISHED_SQL = `COALESCE((
   SELECT MAX(1 - e.pending_review) FROM season c JOIN season_entry e ON e.season_id = c.id
