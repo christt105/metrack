@@ -5,6 +5,7 @@ import {
   type SyncApplyResult,
   type SyncPlan,
 } from '@metrack/domain';
+import { EntryWriteConflict } from '../storage/EntryWriteConflict.js';
 import type { ReviewSubject } from '../storage/repositories/ReviewSubject.js';
 import type { LibrarySource } from './LibrarySource.js';
 import type { PlaybackSource } from './PlaybackSource.js';
@@ -62,13 +63,24 @@ export class SyncService {
   }
 
   async apply(): Promise<{ plan: SyncPlan; result: SyncApplyResult }> {
-    const plan = await this.report();
-    const { result, created, pending } = await this.applier.apply(plan);
+    const { plan, outcome } = await this.applyCurrentPlan();
+    const { result, created, pending } = outcome;
     const refresh = this.options.refreshCreated;
     if (refresh) {
       for (const ref of created) await refresh(ref).catch(() => undefined);
     }
     if (pending.length > 0) await this.options.notifyPending?.(pending).catch(() => undefined);
     return { plan, result };
+  }
+
+  private async applyCurrentPlan() {
+    for (let attempt = 0; ; attempt += 1) {
+      const plan = await this.report();
+      try {
+        return { plan, outcome: await this.applier.apply(plan) };
+      } catch (error) {
+        if (!(error instanceof EntryWriteConflict) || attempt === 2) throw error;
+      }
+    }
   }
 }

@@ -19,6 +19,7 @@ import { emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities
 import { MediaEditor } from '../src/media/MediaEditor.js';
 import { SeasonEpisodesService } from '../src/seasons/SeasonEpisodesService.js';
 import { MemoryContentVersions } from '../src/site/MemoryContentVersions.js';
+import { EntryWriteConflict } from '../src/storage/EntryWriteConflict.js';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
 import { SequentialTransactionRunner } from '../src/storage/SequentialTransactionRunner.js';
 import { SyncApplier } from '../src/sync/SyncApplier.js';
@@ -258,7 +259,7 @@ describe.each(createBackends())('$name community', (backend) => {
     });
   });
 
-  it('records planned TMDB positions for a new Jellyfin series before any catalog exists', async () => {
+  it('keeps the first sync in the feed when a manual mark is made before the catalog arrives', async () => {
     const episodes = Array.from({ length: 8 }, (_, index) => ({
       number: index + 1,
       tmdbId: 100 + index,
@@ -326,13 +327,53 @@ describe.each(createBackends())('$name community', (backend) => {
       repos,
       now,
     );
+    await follow();
     await scope.run(2, async () => {
       await applier.apply(plan);
       const [series] = await repos.series.list();
+      const [season] = await repos.seasons.listBySeries(series!.id);
       expect(await repos.seasonEpisodes.listForSeries(series!.id)).toEqual([]);
       expect(Object.keys((await repos.episodeWatches.get(series!.id)) ?? {})).toHaveLength(6);
+      expect((await feed()).entries).toMatchObject([
+        {
+          title: 'New series',
+          actions: [{ kind: 'episodes', range: [1, 6], episodeCount: 6 }],
+        },
+      ]);
+      const entry = await repos.episodeWatches.getEntry(series!.id);
+      const activity = await repos.community.activity(2);
+      const change = plan.series[0]!;
+      clock = new Date(`${TODAY}T11:00:00Z`);
+      await applier.apply({
+        ...plan,
+        series: [{ ...change, seriesId: series!.id, seasons: [] }],
+      });
+      expect(await repos.episodeWatches.getEntry(series!.id)).toEqual(entry);
+      expect(await repos.community.activity(2)).toEqual(activity);
+
+      const service = episodesService();
+      await service.update(season!.id, { op: 'mark', keys: ['s1e7'], date: TODAY });
+      expect(Object.keys((await repos.episodeWatches.get(series!.id)) ?? {})).toHaveLength(7);
+      expect((await feed()).entries).toMatchObject([
+        { actions: [{ kind: 'episodes', range: [1, 7], episodeCount: 7 }] },
+      ]);
+
+      await repos.seasonEpisodes.put({
+        seasonId: season!.id,
+        source: 'tmdb',
+        fetchedAt: NOW.toISOString(),
+        episodes: episodes.map((episode) => ({
+          ...episode,
+          title: null,
+          runtime: null,
+          overview: null,
+          stillPath: null,
+        })),
+        complete: true,
+      });
+      await service.update(season!.id, { op: 'unmark', keys: ['106'] });
+      expect((await repos.episodeWatches.getEntry(series!.id))?.positions).toEqual({});
     });
-    await follow();
     expect((await feed()).entries).toMatchObject([
       {
         title: 'New series',
@@ -340,6 +381,122 @@ describe.each(createBackends())('$name community', (backend) => {
       },
     ]);
   });
+
+  it.each(['sync', 'manual', 'sync tracking'] as const)(
+    'keeps the feed and library in step when a %s write races another episode write',
+    async (heldWrite) => {
+      await follow();
+      await scope.run(2, async () => {
+        const season = await addSeason();
+        const plan: SyncPlan = {
+          movies: [],
+          unlinked: [],
+          warnings: [],
+          ignoredPlays: 0,
+          unmatchedTitles: [],
+          series: [
+            {
+              seriesId: season.seriesId,
+              jellyfinId: 'show',
+              tmdbId: null,
+              tvdbId: null,
+              title: 'Severance',
+              year: null,
+              seasons: [
+                {
+                  seasonId: season.id,
+                  matchedBy: 'number',
+                  jellyfinSeasonId: 'show-s1',
+                  number: 1,
+                  tmdbSeasonNumber: null,
+                  title: null,
+                  firstAirDate: null,
+                  episodeCount: 6,
+                  status: 'in_progress',
+                  startedAt: '2026-12-20',
+                  finishedAt: null,
+                  completes: false,
+                  missingRating: false,
+                  watchedEpisodes: 1,
+                },
+              ],
+              watches: { s1e1: [{ startedAt: null, finishedAt: '2026-12-20' }] },
+              watchVersion: null,
+            },
+          ],
+        };
+        const applier = new SyncApplier(new SequentialTransactionRunner(), repos, now);
+        const service = episodesService();
+        const mark = () => service.update(season.id, { op: 'mark', keys: ['s1e2'], date: TODAY });
+        const sync = () => applier.apply(plan);
+        const write = heldWrite === 'manual' ? mark : sync;
+        const otherWrite = heldWrite === 'manual' ? sync : mark;
+        let waiting: Promise<() => void>;
+        if (db instanceof D1Harness) {
+          const paused = new PausingD1(db.db);
+          const delayed = createD1Repositories(paused, scope);
+          waiting = paused.holdNextBatch();
+          if (heldWrite === 'sync tracking') {
+            vi.spyOn(repos.seasons, 'update').mockImplementationOnce((...args) =>
+              delayed.seasons.update(...args),
+            );
+          } else {
+            vi.spyOn(repos.episodeWatches, 'set').mockImplementationOnce((...args) =>
+              delayed.episodeWatches.set(...args),
+            );
+          }
+        } else if (heldWrite === 'sync tracking') {
+          const update = repos.seasons.update.bind(repos.seasons);
+          waiting = new Promise((reached) => {
+            vi.spyOn(repos.seasons, 'update').mockImplementationOnce(async (...args) => {
+              await new Promise<void>(reached);
+              return update(...args);
+            });
+          });
+        } else {
+          const set = repos.episodeWatches.set.bind(repos.episodeWatches);
+          waiting = new Promise((reached) => {
+            vi.spyOn(repos.episodeWatches, 'set').mockImplementationOnce(async (...args) => {
+              await new Promise<void>(reached);
+              return set(...args);
+            });
+          });
+        }
+        const first = write();
+        const resume = await waiting;
+        try {
+          await otherWrite();
+        } finally {
+          resume();
+        }
+        if (heldWrite !== 'manual') {
+          await expect(first).rejects.toBeInstanceOf(EntryWriteConflict);
+          if (heldWrite === 'sync') {
+            expect((await feed()).entries).toMatchObject([
+              { day: TODAY, actions: [{ kind: 'episodes', range: [2, 2] }] },
+            ]);
+          } else {
+            expect(await repos.seasons.get(season.id)).toMatchObject({ watchedCount: 2 });
+          }
+          const entry = await repos.episodeWatches.getEntry(season.seriesId);
+          plan.series[0]!.watchVersion = entry!.version;
+          plan.series[0]!.seasons[0]!.watchedEpisodes = 2;
+          await applier.apply(plan);
+        } else {
+          await first;
+        }
+        expect(await repos.episodeWatches.get(season.seriesId)).toMatchObject({
+          s1e1: [{ finishedAt: '2026-12-20' }],
+          s1e2: [{ finishedAt: TODAY }],
+        });
+        expect(await repos.seasons.get(season.id)).toMatchObject({ watchedCount: 2 });
+        expect((await feed()).entries).toMatchObject([
+          { day: TODAY, actions: [{ kind: 'episodes', range: [2, 2] }] },
+          { day: '2026-12-20', actions: [{ kind: 'episodes', range: [1, 1] }] },
+        ]);
+      });
+    },
+  );
 
   it('retries overlapping movie edits and records only the final finish date', async () => {
     await follow();

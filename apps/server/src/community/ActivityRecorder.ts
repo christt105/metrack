@@ -26,8 +26,12 @@ export class ActivityRecorder {
     after: EpisodeWatches,
     seasons: readonly { id: number; number: number; episodes: readonly Episode[] }[],
     now: Date,
-    positions: readonly PlannedEpisodePosition[] = [],
-  ): EpisodeActivityRecording[] {
+    stored: Readonly<Record<string, EpisodePlacement>>,
+    planned: readonly PlannedEpisodePosition[] = [],
+  ): {
+    activity: EpisodeActivityRecording[];
+    positions?: Record<string, EpisodePlacement>;
+  } {
     const placement = new Map<string, EpisodePlacement>();
     for (const season of seasons) {
       for (const episode of season.episodes) {
@@ -38,9 +42,16 @@ export class ActivityRecorder {
     }
     const byNumber = new Map(seasons.map((season) => [season.number, season.id]));
     const ids = new Set(byNumber.values());
-    for (const { key, season, seasonId, number } of positions) {
+    const fallback = new Map(Object.entries(stored));
+    for (const { key, season, seasonId, number } of planned) {
       const id = seasonId === undefined ? byNumber.get(season) : seasonId;
-      if (id !== undefined && ids.has(id)) placement.set(key, { seasonId: id, number });
+      if (id !== undefined) fallback.set(key, { seasonId: id, number });
+    }
+    const positions: Record<string, EpisodePlacement> = {};
+    for (const [key, position] of fallback) {
+      if (placement.has(key) || !ids.has(position.seasonId)) continue;
+      placement.set(key, position);
+      if (Object.hasOwn(after, key)) positions[key] = position;
     }
     for (const key of [...Object.keys(before), ...Object.keys(after)]) {
       if (placement.has(key)) continue;
@@ -51,9 +62,13 @@ export class ActivityRecorder {
     }
     const updatedAt = now.toISOString();
     const changes = activityFromWatches(before, after, placement, communityDay(updatedAt));
-    return seasons.flatMap(({ id }) => {
+    const activity = seasons.flatMap(({ id }) => {
       const entries = changes.filter((change) => change.itemId === id);
       return entries.length ? [{ seasonId: id, changes: entries, updatedAt }] : [];
     });
+    return {
+      activity,
+      ...(JSON.stringify(positions) === JSON.stringify(stored) ? {} : { positions }),
+    };
   }
 }

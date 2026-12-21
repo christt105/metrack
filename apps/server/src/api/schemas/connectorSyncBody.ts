@@ -86,6 +86,7 @@ const series = {
     title: text,
     seasons: { type: 'array', items: season },
     watches: { type: 'object' },
+    watchVersion: { type: ['integer', 'null'], minimum: 0 },
     episodePositions: {
       type: 'array',
       items: {

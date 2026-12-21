@@ -1,5 +1,5 @@
-import type { EpisodeActivityRecording } from '../../community/EpisodeActivityRecording.js';
 import type { EpisodeWatches, SeasonEntryUpdate, UnmatchedEpisode } from '@metrack/domain';
+import type { EpisodeWatchWriteOptions } from './EpisodeWatchWriteOptions.js';
 import type { StoredEpisodeWatches } from './StoredEpisodeWatches.js';
 
 /** What users watched of each series, keyed by episode, one row per series and user. */
@@ -24,7 +24,7 @@ export interface EpisodeWatchRepository {
     seasons?: readonly SeasonEntryUpdate[],
     skipped?: readonly string[],
     activityAt?: string,
-    activity?: readonly EpisodeActivityRecording[],
+    options?: EpisodeWatchWriteOptions,
   ): Promise<void>;
   /** Replaces the unmatched episodes of the user in scope for the series, creating the row when it has none. */
   setUnmatched(seriesId: number, unmatched: readonly UnmatchedEpisode[]): Promise<void>;
@@ -38,6 +38,6 @@ export interface EpisodeWatchRepository {
     seasons?: readonly SeasonEntryUpdate[],
     skipped?: readonly string[],
     activityAt?: string,
-    activity?: readonly EpisodeActivityRecording[],
+    options?: EpisodeWatchWriteOptions,
   ): Promise<void>;
 }

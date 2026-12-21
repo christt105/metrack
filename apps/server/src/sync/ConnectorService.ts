@@ -35,6 +35,7 @@ import { CATCH_UP_LIMITS } from './CATCH_UP_LIMITS.js';
 import type { CatchUpBatch } from './CatchUpBatch.js';
 import { assertPlanOwned } from './assertPlanOwned.js';
 import type { ConnectorServiceDeps } from './ConnectorServiceDeps.js';
+import { EntryWriteConflict } from '../storage/EntryWriteConflict.js';
 import type { SyncApplyOutcome } from './SyncApplyOutcome.js';
 import { loadPlanTitles } from './loadPlanTitles.js';
 import { loadSyncState } from './loadSyncState.js';
@@ -83,6 +84,12 @@ export class ConnectorService {
       let outcome: SyncApplyOutcome;
       try {
         outcome = await this.deps.applier.apply(plan);
+      } catch (error) {
+        if (!(error instanceof EntryWriteConflict)) throw error;
+        throw ApiError.conflict(
+          'content_changed',
+          'The library changed since the plan was computed, read it again',
+        );
       } finally {
         await this.deps.versions.bump(userId);
       }

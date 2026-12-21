@@ -55,6 +55,7 @@ import { sharedGameParentMigration } from './0052-shared-game-parent.js';
 import { communityMigration } from './0053-community.js';
 
 import { activityRetentionMigration } from './0054-activity-retention.js';
+import { episodeWatchStateMigration } from './0055-episode-watch-state.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -111,4 +112,5 @@ export const migrations: readonly Migration[] = [
   sharedGameParentMigration,
   communityMigration,
   activityRetentionMigration,
+  episodeWatchStateMigration,
 ];

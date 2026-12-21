@@ -1,15 +1,10 @@
-import type { EpisodeActivityRecording } from '../../community/EpisodeActivityRecording.js';
-import { activityWrites } from '../mapping/activityWrites.js';
 import type { EpisodeWatches, SeasonEntryUpdate, UnmatchedEpisode } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { episodeWatchesFromRow } from '../mapping/episodeWatchesFromRow.js';
-import {
-  UPDATE_TRACKING_SQL,
-  UPSERT_UNMATCHED_SQL,
-  UPSERT_WATCHES_KEEP_SKIPPED_SQL,
-  UPSERT_WATCHES_SQL,
-} from '../mapping/episodeWatchesSql.js';
-import { seasonEntryUpdateParams } from '../mapping/seasonEntryUpdateParams.js';
+import { EntryWriteConflict } from '../EntryWriteConflict.js';
+import { episodeWatchWrites } from '../mapping/episodeWatchWrites.js';
+import { UPSERT_UNMATCHED_SQL } from '../mapping/episodeWatchesSql.js';
+import type { EpisodeWatchWriteOptions } from '../repositories/EpisodeWatchWriteOptions.js';
 import type { EpisodeWatchRepository } from '../repositories/EpisodeWatchRepository.js';
 import type { StoredEpisodeWatches } from '../repositories/StoredEpisodeWatches.js';
 import type { D1Database } from './D1Database.js';
@@ -76,7 +71,7 @@ export class D1EpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
-    activity?: readonly EpisodeActivityRecording[],
+    options: EpisodeWatchWriteOptions = {},
   ): Promise<void> {
     await this.replace(
       this.scope.userId(),
@@ -85,7 +80,7 @@ export class D1EpisodeWatchRepository implements EpisodeWatchRepository {
       seasons,
       skipped,
       activityAt,
-      activity,
+      options,
     );
   }
 
@@ -105,31 +100,20 @@ export class D1EpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
-    activity?: readonly EpisodeActivityRecording[],
+    options: EpisodeWatchWriteOptions = {},
   ): Promise<void> {
-    await this.db.batch([
-      skipped === undefined
-        ? statement(this.db, UPSERT_WATCHES_KEEP_SKIPPED_SQL, [
-            userId,
-            seriesId,
-            JSON.stringify(watched),
-            activityAt ?? null,
-          ])
-        : statement(this.db, UPSERT_WATCHES_SQL, [
-            userId,
-            seriesId,
-            JSON.stringify(watched),
-            JSON.stringify(skipped),
-            activityAt ?? null,
-          ]),
-      ...seasons.map((update) =>
-        statement(this.db, UPDATE_TRACKING_SQL, seasonEntryUpdateParams(userId, update)),
-      ),
-      ...(activity ?? []).flatMap((recording) =>
-        activityWrites(userId, 'season', recording.seasonId, recording).map(({ sql, params }) =>
-          statement(this.db, sql, params),
-        ),
-      ),
-    ]);
+    const writes = episodeWatchWrites(
+      userId,
+      seriesId,
+      watched,
+      seasons,
+      skipped,
+      activityAt,
+      options,
+    );
+    const results = await this.db.batch(
+      writes.map(({ sql, params }) => statement(this.db, sql, params)),
+    );
+    if (results.at(-1)?.meta.changes === 0) throw new EntryWriteConflict();
   }
 }

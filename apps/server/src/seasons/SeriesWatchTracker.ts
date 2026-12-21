@@ -37,6 +37,7 @@ export class SeriesWatchTracker {
     known: ReadonlyMap<number, readonly Episode[]> = new Map(),
     entries?: readonly Season[],
   ): Promise<SeriesWatchState> {
+    const entry = await this.deps.watches.getEntry(seriesId);
     const seasons = entries ?? (await this.deps.seasons.listBySeries(seriesId));
     const catalogs = new Map(
       (await this.deps.catalog.listForSeries(seriesId))
@@ -72,8 +73,10 @@ export class SeriesWatchTracker {
           },
         ];
       }),
-      watches: await this.deps.watches.get(seriesId),
-      skipped: await this.deps.watches.getSkipped(seriesId),
+      watches: entry?.watched,
+      version: entry?.version ?? null,
+      positions: entry?.positions ?? {},
+      skipped: entry?.skipped ?? [],
     };
   }
 
@@ -112,20 +115,23 @@ export class SeriesWatchTracker {
     const skipChanged =
       JSON.stringify([...state.skipped].sort()) !== JSON.stringify([...skipped].sort());
     if (changed || skipChanged || updates.length > 0) {
-      const activity = this.activity.watches(base, next.watches, state.placement, now);
+      const { activity, positions } = this.activity.watches(
+        base,
+        next.watches,
+        state.placement,
+        now,
+        state.positions,
+      );
       const tracking = new Map(state.seasons.map((season) => [season.seasonId, season.tracking]));
       for (const { seasonId, tracking: after } of updates) {
         const recording = this.activity.entry(tracking.get(seasonId), after, now);
         if (recording.changes.length) activity.push({ seasonId, ...recording });
       }
-      await this.deps.watches.set(
-        seriesId,
-        next.watches,
-        updates,
-        skipped,
-        now.toISOString(),
+      await this.deps.watches.set(seriesId, next.watches, updates, skipped, now.toISOString(), {
+        expectedVersion: state.version,
         activity,
-      );
+        ...(positions === undefined ? {} : { positions }),
+      });
     }
     return { watches: next.watches, skipped, updates };
   }
@@ -148,7 +154,11 @@ export class SeriesWatchTracker {
       today: this.now().toISOString().slice(0, 10),
       keepUnrecorded: true,
     });
-    if (repair && updates.length > 0) await this.deps.watches.set(seriesId, state.watches, updates);
+    if (repair && updates.length > 0) {
+      await this.deps.watches.set(seriesId, state.watches, updates, undefined, undefined, {
+        expectedVersion: state.version,
+      });
+    }
     return updates.flatMap((update) => {
       const stored = state.seasons.find((season) => season.seasonId === update.seasonId);
       return stored ? [driftOf(seriesId, stored, update)] : [];

@@ -4,6 +4,7 @@ import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import type { SqlStatement } from '../mapping/SqlStatement.js';
 import { EntryWriteConflict } from '../EntryWriteConflict.js';
 import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
@@ -33,7 +34,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
-  unchangedEntry,
+  entryWriteCondition,
   unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
@@ -133,10 +134,12 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
       const before = { ...base, ...overrides };
       const after = { ...base, ...rest, ...nextOverrides };
       const activity = options.recordActivity?.(before, after);
+      const expected = entryWriteCondition(this.spec, row, this.scope.userId(), options);
       try {
-        await this.write(id, next, nextOverrides, row, activity);
+        await this.write(id, next, nextOverrides, row, activity, expected);
       } catch (error) {
-        if (error instanceof EntryWriteConflict && attempt < 2) continue;
+        if (error instanceof EntryWriteConflict && !options.expectedWatches && attempt < 2)
+          continue;
         throw error;
       }
       return this.require(id);
@@ -361,13 +364,13 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     overrides: Record<string, unknown>,
     before: Row,
     activity?: ActivityRecording,
+    expected?: SqlStatement,
   ): Promise<void> {
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
     const changed = changedValues(before, catalog);
-    const expected = activity && unchangedEntry(this.spec, before);
     const guard = expected && {
       sql: `EXISTS (SELECT 1 FROM ${this.entryTable} WHERE user_id = ? AND ${this.key} = ? AND ${expected.sql})`,
       params: [userId, id, ...expected.params],

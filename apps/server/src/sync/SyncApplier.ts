@@ -15,8 +15,10 @@ import {
 import { ActivityRecorder } from '../community/ActivityRecorder.js';
 import { emptyMovie, emptySeason, emptySeries } from '../media/emptyEntities.js';
 import { mergeMovieViewings } from './mergeMovieViewings.js';
+import { EntryWriteConflict } from '../storage/EntryWriteConflict.js';
 import { SharedCatalogError } from '../storage/SharedCatalogError.js';
 import type { ReviewSubject } from '../storage/repositories/ReviewSubject.js';
+import type { StoredEpisodeWatches } from '../storage/repositories/StoredEpisodeWatches.js';
 import type { UpdateOptions } from '../storage/repositories/UpdateOptions.js';
 import type { TransactionRunner } from '../storage/repositories/TransactionRunner.js';
 import type { SyncApplyOutcome } from './SyncApplyOutcome.js';
@@ -101,6 +103,17 @@ export class SyncApplier {
     for (const change of plan.series) {
       const ids = { tmdbId: change.tmdbId, tvdbId: change.tvdbId, jellyfinId: change.jellyfinId };
       let seriesId = change.seriesId;
+      const writesWatches = change.watches !== undefined || change.skipped !== undefined;
+      const storedWatches =
+        seriesId !== null && (writesWatches || change.watchVersion !== undefined)
+          ? await this.targets.episodeWatches.getEntry(seriesId)
+          : undefined;
+      if (
+        change.watchVersion !== undefined &&
+        change.watchVersion !== (storedWatches?.version ?? null)
+      ) {
+        throw new EntryWriteConflict();
+      }
       if (seriesId === null) {
         const added = await series.create({ ...emptySeries(), ...ids, title: change.title });
         seriesId = added.id;
@@ -132,22 +145,27 @@ export class SyncApplier {
           const added = await seasons.create(input, this.activity.entry(undefined, input, now));
           if (season.completes) pending.push({ type: 'season', id: added.id });
           result.seasonsCreated += 1;
-        } else {
-          const stored = await seasons.get(season.seasonId);
-          await this.updateSeason(season.seasonId, season, stored, now);
-          if (season.completes && !stored?.pendingReview)
-            pending.push({ type: 'season', id: season.seasonId });
-          result.seasonsUpdated += 1;
         }
       }
-      if (change.watches || change.skipped) {
-        await this.mergeWatches(
-          seriesId,
-          change.watches ?? {},
-          change.skipped,
-          now,
-          change.episodePositions,
-        );
+      const version = writesWatches
+        ? await this.mergeWatches(
+            seriesId,
+            storedWatches,
+            change.watches ?? {},
+            change.skipped,
+            now,
+            change.episodePositions,
+          )
+        : (storedWatches?.version ?? null);
+      const expectedWatches =
+        writesWatches || change.watchVersion !== undefined ? { seriesId, version } : undefined;
+      for (const season of change.seasons) {
+        if (season.seasonId === null) continue;
+        const stored = await seasons.get(season.seasonId);
+        await this.updateSeason(season.seasonId, season, stored, now, expectedWatches);
+        if (season.completes && !stored?.pendingReview)
+          pending.push({ type: 'season', id: season.seasonId });
+        result.seasonsUpdated += 1;
       }
       if (change.unmatched) {
         await this.targets.episodeWatches.setUnmatched(seriesId, change.unmatched);
@@ -182,22 +200,40 @@ export class SyncApplier {
 
   private async mergeWatches(
     seriesId: number,
+    stored: StoredEpisodeWatches | undefined,
     incoming: EpisodeWatches,
     skipped: readonly string[] | undefined,
     now: Date,
     positions: readonly PlannedEpisodePosition[] = [],
-  ): Promise<void> {
-    const watches = this.targets.episodeWatches;
-    const stored = await watches.get(seriesId);
-    const merged = { ...stored, ...normalizeEpisodeWatches(incoming) };
-    const skipChanged = skipped !== undefined;
-    if (stored === undefined || skipChanged || !sameEpisodeWatches(stored, merged)) {
-      const activity =
-        Object.keys(incoming).length === 0
-          ? []
-          : await this.watchActivity(seriesId, stored ?? {}, merged, now, positions);
-      await watches.set(seriesId, merged, [], skipped, now.toISOString(), activity);
-    }
+  ): Promise<number | null> {
+    const before = stored?.watched ?? {};
+    const version = stored?.version ?? null;
+    const merged = { ...before, ...normalizeEpisodeWatches(incoming) };
+    const changed = !sameEpisodeWatches(before, merged);
+    const skipChanged =
+      skipped !== undefined && JSON.stringify(skipped) !== JSON.stringify(stored?.skipped ?? []);
+    if (!changed && !skipChanged && positions.length === 0) return version;
+    const recording =
+      changed || positions.length > 0
+        ? await this.watchActivity(
+            seriesId,
+            before,
+            merged,
+            now,
+            stored?.positions ?? {},
+            positions,
+          )
+        : undefined;
+    if (!changed && !skipChanged && recording?.positions === undefined) return version;
+    await this.targets.episodeWatches.set(
+      seriesId,
+      merged,
+      [],
+      skipped,
+      changed || skipChanged ? now.toISOString() : undefined,
+      { expectedVersion: version, ...recording },
+    );
+    return (version ?? -1) + 1;
   }
 
   private async watchActivity(
@@ -205,13 +241,11 @@ export class SyncApplier {
     before: EpisodeWatches,
     after: EpisodeWatches,
     now: Date,
+    stored: StoredEpisodeWatches['positions'],
     positions: readonly PlannedEpisodePosition[],
   ) {
     const seasons = await this.targets.seasons.listBySeries(seriesId);
-    const planned = new Set(positions.map(({ key }) => key));
-    const needsCatalog = [...Object.keys(before), ...Object.keys(after)].some(
-      (key) => !key.startsWith('s') && !planned.has(key),
-    );
+    const needsCatalog = Object.keys(after).some((key) => !key.startsWith('s'));
     const catalogs = needsCatalog
       ? ((await this.targets.seasonEpisodes?.listForSeries(seriesId)) ?? [])
       : [];
@@ -221,6 +255,7 @@ export class SyncApplier {
       after,
       seasons.map((season) => ({ ...season, episodes: episodes.get(season.id) ?? [] })),
       now,
+      stored,
       positions,
     );
   }
@@ -244,13 +279,15 @@ export class SyncApplier {
     change: SeasonChange,
     stored: Season | undefined,
     now: Date,
+    expectedWatches: UpdateOptions['expectedWatches'],
   ) {
     const { seasons } = this.targets;
     const review = this.personalExtras(stored, change);
     const recordActivity: NonNullable<UpdateOptions['recordActivity']> = (before, after) =>
       this.activity.entry(before, after, now);
+    const options = { recordActivity, ...(expectedWatches ? { expectedWatches } : {}) };
     try {
-      await seasons.update(id, { ...seasonFields(change), ...review }, { recordActivity });
+      await seasons.update(id, { ...seasonFields(change), ...review }, options);
     } catch (error) {
       if (!(error instanceof SharedCatalogError)) throw error;
       await seasons.update(
@@ -262,7 +299,7 @@ export class SyncApplier {
           finishedAt: change.finishedAt,
           ...review,
         },
-        { recordActivity },
+        options,
       );
       const metadata = {
         title: change.title,

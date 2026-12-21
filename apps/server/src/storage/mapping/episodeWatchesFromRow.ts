@@ -36,6 +36,8 @@ export function episodeWatchesFromRow(row: Row): StoredEpisodeWatches {
     userId: Number(row.user_id),
     seriesId: Number(row.series_id),
     watched: normalizeEpisodeWatches(JSON.parse(String(row.watched))),
+    version: Number(row.write_version),
+    positions: JSON.parse(String(row.episode_positions)) as StoredEpisodeWatches['positions'],
     skipped: parseSkipped(row.skipped),
     unmatched: parseUnmatched(row.unmatched),
     lastActivityAt:

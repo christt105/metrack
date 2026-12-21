@@ -5,6 +5,7 @@ import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import type { SqlStatement } from '../mapping/SqlStatement.js';
 import { EntryWriteConflict } from '../EntryWriteConflict.js';
 import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
@@ -33,7 +34,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
-  unchangedEntry,
+  entryWriteCondition,
   unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
@@ -122,7 +123,8 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     const before = { ...base, ...overrides };
     const after = { ...base, ...rest, ...nextOverrides };
     const activity = options.recordActivity?.(before, after);
-    this.write(id, next, nextOverrides, row, activity);
+    const expected = entryWriteCondition(this.spec, row, this.scope.userId(), options);
+    this.write(id, next, nextOverrides, row, activity, expected);
     return this.require(id);
   }
 
@@ -316,6 +318,7 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     overrides: Record<string, unknown>,
     before: Row,
     activity?: ActivityRecording,
+    expected?: SqlStatement,
   ): void {
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
@@ -323,7 +326,6 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     omitUnchangedOrdering(this.spec, before, catalog, entry);
     const changed = changedValues(before, catalog);
     const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
-    const expected = activity && unchangedEntry(this.spec, before);
     this.atomically(() => {
       if (bump) this.db.prepare(bump.sql).run(...bump.params);
       if (Object.keys(changed).length > 0) {

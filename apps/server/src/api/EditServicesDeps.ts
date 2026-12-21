@@ -10,6 +10,7 @@ import type { SeasonEpisodesRepository } from '../storage/repositories/SeasonEpi
 import type { SeasonFillerRepository } from '../storage/repositories/SeasonFillerRepository.js';
 import type { SteamLibraryRepository } from '../storage/repositories/SteamLibraryRepository.js';
 import type { MetadataStateRepository } from '../storage/repositories/MetadataStateRepository.js';
+import type { TransactionRunner } from '../storage/repositories/TransactionRunner.js';
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
 import type { TitleProviders } from '../titles/TitleProviders.js';
 
@@ -25,6 +26,7 @@ export interface EditServicesDeps {
   seasonCatalogStore: SeasonCatalogBackfillRepository;
   seasonFiller: SeasonFillerRepository;
   episodeWatches: EpisodeWatchRepository;
+  transactions?: TransactionRunner;
   /** The Steam playtime snapshots that decide how much time entries may place on a game. */
   steamLibrary: SteamLibraryRepository;
   titleProviders: TitleProviders;
