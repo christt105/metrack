@@ -544,6 +544,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     scan: /^SCAN u USING INDEX user_handle$/,
     why: 'the community people list walks the handle index for profiles that can be shown',
   },
+  {
+    sql: /^WITH target AS MATERIALIZED/,
+    scan: /^SCAN (target|\(subquery-1\))$/,
+    why: 'the comments of an entry start from its one owner row and at most six reaction counts, not from a table',
+  },
   { sql: /^SELECT \* FROM user ORDER BY id$/, scan: /^SCAN user/, why: 'admin account list' },
   {
     sql: /^SELECT \* FROM user_setting ORDER BY user_id$/,

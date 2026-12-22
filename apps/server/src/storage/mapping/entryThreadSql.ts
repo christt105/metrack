@@ -46,9 +46,9 @@ export const COMMENT_SQL = `SELECT c.owner_id, c.collection, c.item_id, ${COMMEN
 export function addCommentSql(collection: ActivityCollection): string {
   return `INSERT INTO comment (owner_id, collection, item_id, author_id, body, created_at)
   SELECT target.id, '${collection}', ?, ?, ?, ? FROM (${visibleOwnerSql(collection, 'handle')}) target
-  WHERE (SELECT COUNT(*) FROM (
-    SELECT 1 FROM comment WHERE author_id = ? AND created_at > ? LIMIT ${COMMENT_LIMITS.perHour}
-  )) < ${COMMENT_LIMITS.perHour}
+  WHERE NOT EXISTS (
+    SELECT 1 FROM comment WHERE author_id = ? AND created_at > ? LIMIT 1 OFFSET ${COMMENT_LIMITS.perHour - 1}
+  )
   RETURNING id`;
 }
 
