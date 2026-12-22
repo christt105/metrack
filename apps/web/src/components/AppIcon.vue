@@ -32,6 +32,14 @@ defineProps<{ name: AppIconName; size?: number }>();
       <circle cx="11" cy="11" r="6.5" />
       <path d="m20.5 20.5-4.9-4.9M11 8.5v5M8.5 11h5" />
     </template>
+    <template v-else-if="name === 'community'">
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 19v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1M16 5a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v1" />
+    </template>
+    <template v-else-if="name === 'person'">
+      <circle cx="12" cy="8" r="3" />
+      <path d="M5 19v-1a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1" />
+    </template>
     <template v-else-if="name === 'following'">
       <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
       <path d="M3.5 10h17M8 3v4M16 3v4" />

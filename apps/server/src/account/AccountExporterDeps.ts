@@ -1,3 +1,4 @@
+import type { ActivityRepository } from '../storage/repositories/ActivityRepository.js';
 import type { ImageStore } from '../images/ImageStore.js';
 import type { ApiTokenRepository } from '../storage/repositories/ApiTokenRepository.js';
 import type { BookRepository } from '../storage/repositories/BookRepository.js';
@@ -17,6 +18,7 @@ import type { VideogameRepository } from '../storage/repositories/VideogameRepos
 
 /** What the exporter reads. The personal repositories answer for the user in scope. */
 export interface AccountExporterDeps {
+  community: ActivityRepository;
   users: UserRepository;
   settings: UserSettingsRepository;
   profiles: PublicProfileRepository;

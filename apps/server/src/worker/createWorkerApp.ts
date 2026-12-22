@@ -1,6 +1,7 @@
 import { R2PreviewImages } from '../site/R2PreviewImages.js';
 import { registerPreviewConnectorRoutes } from '../site/registerPreviewConnectorRoutes.js';
 import type { Hono } from 'hono';
+import { CommunityService } from '../community/CommunityService.js';
 import { AccountExporter } from '../account/AccountExporter.js';
 import { WatchlistService } from '../alerts/WatchlistService.js';
 import type { ApiEnv } from '../api/ApiEnv.js';
@@ -43,6 +44,7 @@ export function createWorkerApp(
     series,
     seasons,
     unlinked: repositories.unlinked,
+    seasonEpisodes: repositories.seasonEpisodes,
     episodeWatches: repositories.episodeWatches,
   };
   const sessions = new SessionService(repositories.sessions, repositories.users);
@@ -116,6 +118,7 @@ export function createWorkerApp(
       previewImages,
     },
     contentVersions,
+    community: new CommunityService(repositories.community, now),
     wrapped: new WrappedService(
       siteSources,
       scope,
@@ -136,7 +139,7 @@ export function createWorkerApp(
       users: repositories.users,
       settings: repositories.settings,
       targets,
-      applier: new SyncApplier(new SequentialTransactionRunner(), targets),
+      applier: new SyncApplier(new SequentialTransactionRunner(), targets, now),
       versions: contentVersions,
       alerts: repositories.releaseAlerts,
       movieDates: repositories.movieDates,

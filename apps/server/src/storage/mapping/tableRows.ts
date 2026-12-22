@@ -1,3 +1,5 @@
+import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import { episodeWatchVersionGuard } from './episodeWatchVersionGuard.js';
 import type { MediaTableSpec } from './MediaTableSpec.js';
 import type { Row } from './Row.js';
 import type { RowValues } from './RowValues.js';
@@ -41,6 +43,32 @@ export function unchangedSince(before: Row, columns: readonly string[]): SqlStat
   return {
     sql: columns.map((column) => `${column} IS ?`).join(' AND '),
     params: columns.map((column) => (before[column] ?? null) as SqlValue),
+  };
+}
+
+export function unchangedEntry(spec: MediaTableSpec<{ id: number }>, row: Row): SqlStatement {
+  const defaults = spec.entryDefaultsFromCatalog ?? [];
+  const entry = { ...row };
+  for (const column of defaults) entry[column] = row[`entry_${column}`];
+  return unchangedSince(entry, [...spec.entryColumns, ...defaults, 'overrides']);
+}
+
+export function entryWriteCondition(
+  spec: MediaTableSpec<{ id: number }>,
+  row: Row,
+  userId: number,
+  options: UpdateOptions,
+): SqlStatement | undefined {
+  const conditions: SqlStatement[] = [];
+  if (options.recordActivity) conditions.push(unchangedEntry(spec, row));
+  if (options.expectedWatches) {
+    const { seriesId, version } = options.expectedWatches;
+    conditions.push(episodeWatchVersionGuard(userId, seriesId, version));
+  }
+  if (conditions.length === 0) return undefined;
+  return {
+    sql: conditions.map(({ sql }) => sql).join(' AND '),
+    params: conditions.flatMap(({ params }) => params),
   };
 }
 

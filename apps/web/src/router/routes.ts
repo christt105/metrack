@@ -1,4 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
+import CommunityProfileView from '../views/CommunityProfileView.vue';
+import CommunityView from '../views/CommunityView.vue';
+import PeopleView from '../views/PeopleView.vue';
 import HelpView from '../views/HelpView.vue';
 import InviteView from '../views/InviteView.vue';
 import LoginView from '../views/LoginView.vue';
@@ -28,6 +31,14 @@ export const routes: RouteRecordRaw[] = [
   { path: '/welcome', name: 'welcome', component: WelcomeView },
   { path: '/', name: 'library', component: MediaListView },
   { path: '/next', name: 'next', component: NextView },
+  { path: '/community', name: 'community', component: CommunityView },
+  { path: '/people', name: 'people', component: PeopleView },
+  {
+    path: '/people/:handle',
+    name: 'community-profile',
+    component: CommunityProfileView,
+    props: true,
+  },
   { path: '/search', name: 'search', component: SearchView },
   { path: '/watchlist', name: 'watchlist', component: WatchlistView },
   { path: '/unlinked', name: 'unlinked', component: UnlinkedView },

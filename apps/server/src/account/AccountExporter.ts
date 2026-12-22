@@ -103,6 +103,8 @@ export class AccountExporter {
       unlinkedTitles: await deps.unlinked.list(),
       releaseAlerts: await deps.releaseAlerts.list(),
       images,
+      follows: await deps.community.follows(userId),
+      activity: await deps.community.activity(userId),
     };
   }
 }

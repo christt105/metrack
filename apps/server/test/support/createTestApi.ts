@@ -1,3 +1,5 @@
+import { CommunityService } from '../../src/community/CommunityService.js';
+import { SqliteActivityRepository } from '../../src/storage/sqlite/SqliteActivityRepository.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -194,6 +196,7 @@ export async function createTestApi(
   const settings = new SqliteUserSettingsRepository(db);
   const tokens = new ApiTokenService(new SqliteApiTokenRepository(db), users);
   const clock = { now: NOW };
+  const community = new SqliteActivityRepository(db);
   const deletion = new AccountDeletionService(
     new SqliteAccountRepository(db),
     users,
@@ -215,10 +218,12 @@ export async function createTestApi(
     edit,
     ...(options.contentVersions ? { contentVersions: options.contentVersions } : {}),
     watch: { watchlist: new WatchlistService(edit.editor, movies, series, seasons), alerts },
+    community: new CommunityService(community, () => clock.now),
     account: {
       serverZip: true,
       exporter: new AccountExporter(
         {
+          community,
           users,
           settings,
           profiles,

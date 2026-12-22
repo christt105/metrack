@@ -1,3 +1,4 @@
+import { communityDay } from '@metrack/domain';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -34,6 +35,7 @@ const DEFAULT_PROFILE: Record<string, number> = {
   'owner GET connector sync-state': 20,
   'owner GET /api/account': 5,
   'owner GET /api/settings': 10,
+  'GET /api/community/feed': 10,
   'owner PATCH title': 15,
 };
 
@@ -201,6 +203,35 @@ async function main(): Promise<void> {
       .bind(USER_ID)
       .run();
 
+    const feedDay = communityDay(new Date().toISOString());
+    await raw.batch([
+      raw.prepare(`WITH RECURSIVE ids(id) AS (SELECT 100 UNION ALL SELECT id + 1 FROM ids WHERE id < 109)
+        INSERT INTO user (id, name, created_at, handle)
+        SELECT id, 'Community ' || id, datetime('now'), 'community-' || id FROM ids`),
+      raw.prepare(
+        'INSERT INTO user_setting (user_id, public_page) SELECT id, 1 FROM user WHERE id BETWEEN 100 AND 109',
+      ),
+      raw
+        .prepare(
+          `INSERT INTO follow (follower_id, followee_id, created_at)
+        SELECT ?, id, datetime('now') FROM user WHERE id BETWEEN 100 AND 109
+        UNION ALL SELECT id, ?, datetime('now') FROM user WHERE id BETWEEN 100 AND 109`,
+        )
+        .bind(USER_ID, USER_ID),
+      raw.prepare(`WITH RECURSIVE ids(id) AS (SELECT 30001 UNION ALL SELECT id + 1 FROM ids WHERE id < 31000)
+        INSERT INTO movie (id, title) SELECT id, 'Community movie ' || id FROM ids`),
+      raw.prepare(`INSERT INTO movie_entry (user_id, movie_id)
+        SELECT u.id, m.id FROM user u CROSS JOIN movie m
+        WHERE u.id BETWEEN 100 AND 109 AND m.id BETWEEN 30001 AND 30100`),
+      raw
+        .prepare(
+          `INSERT INTO activity (user_id, kind, collection, item_id, day, updated_at)
+          SELECT user_id, 'finished', 'movie', movie_id, date(?, printf('-%d days', (movie_id + user_id) % 60)),
+            datetime('now') FROM movie_entry WHERE user_id BETWEEN 100 AND 109`,
+        )
+        .bind(feedDay),
+    ]);
+
     const meter: Counters = { read: 0, written: 0, queries: 0 };
     const app = createWorkerApp({
       DB: meterOf(raw, meter),
@@ -239,6 +270,13 @@ async function main(): Promise<void> {
       { name: 'public index.json', method: 'GET', path: '/u/bulk/index.json', owner: false },
       { name: 'public feed.xml', method: 'GET', path: '/u/bulk/feed.xml', owner: false },
       { name: 'public image', method: 'GET', path: `/u/bulk/images/${hash}`, owner: false },
+      {
+        name: 'GET /api/community/feed',
+        method: 'GET',
+        path: '/api/community/feed',
+        owner: true,
+        session: true,
+      },
       { name: 'owner GET /api/media', method: 'GET', path: '/api/media', owner: true },
       {
         name: 'owner GET media status',
@@ -340,6 +378,32 @@ async function main(): Promise<void> {
       const revalidated = warm.etag ? await sample(probe, warm.etag) : undefined;
       results.set(probe.name, { cold, warm, revalidated });
     }
+
+    const dense = probes.find(({ name }) => name === 'GET /api/community/feed')!;
+    await raw
+      .prepare('UPDATE activity SET day = ? WHERE user_id BETWEEN 100 AND 109')
+      .bind(feedDay)
+      .run();
+    const sampleDense = async (label: string): Promise<void> => {
+      const cold = await sample(dense);
+      const warm = await sample(dense);
+      const revalidated = warm.etag ? await sample(dense, warm.etag) : undefined;
+      results.set(`GET /api/community/feed (${label})`, { cold, warm, revalidated });
+    };
+    await sampleDense('1,000 in one day');
+    await raw.batch([
+      raw.prepare(`INSERT INTO movie_entry (user_id, movie_id)
+        SELECT u.id, m.id FROM user u CROSS JOIN movie m
+        WHERE u.id BETWEEN 100 AND 109 AND m.id BETWEEN 30101 AND 31000`),
+      raw
+        .prepare(
+          `INSERT INTO activity (user_id, kind, collection, item_id, day, updated_at)
+          SELECT user_id, 'finished', 'movie', movie_id, ?, datetime('now')
+          FROM movie_entry WHERE user_id BETWEEN 100 AND 109 AND movie_id BETWEEN 30101 AND 31000`,
+        )
+        .bind(feedDay),
+    ]);
+    await sampleDense('10,000 in one day');
 
     console.log(
       `${'route'.padEnd(26)} ${pad('cold q', 5)} ${pad('cold r/w', 12)} ${pad('ms', 6)} | ${pad('warm q', 6)} ${pad('warm r/w', 12)} ${pad('ms', 6)} | ${pad('304 q', 5)} ${pad('304 r/w', 10)} ${pad('ms', 6)}  status`,

@@ -58,6 +58,21 @@ describe('D1 schema file', () => {
     expect(actual.other).toEqual([]);
   });
 
+  it('restricts follows and daily activity on both schemas', () => {
+    for (const db of [fromMigrations(), fromSql()]) {
+      db.exec("INSERT INTO user (id, name, created_at) VALUES (10, 'Ana', 'x'), (11, 'Luis', 'x')");
+      db.exec("INSERT INTO follow VALUES (10, 11, 'x')");
+      expect(() => db.exec("INSERT INTO follow VALUES (10, 10, 'x')")).toThrow();
+      expect(() => db.exec("INSERT INTO follow VALUES (10, 11, 'x')")).toThrow();
+      const insert =
+        "INSERT INTO activity (user_id, kind, collection, item_id, day, updated_at) VALUES (10, 'episodes', 'season', 3, '2026-12-21', 'x')";
+      db.exec(insert);
+      expect(() => db.exec(insert)).toThrow();
+      expect(() => db.exec(insert.replace("'episodes'", "'started'"))).toThrow();
+      expect(() => db.exec(insert.replace("'season'", "'shows'"))).toThrow();
+    }
+  });
+
   it('has the nullable language column that only accepts es and en', () => {
     for (const db of [fromMigrations(), fromSql()]) {
       db.exec('PRAGMA foreign_keys = OFF');

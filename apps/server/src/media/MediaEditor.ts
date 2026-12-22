@@ -1,6 +1,7 @@
 import {
   addRewatch,
   brokenViewingRule,
+  communityDay,
   readViewings,
   transitionStatus,
   type Collection,
@@ -9,7 +10,9 @@ import {
   type Tracking,
   type Viewing,
 } from '@metrack/domain';
+import { ActivityRecorder } from '../community/ActivityRecorder.js';
 import { ApiError } from '../api/ApiError.js';
+import { EntryWriteConflict } from '../storage/EntryWriteConflict.js';
 import type { UpdateOptions } from '../storage/repositories/UpdateOptions.js';
 import type { MetadataStateRepository } from '../storage/repositories/MetadataStateRepository.js';
 import { fieldsOf } from './fieldsOf.js';
@@ -37,6 +40,8 @@ function same(a: unknown, b: unknown): boolean {
  * hand-edited so a later provider refresh does not overwrite them.
  */
 export class MediaEditor {
+  private readonly activity = new ActivityRecorder();
+
   constructor(
     private readonly kinds: Record<Collection, MediaKind>,
     private readonly states: MetadataStateRepository,
@@ -66,7 +71,10 @@ export class MediaEditor {
     this.validate(values);
     if (Array.isArray(values.rewatches)) values.rewatches = readViewings(values.rewatches);
     await kind.checkReferences?.(values);
-    const created = await kind.repository.create(values);
+    const created = await kind.repository.create(
+      values,
+      this.activity.entry(undefined, values, this.now()),
+    );
     return this.describe(collection, created);
   }
 
@@ -75,6 +83,15 @@ export class MediaEditor {
     id: number,
     patch: Record<string, unknown>,
     options: UpdateOptions = {},
+  ): Promise<MediaDetail<MediaEntity>> {
+    return this.retryEdit(() => this.applyPatch(collection, id, patch, options));
+  }
+
+  private async applyPatch(
+    collection: Collection,
+    id: number,
+    patch: Record<string, unknown>,
+    options: UpdateOptions,
   ): Promise<MediaDetail<MediaEntity>> {
     const kind = this.kinds[collection];
     const current = fieldsOf(await this.require(collection, id));
@@ -154,7 +171,10 @@ export class MediaEditor {
       if (kind.metadataFields.includes(field) && field in rest) edits[field] = value;
       else others[field] = value;
     }
-    let updated = await kind.repository.update(id, others, options);
+    let updated = await kind.repository.update(id, others, {
+      ...options,
+      recordActivity: this.recordEdit(current),
+    });
     if (Object.keys(edits).length > 0) updated = await kind.repository.override(id, edits);
     await kind.afterChanges?.(id, changes);
     return this.describe(collection, updated);
@@ -170,6 +190,15 @@ export class MediaEditor {
     date: string,
     startedAt: string | null = null,
   ): Promise<MediaDetail<MediaEntity>> {
+    return this.retryEdit(() => this.appendRewatch(collection, id, date, startedAt));
+  }
+
+  private async appendRewatch(
+    collection: Collection,
+    id: number,
+    date: string,
+    startedAt: string | null,
+  ): Promise<MediaDetail<MediaEntity>> {
     const kind = this.trackable(collection);
     if (!isIsoDate(date)) throw ApiError.badRequest('invalid_date', `Not a valid date: ${date}`);
     if (startedAt !== null && !isIsoDate(startedAt)) {
@@ -178,7 +207,8 @@ export class MediaEditor {
     if (startedAt !== null && startedAt > date) {
       throw ApiError.badRequest('invalid_dates', 'finishedAt cannot be before startedAt');
     }
-    const current = fieldsOf(await this.require(collection, id)) as unknown as Tracking;
+    const fields = fieldsOf(await this.require(collection, id));
+    const current = fields as unknown as Tracking;
     let next: Tracking;
     try {
       next = addRewatch(current, date, startedAt);
@@ -190,7 +220,13 @@ export class MediaEditor {
     }
     return this.describe(
       collection,
-      await kind.repository.update(id, { rewatches: next.rewatches }),
+      await kind.repository.update(
+        id,
+        { rewatches: next.rewatches },
+        {
+          recordActivity: this.recordEdit(fields),
+        },
+      ),
     );
   }
 
@@ -199,13 +235,54 @@ export class MediaEditor {
     id: number,
     date: string,
   ): Promise<MediaDetail<MediaEntity>> {
+    return this.retryEdit(() => this.deleteRewatch(collection, id, date));
+  }
+
+  private async deleteRewatch(
+    collection: Collection,
+    id: number,
+    date: string,
+  ): Promise<MediaDetail<MediaEntity>> {
     const kind = this.trackable(collection);
-    const current = fieldsOf(await this.require(collection, id)) as unknown as Tracking;
+    const fields = fieldsOf(await this.require(collection, id));
+    const current = fields as unknown as Tracking;
     if (!current.rewatches.some((v) => v.finishedAt === date)) {
       throw ApiError.notFound('No rewatch on that date');
     }
     const rewatches = current.rewatches.filter((v) => v.finishedAt !== date);
-    return this.describe(collection, await kind.repository.update(id, { rewatches }));
+    return this.describe(
+      collection,
+      await kind.repository.update(
+        id,
+        { rewatches },
+        {
+          recordActivity: this.recordEdit(fields),
+        },
+      ),
+    );
+  }
+
+  private recordEdit(
+    expected: Record<string, unknown>,
+  ): NonNullable<UpdateOptions['recordActivity']> {
+    return (before, after) => {
+      if (TRACKING_FIELDS.some((field) => !same(expected[field], before[field]))) {
+        throw new EntryWriteConflict();
+      }
+      return this.activity.entry(before, after, this.now());
+    };
+  }
+
+  private async retryEdit<T>(edit: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await edit();
+      } catch (error) {
+        if (!(error instanceof EntryWriteConflict)) throw error;
+        if (attempt === 2)
+          throw ApiError.conflict('entry_changed', 'The entry changed during the edit');
+      }
+    }
   }
 
   /** Lets a provider refresh overwrite the field again. */
@@ -278,7 +355,7 @@ export class MediaEditor {
   }
 
   private today(): string {
-    return this.now().toISOString().slice(0, 10);
+    return communityDay(this.now().toISOString());
   }
 
   private validate(values: Record<string, unknown>): void {

@@ -44,6 +44,7 @@ export function planSeries(
   const storedUnmatched = new Map(
     (state.watches ?? []).map((row) => [row.seriesId, row.unmatched ?? []]),
   );
+  const watchVersions = new Map((state.watches ?? []).map((row) => [row.seriesId, row.version]));
   for (const item of library) {
     if (settled.has(item.jellyfinId)) continue;
     const watchedSeasons = item.seasons.filter((season) =>
@@ -125,6 +126,25 @@ export function planSeries(
       (existing.jellyfinId === null ||
         (existing.tmdbId === null && (item.tmdbId !== null || item.tvdbId !== null)));
     if (seasons.length === 0 && !watches && !skipped && !needsLink && !unmatchedChanged) continue;
+    const episodePositions =
+      index && watches
+        ? drafted.drafts.flatMap((draft) =>
+            draft.expected
+              .filter(({ key }) => !key.startsWith('s') && Object.hasOwn(watches, key))
+              .map(({ key, number }) => ({
+                key,
+                number,
+                season: draft.number,
+                ...(draft.stored ? { seasonId: draft.stored.id } : {}),
+              })),
+          )
+        : [];
+    const watchVersion =
+      existing && state.watches && (watches || skipped || seasons.length > 0)
+        ? watchVersions.has(existing.id)
+          ? watchVersions.get(existing.id)
+          : null
+        : undefined;
     plan.changes.push({
       seriesId: existing?.id ?? null,
       jellyfinId: (item.archived ? existing?.jellyfinId : null) ?? item.jellyfinId,
@@ -134,6 +154,8 @@ export function planSeries(
       year: item.year,
       seasons,
       ...(watches ? { watches } : {}),
+      ...(watchVersion === undefined ? {} : { watchVersion }),
+      ...(episodePositions.length ? { episodePositions } : {}),
       ...(skipped ? { skipped } : {}),
       ...(unmatched && unmatchedChanged ? { unmatched } : {}),
     });

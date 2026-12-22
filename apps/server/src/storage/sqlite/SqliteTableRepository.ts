@@ -1,8 +1,12 @@
+import type { ActivityRecording } from '../../community/ActivityRecording.js';
+import { activityWrites } from '../mapping/activityWrites.js';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import type { SqlStatement } from '../mapping/SqlStatement.js';
+import { EntryWriteConflict } from '../EntryWriteConflict.js';
 import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
 import type { MediaTableSpec } from '../mapping/MediaTableSpec.js';
@@ -30,6 +34,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
+  entryWriteCondition,
   unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
@@ -41,7 +46,7 @@ import {
  * `overrides` and win over the catalog when reading.
  */
 export class SqliteTableRepository<T extends { id: number }> implements MediaEntityRepository<T> {
-  private readonly table: string;
+  private readonly table: MediaTableSpec<T>['table'];
   protected readonly entryTable: string;
   protected readonly key: string;
   private readonly entryColumns: ReadonlySet<string>;
@@ -57,7 +62,7 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     this.entryColumns = new Set(spec.entryColumns);
   }
 
-  async create(input: Omit<T, 'id'>): Promise<T> {
+  async create(input: Omit<T, 'id'>, activity?: ActivityRecording): Promise<T> {
     const { catalog, entry } = this.split(this.spec.toRow(input));
     const userId = this.scope.userId();
     const id = this.atomically(() => {
@@ -66,6 +71,9 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
         this.insertCatalogRow(ownedCatalog(this.spec, catalog, userId));
       const { sql, params } = insertEntry(this.spec, entry, userId, catalogId);
       this.db.prepare(sql).run(...params);
+      for (const { sql, params } of activityWrites(userId, this.table, catalogId, activity)) {
+        this.db.prepare(sql).run(...params);
+      }
       return catalogId;
     });
     return this.require(id);
@@ -112,7 +120,11 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     if (changed.length > 0 && !options.allowSharedCatalog && this.sharedWithOthers(id)) {
       throw new SharedCatalogError(this.table, changed);
     }
-    this.write(id, next, nextOverrides, row);
+    const before = { ...base, ...overrides };
+    const after = { ...base, ...rest, ...nextOverrides };
+    const activity = options.recordActivity?.(before, after);
+    const expected = entryWriteCondition(this.spec, row, this.scope.userId(), options);
+    this.write(id, next, nextOverrides, row, activity, expected);
     return this.require(id);
   }
 
@@ -211,6 +223,9 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
           .run(userId, id).changes,
       );
       if (removed === 0) return false;
+      this.db
+        .prepare('DELETE FROM activity WHERE user_id = ? AND collection = ? AND item_id = ?')
+        .run(userId, this.table, id);
       for (const sql of this.spec.relatedDeletes) this.db.prepare(sql).run(userId, id);
       const left = this.db
         .prepare(`SELECT 1 FROM ${this.entryTable} WHERE ${this.key} = ? LIMIT 1`)
@@ -310,6 +325,8 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
     values: { catalog: RowValues; entry: RowValues },
     overrides: Record<string, unknown>,
     before: Row,
+    activity?: ActivityRecording,
+    expected?: SqlStatement,
   ): void {
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
@@ -324,12 +341,22 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
           .prepare(`UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`)
           .run(...Object.values(changed), id);
       }
-      this.db
+      const written = this.db
         .prepare(
           `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?
-           WHERE user_id = ? AND ${this.key} = ?`,
+           WHERE user_id = ? AND ${this.key} = ?${expected ? ` AND ${expected.sql}` : ''}`,
         )
-        .run(...Object.values(entry), JSON.stringify(overrides), userId, id);
+        .run(
+          ...Object.values(entry),
+          JSON.stringify(overrides),
+          userId,
+          id,
+          ...(expected?.params ?? []),
+        );
+      if (expected && Number(written.changes) === 0) throw new EntryWriteConflict();
+      for (const { sql, params } of activityWrites(userId, this.table, id, activity)) {
+        this.db.prepare(sql).run(...params);
+      }
     });
   }
 

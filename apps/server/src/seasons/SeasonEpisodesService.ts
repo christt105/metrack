@@ -26,6 +26,8 @@ import {
   type Series,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
+import { EntryWriteConflict } from '../storage/EntryWriteConflict.js';
+import type { StoredEpisodeWatches } from '../storage/repositories/StoredEpisodeWatches.js';
 import type { SeasonEpisodesDeps } from './SeasonEpisodesDeps.js';
 import type { SeasonEpisodesResult } from './SeasonEpisodesResult.js';
 import type { ResolvedSeason } from './ResolvedSeason.js';
@@ -78,7 +80,7 @@ export class SeasonEpisodesService {
     const loaded = await this.resolve(seasonId);
     const { season, catalog, episodes } = loaded;
     const entry = await this.deps.watches.getEntry(season.seriesId);
-    const watched = await this.withIds(season, catalog, episodes, entry?.watched);
+    const watched = await this.withIds(season, catalog, episodes, entry);
     const skipped = new Set(entry?.skipped ?? []);
     const filler = (await this.deps.filler.get(seasonId))?.categories ?? {};
     return {
@@ -119,17 +121,18 @@ export class SeasonEpisodesService {
     if (operation.op === 'mark' && operation.date !== null) {
       this.checkViewings([{ startedAt: operation.date, finishedAt: operation.date }], today);
     }
-    if (operation.op === 'skip') {
-      const watches = (await this.deps.watches.get(season.seriesId)) ?? {};
-      const blocked = skipBlockers(watches, operation.keys);
-      if (blocked.length > 0) {
-        throw ApiError.badRequest(
-          'episode_has_viewings',
-          `Episode ${blocked.join(', ')} has dated viewings, so it cannot be skipped`,
-        );
+    return this.commit(loaded, (base) => {
+      if (operation.op === 'skip') {
+        const blocked = skipBlockers(base.watches, operation.keys);
+        if (blocked.length > 0) {
+          throw ApiError.badRequest(
+            'episode_has_viewings',
+            `Episode ${blocked.join(', ')} has dated viewings, so it cannot be skipped`,
+          );
+        }
       }
-    }
-    return this.commit(loaded, (base) => applyEpisodeChange(base, operation));
+      return applyEpisodeChange(base, operation);
+    });
   }
 
   /**
@@ -160,13 +163,13 @@ export class SeasonEpisodesService {
       airDate: episode.airDate,
     }));
     const today = this.today();
-    return this.commit(loaded, (base) => {
+    return this.commit(loaded, (base, current) => {
       const result = restartSeason(
         expected,
         base.watches,
         new Set(base.skipped),
         today,
-        season.status === 'dropped',
+        current.status === 'dropped',
       );
       if (result.ok) return { watches: result.watches, skipped: base.skipped };
       const refusals = {
@@ -264,7 +267,30 @@ export class SeasonEpisodesService {
 
   private async commit(
     loaded: ResolvedSeason,
-    edit: (base: EpisodeState) => EpisodeState,
+    edit: (base: EpisodeState, season: Season) => EpisodeState,
+    intents?: ReadonlyMap<number, boolean>,
+  ): Promise<{ response: SeasonEpisodesUpdateResponse; episodeCountChanged: boolean }> {
+    let current = loaded;
+    for (let attempt = 0; ; attempt += 1) {
+      const write = () => this.commitOnce(current, edit, intents);
+      try {
+        return await (this.deps.transactions ? this.deps.transactions.run(write) : write());
+      } catch (error) {
+        if (!(error instanceof EntryWriteConflict)) throw error;
+        if (attempt === 2)
+          throw ApiError.conflict('entry_changed', 'The entry changed during the edit');
+        const refreshed = await this.resolve(loaded.season.id);
+        current = {
+          ...refreshed,
+          episodeCountChanged: current.episodeCountChanged || refreshed.episodeCountChanged,
+        };
+      }
+    }
+  }
+
+  private async commitOnce(
+    loaded: ResolvedSeason,
+    edit: (base: EpisodeState, season: Season) => EpisodeState,
     intents?: ReadonlyMap<number, boolean>,
   ): Promise<{ response: SeasonEpisodesUpdateResponse; episodeCountChanged: boolean }> {
     const { season, catalog, episodes } = loaded;
@@ -275,7 +301,7 @@ export class SeasonEpisodesService {
     const { watches, skipped, updates } = await this.tracker.change(
       season.seriesId,
       { ...state, watches: moved },
-      edit,
+      (base) => edit(base, season),
       intents,
     );
     const own = updates.find((update) => update.seasonId === season.id);
@@ -354,11 +380,19 @@ export class SeasonEpisodesService {
     season: Season,
     catalog: SeasonEpisodes | undefined,
     episodes: readonly Episode[],
-    stored: EpisodeWatches | undefined,
+    entry: StoredEpisodeWatches | undefined,
   ): Promise<EpisodeWatches | undefined> {
-    if (!stored || !catalog) return stored;
-    const moved = idEpisodeWatches(episodes, season.number, stored);
-    if (moved !== stored) await this.deps.watches.set(season.seriesId, moved);
+    if (!entry || !catalog) return entry?.watched;
+    const moved = idEpisodeWatches(episodes, season.number, entry.watched);
+    if (moved !== entry.watched) {
+      try {
+        await this.deps.watches.set(season.seriesId, moved, [], undefined, undefined, {
+          expectedVersion: entry.version,
+        });
+      } catch (error) {
+        if (!(error instanceof EntryWriteConflict)) throw error;
+      }
+    }
     return moved;
   }
 

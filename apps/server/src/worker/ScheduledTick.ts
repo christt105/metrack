@@ -1,3 +1,4 @@
+import { pruneCommunityActivity } from '../community/pruneCommunityActivity.js';
 import type { CatalogRefreshLimits } from '../seasons/CatalogRefreshLimits.js';
 import { TICK_LIBRARY_STATEMENTS } from '../steam/SteamLibraryRefreshBudget.js';
 import type { ScheduledTickDeps } from './ScheduledTickDeps.js';
@@ -45,6 +46,7 @@ export class ScheduledTick {
     const now = new Date(scheduledTime);
     const { logger } = this.deps;
     await this.deps.connectorWatch?.run(now);
+    if (this.deps.community) await pruneCommunityActivity(this.deps.community, logger, now);
     let reminded: number | undefined;
     try {
       reminded = await this.deps.reviewReminders?.run(now, TICK_REMINDER_USERS);

@@ -1,7 +1,11 @@
+import type { ActivityRecording } from '../../community/ActivityRecording.js';
+import { activityWrites } from '../mapping/activityWrites.js';
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
 import type { UpdateOptions } from '../repositories/UpdateOptions.js';
+import type { SqlStatement } from '../mapping/SqlStatement.js';
+import { EntryWriteConflict } from '../EntryWriteConflict.js';
 import { CatalogConflictError } from '../CatalogConflictError.js';
 import { SharedCatalogError } from '../SharedCatalogError.js';
 import type { MediaTableSpec } from '../mapping/MediaTableSpec.js';
@@ -30,6 +34,7 @@ import {
   parseOverrides,
   releasedCatalog,
   splitRow,
+  entryWriteCondition,
   unchangedSince,
   withoutId,
 } from '../mapping/tableRows.js';
@@ -42,7 +47,7 @@ import { execute, queryAll, queryFirst, statement } from './d1Query.js';
  * writes that touch the catalog and the entry together go through `batch`, which D1 runs atomically.
  */
 export class D1TableRepository<T extends { id: number }> implements MediaEntityRepository<T> {
-  private readonly table: string;
+  private readonly table: MediaTableSpec<T>['table'];
   private readonly entryTable: string;
   private readonly key: string;
   private readonly entryColumns: ReadonlySet<string>;
@@ -58,20 +63,25 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     this.entryColumns = new Set(spec.entryColumns);
   }
 
-  async create(input: Omit<T, 'id'>): Promise<T> {
+  async create(input: Omit<T, 'id'>, activity?: ActivityRecording): Promise<T> {
     const { catalog, entry } = this.split(this.spec.toRow(input));
     const userId = this.scope.userId();
     const existing = await this.findCatalogRow(catalog);
     const { sql, params } = insertEntry(this.spec, entry, userId, existing);
+    const recording = activityWrites(userId, this.table, existing, activity).map((write) =>
+      statement(this.db, write.sql, write.params),
+    );
     let id: number;
     if (existing !== undefined) {
-      await execute(this.db, sql, ...params);
+      if (recording.length === 0) await execute(this.db, sql, ...params);
+      else await this.db.batch([statement(this.db, sql, params), ...recording]);
       id = existing;
     } else {
       const insert = insertCatalog(this.spec, ownedCatalog(this.spec, catalog, userId));
       const [inserted] = await this.db.batch([
         statement(this.db, insert.sql, insert.params),
         statement(this.db, sql, params),
+        ...recording,
       ]);
       id = Number(inserted?.meta.last_row_id);
     }
@@ -108,20 +118,32 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
   }
 
   async update(id: number, patch: Partial<Omit<T, 'id'>>, options: UpdateOptions = {}): Promise<T> {
-    const { base, overrides, row } = await this.requireStored(id);
-    const rest: Record<string, unknown> = {};
-    const nextOverrides = { ...overrides };
-    for (const [field, value] of Object.entries(patch)) {
-      if (field in overrides) nextOverrides[field] = value;
-      else rest[field] = value;
+    for (let attempt = 0; ; attempt += 1) {
+      const { base, overrides, row } = await this.requireStored(id);
+      const rest: Record<string, unknown> = {};
+      const nextOverrides = { ...overrides };
+      for (const [field, value] of Object.entries(patch)) {
+        if (field in overrides) nextOverrides[field] = value;
+        else rest[field] = value;
+      }
+      const next = this.split(this.spec.toRow({ ...withoutId(base), ...rest } as Omit<T, 'id'>));
+      const changed = changedColumns(row, next.catalog);
+      if (changed.length > 0 && !options.allowSharedCatalog && (await this.sharedWithOthers(id))) {
+        throw new SharedCatalogError(this.table, changed);
+      }
+      const before = { ...base, ...overrides };
+      const after = { ...base, ...rest, ...nextOverrides };
+      const activity = options.recordActivity?.(before, after);
+      const expected = entryWriteCondition(this.spec, row, this.scope.userId(), options);
+      try {
+        await this.write(id, next, nextOverrides, row, activity, expected);
+      } catch (error) {
+        if (error instanceof EntryWriteConflict && !options.expectedWatches && attempt < 2)
+          continue;
+        throw error;
+      }
+      return this.require(id);
     }
-    const next = this.split(this.spec.toRow({ ...withoutId(base), ...rest } as Omit<T, 'id'>));
-    const changed = changedColumns(row, next.catalog);
-    if (changed.length > 0 && !options.allowSharedCatalog && (await this.sharedWithOthers(id))) {
-      throw new SharedCatalogError(this.table, changed);
-    }
-    await this.write(id, next, nextOverrides, row);
-    return this.require(id);
   }
 
   async updateCatalog(
@@ -195,7 +217,7 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const { base, overrides, row } = await this.requireStored(id);
     await this.write(
       id,
-      this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)),
+      { catalog: this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)).catalog, entry: {} },
       {
         ...overrides,
         ...fields,
@@ -209,7 +231,8 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     const { base, overrides, row } = await this.requireStored(id);
     const next = { ...overrides };
     delete next[field];
-    await this.write(id, this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>)), next, row);
+    const { catalog } = this.split(this.spec.toRow(withoutId(base) as Omit<T, 'id'>));
+    await this.write(id, { catalog, entry: {} }, next, row);
     return this.require(id);
   }
 
@@ -231,6 +254,11 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
         userId,
         id,
       ]),
+      statement(
+        this.db,
+        'DELETE FROM activity WHERE user_id = ? AND collection = ? AND item_id = ?',
+        [userId, this.table, id],
+      ),
       ...this.spec.relatedDeletes.map((sql) => statement(this.db, sql, [userId, id])),
       statement(
         this.db,
@@ -344,30 +372,42 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     values: { catalog: RowValues; entry: RowValues },
     overrides: Record<string, unknown>,
     before: Row,
+    activity?: ActivityRecording,
+    expected?: SqlStatement,
   ): Promise<void> {
     const userId = this.scope.userId();
     const catalog = { ...releasedCatalog(this.spec, values.catalog) };
     const entry = { ...values.entry };
     omitUnchangedOrdering(this.spec, before, catalog, entry);
     const changed = changedValues(before, catalog);
-    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed);
-    await this.db.batch([
+    const guard = expected && {
+      sql: `EXISTS (SELECT 1 FROM ${this.entryTable} WHERE user_id = ? AND ${this.key} = ? AND ${expected.sql})`,
+      params: [userId, id, ...expected.params],
+    };
+    const bump = bumpCatalogVersionIfRowChanges(this.table, id, changed, guard);
+    const nextEntry = { ...entry, overrides: JSON.stringify(overrides) };
+    const results = await this.db.batch([
       ...(bump ? [statement(this.db, bump.sql, bump.params)] : []),
       ...(Object.keys(changed).length > 0
         ? [
-            statement(this.db, `UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?`, [
-              ...Object.values(changed),
-              id,
-            ]),
+            statement(
+              this.db,
+              `UPDATE ${this.table} SET ${assignments(changed)} WHERE id = ?${guard ? ` AND ${guard.sql}` : ''}`,
+              [...Object.values(changed), id, ...(guard?.params ?? [])],
+            ),
           ]
         : []),
+      ...activityWrites(userId, this.table, id, activity, guard).map(({ sql, params }) =>
+        statement(this.db, sql, params),
+      ),
       statement(
         this.db,
-        `UPDATE ${this.entryTable} SET ${assignments(entry)}, overrides = ?
-           WHERE user_id = ? AND ${this.key} = ?`,
-        [...Object.values(entry), JSON.stringify(overrides), userId, id],
+        `UPDATE ${this.entryTable} SET ${assignments(nextEntry)}
+           WHERE user_id = ? AND ${this.key} = ?${expected ? ` AND ${expected.sql}` : ''}`,
+        [...Object.values(nextEntry), userId, id, ...(expected?.params ?? [])],
       ),
     ]);
+    if (expected && results.at(-1)?.meta.changes === 0) throw new EntryWriteConflict();
   }
 
   private split(values: RowValues): { catalog: RowValues; entry: RowValues } {

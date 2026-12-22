@@ -143,6 +143,7 @@ export function createWorkerServices(
     titleProviders,
     imageProviders,
     fetchFn: fetchForWorker,
+    now,
   });
 
   const accountDeletion = new AccountDeletionService(
@@ -205,6 +206,7 @@ export function createWorkerServices(
     reviewReminders: new ReviewReminders(repositories.reviewReminders, logger, now),
     scheduled: new ScheduledTick({
       accounts: accountDeletion,
+      community: repositories.community,
       connectorWatch: new ConnectorSilenceWatch(
         OWNER_ID,
         new D1ConnectorSilenceRepository(env.DB),

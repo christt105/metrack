@@ -53,6 +53,9 @@ import { timeEntryMigration } from './0051-time-entry.js';
 import { playtimeDayMigration } from './0053-playtime-day.js';
 import { sharedGameParentMigration } from './0052-shared-game-parent.js';
 import { nextPinnedMigration } from './0054-next-pinned.js';
+import { communityMigration } from './0055-community.js';
+import { activityRetentionMigration } from './0056-activity-retention.js';
+import { episodeWatchStateMigration } from './0057-episode-watch-state.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -109,4 +112,7 @@ export const migrations: readonly Migration[] = [
   sharedGameParentMigration,
   playtimeDayMigration,
   nextPinnedMigration,
+  communityMigration,
+  activityRetentionMigration,
+  episodeWatchStateMigration,
 ];

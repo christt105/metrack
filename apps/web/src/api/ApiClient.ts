@@ -8,6 +8,7 @@ import { FollowingApi } from './areas/FollowingApi';
 import { SettingsApi } from './areas/SettingsApi';
 import { PushApi } from './areas/PushApi';
 import { SteamApi } from './areas/SteamApi';
+import { CommunityApi } from './areas/CommunityApi';
 import { AccountApi } from './areas/AccountApi';
 import { AdminApi } from './areas/AdminApi';
 import { WrappedApi } from './areas/WrappedApi';
@@ -27,6 +28,7 @@ export class ApiClient {
   readonly push: PushApi;
   readonly steam: SteamApi;
   readonly account: AccountApi;
+  readonly community: CommunityApi;
   readonly admin: AdminApi;
   readonly wrapped: WrappedApi;
   readonly timeEntries: TimeEntriesApi;
@@ -47,6 +49,7 @@ export class ApiClient {
     this.push = new PushApi(transport);
     this.steam = new SteamApi(transport);
     this.account = new AccountApi(transport);
+    this.community = new CommunityApi(transport);
     this.admin = new AdminApi(transport);
     this.wrapped = new WrappedApi(transport);
     this.timeEntries = new TimeEntriesApi(transport);

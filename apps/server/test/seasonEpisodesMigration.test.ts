@@ -31,7 +31,7 @@ function upgradeD1(): DatabaseSync {
     "INSERT INTO user (id, name, created_at, role) VALUES (1, 'Owner', '2026-01-01', 'owner')",
   );
   seedLegacyDatabase(db);
-  applyD1MigrationsToSqlite(db, { after: 8, through: 20 });
+  applyD1MigrationsToSqlite(db, { after: 8 });
   return db;
 }
 
@@ -68,6 +68,8 @@ describe('the season episodes migration', () => {
       'skipped',
       'unmatched',
       'last_activity_at',
+      'write_version',
+      'episode_positions',
     ]);
     expect(columns(db, 'season_episode_entry')).toEqual([]);
     db.exec(

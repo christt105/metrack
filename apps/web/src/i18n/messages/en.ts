@@ -15,6 +15,7 @@ import type {
   EditableSetting,
 } from '@metrack/domain';
 import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH } from '@metrack/domain';
+import { communityEn } from './communityEn';
 import { wrappedEn } from './wrappedEn';
 import { calendarMessages } from './calendarMessages';
 
@@ -33,7 +34,9 @@ export const en = {
   appName: 'metrack',
   offline: 'You are offline. Changes cannot be saved until the connection is back.',
   wrapped: wrappedEn,
+  community: communityEn,
   nav: {
+    community: 'Community',
     library: 'Library',
     next: 'Up next',
     search: 'Add title',

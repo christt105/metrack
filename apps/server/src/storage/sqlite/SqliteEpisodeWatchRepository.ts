@@ -2,13 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { EpisodeWatches, SeasonEntryUpdate, UnmatchedEpisode } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
 import { episodeWatchesFromRow } from '../mapping/episodeWatchesFromRow.js';
-import {
-  UPDATE_TRACKING_SQL,
-  UPSERT_UNMATCHED_SQL,
-  UPSERT_WATCHES_KEEP_SKIPPED_SQL,
-  UPSERT_WATCHES_SQL,
-} from '../mapping/episodeWatchesSql.js';
-import { seasonEntryUpdateParams } from '../mapping/seasonEntryUpdateParams.js';
+import { EntryWriteConflict } from '../EntryWriteConflict.js';
+import { episodeWatchWrites } from '../mapping/episodeWatchWrites.js';
+import { UPSERT_UNMATCHED_SQL } from '../mapping/episodeWatchesSql.js';
+import type { EpisodeWatchWriteOptions } from '../repositories/EpisodeWatchWriteOptions.js';
 import type { EpisodeWatchRepository } from '../repositories/EpisodeWatchRepository.js';
 import type { StoredEpisodeWatches } from '../repositories/StoredEpisodeWatches.js';
 
@@ -58,8 +55,17 @@ export class SqliteEpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
+    options: EpisodeWatchWriteOptions = {},
   ): Promise<void> {
-    await this.replace(this.scope.userId(), seriesId, watched, seasons, skipped, activityAt);
+    await this.replace(
+      this.scope.userId(),
+      seriesId,
+      watched,
+      seasons,
+      skipped,
+      activityAt,
+      options,
+    );
   }
 
   async listForSeries(seriesId: number): Promise<StoredEpisodeWatches[]> {
@@ -76,28 +82,25 @@ export class SqliteEpisodeWatchRepository implements EpisodeWatchRepository {
     seasons: readonly SeasonEntryUpdate[] = [],
     skipped?: readonly string[],
     activityAt?: string,
+    options: EpisodeWatchWriteOptions = {},
   ): Promise<void> {
+    const writes = episodeWatchWrites(
+      userId,
+      seriesId,
+      watched,
+      seasons,
+      skipped,
+      activityAt,
+      options,
+    );
     const own = !this.db.isTransaction;
     if (own) this.db.exec('BEGIN');
     try {
-      if (skipped === undefined) {
-        this.db
-          .prepare(UPSERT_WATCHES_KEEP_SKIPPED_SQL)
-          .run(userId, seriesId, JSON.stringify(watched), activityAt ?? null);
-      } else {
-        this.db
-          .prepare(UPSERT_WATCHES_SQL)
-          .run(
-            userId,
-            seriesId,
-            JSON.stringify(watched),
-            JSON.stringify(skipped),
-            activityAt ?? null,
-          );
+      let changes: number | bigint = 0;
+      for (const { sql, params } of writes) {
+        changes = this.db.prepare(sql).run(...params).changes;
       }
-      for (const update of seasons) {
-        this.db.prepare(UPDATE_TRACKING_SQL).run(...seasonEntryUpdateParams(userId, update));
-      }
+      if (Number(changes) === 0) throw new EntryWriteConflict();
       if (own) this.db.exec('COMMIT');
     } catch (error) {
       if (own) this.db.exec('ROLLBACK');

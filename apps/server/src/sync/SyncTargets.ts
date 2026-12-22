@@ -2,6 +2,7 @@ import type {
   EpisodeWatchRepository,
   MovieRepository,
   SeasonRepository,
+  SeasonEpisodesRepository,
   SeriesRepository,
   UnlinkedTitleRepository,
 } from '../storage/repositories/index.js';
@@ -12,4 +13,5 @@ export interface SyncTargets {
   seasons: SeasonRepository;
   unlinked: UnlinkedTitleRepository;
   episodeWatches: EpisodeWatchRepository;
+  seasonEpisodes?: SeasonEpisodesRepository;
 }

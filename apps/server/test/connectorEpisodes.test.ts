@@ -79,7 +79,7 @@ async function setup() {
         series: [{ ...change({}), seasons: [], ...(unmatched ? { unmatched } : {}) }],
       }),
     );
-  return { ...harness, season, series, secret, stateOf, send, sendUnmatched };
+  return { ...harness, season, series, secret, stateOf, change, send, sendUnmatched };
 }
 
 describe('connector sync of episodes', () => {
@@ -93,6 +93,7 @@ describe('connector sync of episodes', () => {
       {
         seriesId: series.id,
         watched: { '1': [view('2026-01-02')] },
+        version: 0,
         skipped: [],
         unmatched: [],
       },
@@ -120,6 +121,27 @@ describe('connector sync of episodes', () => {
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
       );
     });
+  });
+
+  it('asks the connector to rebuild a plan from an older watch version', async () => {
+    const { call, change, repositories, scope, secret, series, stateOf, syncBody } = await setup();
+    const stale = (await stateOf()).contentVersion;
+    await scope.run(2, () =>
+      repositories.episodeWatches.set(series.id, { s1e1: [view('2026-01-03')] }),
+    );
+    const response = await call(
+      'POST',
+      '/api/connector/users/2/sync',
+      secret,
+      syncBody(stale, {
+        series: [
+          { ...change({ watchedEpisodes: 1 }, { s1e1: [view('2026-01-02')] }), watchVersion: null },
+        ],
+      }),
+    );
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'content_changed' });
+    expect((await stateOf()).state.watches?.[0]?.watched).toEqual({ s1e1: [view('2026-01-03')] });
   });
 
   it('replaces the viewings of the episodes the plan carries and keeps the other episodes', async () => {

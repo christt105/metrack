@@ -33,4 +33,4 @@ export const CLEAR_CATALOG_ATTEMPT_SQL = 'DELETE FROM season_catalog_attempt WHE
 export const UPDATE_SEASON_EPISODE_COUNT_SQL = 'UPDATE season SET episode_count = ? WHERE id = ?';
 
 export const REKEY_WATCHES_SQL =
-  'UPDATE series_episode_entry SET watched = ?, skipped = ? WHERE user_id = ? AND series_id = ?';
+  'UPDATE series_episode_entry SET watched = ?, skipped = ?, write_version = write_version + 1 WHERE user_id = ? AND series_id = ?';

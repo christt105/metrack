@@ -54,6 +54,8 @@ import type { PublicSiteSources } from '../site/PublicSiteSources.js';
 import type { PushRouteDeps } from './PushRouteDeps.js';
 import { registerPushRoutes } from './registerPushRoutes.js';
 import { registerSettingsRoutes } from './registerSettingsRoutes.js';
+import { registerCommunityRoutes } from './registerCommunityRoutes.js';
+import type { CommunityService } from '../community/CommunityService.js';
 import { registerAccountRoutes, type AccountRouteDeps } from './registerAccountRoutes.js';
 import { registerInviteRoutes } from './registerInviteRoutes.js';
 import { registerUserAdminRoutes, type UserAdminDeps } from './registerUserAdminRoutes.js';
@@ -112,6 +114,7 @@ export interface AppDeps {
   userAdmin?: Omit<UserAdminDeps, 'images'>;
   /** Export and deletion of the signed-in user's own account. */
   account?: AccountRouteDeps;
+  community?: CommunityService;
   /** Lets the owner and trusted users delete hand-added catalog items nobody has any more. */
   handAddedCatalog?: HandAddedCatalogRepository;
   /** The routes the home connector syncs through, `/api/connector`. */
@@ -145,6 +148,12 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   const routes = new ApiRoutes(app);
   registerSecurityHeaders(app);
   registerErrorHandler(app, deps.logger);
+  if (deps.community) {
+    app.use('/api/community/*', async (context, next) => {
+      await next();
+      context.header('Cache-Control', 'private, no-store');
+    });
+  }
   registerAuthGuard(app, routes, deps.authenticator, deps.scope, deps.tokens);
   if (deps.contentVersions) bumpContentVersionOnWrite(app, deps.contentVersions, deps.logger);
   if (deps.mirrorQueues) {
@@ -206,6 +215,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
     );
   if (deps.push) registerPushRoutes(routes, deps.push);
   if (deps.account) registerAccountRoutes(routes, deps.account);
+  if (deps.community) registerCommunityRoutes(routes, deps.community);
   if (deps.invites) registerInviteRoutes(routes, deps.invites);
   if (deps.userAdmin)
     registerUserAdminRoutes(routes, { ...deps.userAdmin, images: deps.imageStore });

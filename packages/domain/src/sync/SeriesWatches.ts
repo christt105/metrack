@@ -5,6 +5,7 @@ import type { UnmatchedEpisode } from './UnmatchedEpisode.js';
 export interface SeriesWatches {
   seriesId: number;
   watched: EpisodeWatches;
+  version?: number;
   /** Keys of the episodes the user skipped; absent from connectors that predate skipping. */
   skipped?: readonly string[];
   /** The watched library episodes the last sync could not record; absent from servers that predate it. */
