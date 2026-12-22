@@ -1,4 +1,5 @@
 import { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
+import { createCommunityActivityBackfill } from '../community/createCommunityActivityBackfill.js';
 import { AccountDeletionService } from '../account/AccountDeletionService.js';
 import { createEditServices } from '../api/createEditServices.js';
 import { IgdbImageProvider } from '../artwork/IgdbImageProvider.js';
@@ -192,6 +193,7 @@ export function createWorkerServices(
       ...(catalogRefresh ? { catalogRefresh } : {}),
       ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
       ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
+      communityActivity: createCommunityActivityBackfill(repositories, scope, now),
     },
     fetchFn: fetchForWorker,
     scope,

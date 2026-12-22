@@ -29,6 +29,8 @@ import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
 import type { ReleaseState } from '../alerts/ReleaseState.js';
 import { ApiError } from '../api/ApiError.js';
+import type { CommunityBackfillBatch } from '../community/CommunityBackfillBatch.js';
+import type { CommunityBackfillRequest } from '../community/CommunityBackfillRequest.js';
 import type { OperatorDevice } from '../push/OperatorDevice.js';
 import { OWNER_ID } from '../users/OWNER_ID.js';
 import { CATCH_UP_LIMITS } from './CATCH_UP_LIMITS.js';
@@ -261,6 +263,18 @@ export class ConnectorService {
       );
     }
     return job.runCatchUp(CATCH_UP_LIMITS.steamAchievements);
+  }
+
+  /** Runs one capped batch of the community activity backfill, or counts what it would create. */
+  backfillCommunityActivity(request: CommunityBackfillRequest): Promise<CommunityBackfillBatch> {
+    const job = this.deps.maintenance?.communityActivity;
+    if (!job) {
+      throw ApiError.notImplemented(
+        'no_community_backfill',
+        'The server cannot backfill community activity',
+      );
+    }
+    return job.runCatchUp(request, CATCH_UP_LIMITS.communityActivity);
   }
 
   /** Fetches the metadata of one title. The user's content version moves only when a stored field changed. */

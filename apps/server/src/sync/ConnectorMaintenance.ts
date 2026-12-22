@@ -1,3 +1,6 @@
+import type { CommunityBackfillBatch } from '../community/CommunityBackfillBatch.js';
+import type { CommunityBackfillLimits } from '../community/CommunityBackfillLimits.js';
+import type { CommunityBackfillRequest } from '../community/CommunityBackfillRequest.js';
 import type { CatalogRefreshLimits } from '../seasons/CatalogRefreshLimits.js';
 import type { CatchUpBatch } from './CatchUpBatch.js';
 
@@ -11,4 +14,11 @@ export interface ConnectorMaintenance {
   steamLibrary?: { runCatchUp(): Promise<CatchUpBatch> };
   /** Checks the Steam achievements of a few games. */
   steamAchievements?: { runCatchUp(limit: number): Promise<CatchUpBatch> };
+  /** Creates the recent community activity that was never recorded. Only runs when asked for by hand. */
+  communityActivity?: {
+    runCatchUp(
+      request: CommunityBackfillRequest,
+      limits: CommunityBackfillLimits,
+    ): Promise<CommunityBackfillBatch>;
+  };
 }

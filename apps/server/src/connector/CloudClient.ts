@@ -20,6 +20,8 @@ import type { ReconcileSeasonsResponse } from '../alerts/ReconcileSeasonsRespons
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
 import type { ReleaseState } from '../alerts/ReleaseState.js';
+import type { CommunityBackfillBatch } from '../community/CommunityBackfillBatch.js';
+import type { CommunityBackfillRequest } from '../community/CommunityBackfillRequest.js';
 import type { CatchUpBatch } from '../sync/CatchUpBatch.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { OperatorDevice } from '../push/OperatorDevice.js';
@@ -102,6 +104,10 @@ export class CloudClient {
 
   catchUpSteamAchievements(): Promise<CatchUpBatch> {
     return this.request('POST', '/maintenance/steam-achievements');
+  }
+
+  backfillCommunityActivity(body: CommunityBackfillRequest): Promise<CommunityBackfillBatch> {
+    return this.request('POST', '/maintenance/community-activity', body);
   }
 
   publicPreviewHandles(): Promise<string[]> {

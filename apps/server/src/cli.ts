@@ -16,6 +16,7 @@ import { loadCloudImageVariantsConfig } from './cloudvariants/loadCloudImageVari
 import { runCloudImageVariantsCommand } from './cloudvariants/runCloudImageVariantsCommand.js';
 import { runCloudBackupCommand } from './cloudbackup/runCloudBackupCommand.js';
 import { runCatchUpCommand } from './connector/runCatchUpCommand.js';
+import { runCommunityBackfillCommand } from './connector/runCommunityBackfillCommand.js';
 import { runConnectorCommand } from './connector/runConnectorCommand.js';
 import { openJellystatPool } from './sync/jellystat/openJellystatPool.js';
 import { createSyncSources } from './sync/createSyncSources.js';
@@ -35,6 +36,7 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
        metrack sync [--apply] [--verbose] [--user <id>] [--data-dir <dir>]
        metrack connector [report|sync --user <id|name|jellyfinUser>] [--verbose] [--data-dir <dir>]
        metrack connector catch-up
+       metrack connector community-backfill [--user <id|name|jellyfinUser>] [--apply]
        metrack connector cloud-backup
        metrack connector cloud-image-cleanup [--apply]
        metrack connector image-variants [--apply]
@@ -61,6 +63,8 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
   (webhook, queue, periodic pass); connector report prints one user's plan and writes nothing; connector sync computes and
   applies it once and exits. --user takes an id, a name or a Jellyfin account. connector catch-up drains the cloud's season catalog
   and Steam achievements backlogs once, batch by batch, and prints the totals (the service does the same after every full pass).
+  connector community-backfill counts the community activity of the last 14 days that was never recorded, for every user or for
+  --user, and creates it with --apply; running it again adds nothing.
 
   connector cloud-backup copies the cloud data now (docs/connector.md, CLOUD_BACKUP_*); restore-sql turns a copied database into the SQL file
   that imports it into an empty D1, and row-counts prints the rows per table.
@@ -205,8 +209,9 @@ async function main(argv: string[]): Promise<number> {
     const reporting = target === 'report';
     const syncing = target === 'sync';
     const catchingUp = target === 'catch-up';
+    const backfilling = target === 'community-backfill';
     if (
-      (target !== undefined && !reporting && !syncing && !catchingUp) ||
+      (target !== undefined && !reporting && !syncing && !catchingUp && !backfilling) ||
       positionals.length > 2 ||
       ((reporting || syncing) && values.user === undefined) ||
       (target === undefined && values.user !== undefined)
@@ -222,6 +227,12 @@ async function main(argv: string[]): Promise<number> {
     if (!config) {
       console.error(`The connector is not configured, missing: ${missing.join(', ')}`);
       return 2;
+    }
+    if (backfilling) {
+      console.log(
+        await runCommunityBackfillCommand(config, { user: values.user, apply: values.apply }),
+      );
+      return 0;
     }
     const tmdb = appConfig.tmdbApiKey
       ? new TmdbClient(fetch, { apiKey: appConfig.tmdbApiKey, language: appConfig.tmdbLanguage })

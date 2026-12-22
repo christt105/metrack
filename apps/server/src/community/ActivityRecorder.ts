@@ -16,9 +16,13 @@ export class ActivityRecorder {
     before: Parameters<typeof activityFromEntry>[0],
     after: Parameters<typeof activityFromEntry>[1],
     now: Date,
+    windowDays?: number,
   ): ActivityRecording {
     const updatedAt = now.toISOString();
-    return { updatedAt, changes: activityFromEntry(before, after, communityDay(updatedAt)) };
+    return {
+      updatedAt,
+      changes: activityFromEntry(before, after, communityDay(updatedAt), windowDays),
+    };
   }
 
   watches(
@@ -28,6 +32,7 @@ export class ActivityRecorder {
     now: Date,
     stored: Readonly<Record<string, EpisodePlacement>>,
     planned: readonly PlannedEpisodePosition[] = [],
+    windowDays?: number,
   ): {
     activity: EpisodeActivityRecording[];
     positions?: Record<string, EpisodePlacement>;
@@ -61,7 +66,13 @@ export class ActivityRecorder {
       if (seasonId !== undefined) placement.set(key, { seasonId, number: Number(numbered[2]) });
     }
     const updatedAt = now.toISOString();
-    const changes = activityFromWatches(before, after, placement, communityDay(updatedAt));
+    const changes = activityFromWatches(
+      before,
+      after,
+      placement,
+      communityDay(updatedAt),
+      windowDays,
+    );
     const activity = seasons.flatMap(({ id }) => {
       const entries = changes.filter((change) => change.itemId === id);
       return entries.length ? [{ seasonId: id, changes: entries, updatedAt }] : [];
