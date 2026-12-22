@@ -602,6 +602,19 @@ export const en = {
     manualTitle: 'Title',
     create: 'Create',
     added: 'Added.',
+    all: 'All',
+    quickDone: {
+      video: 'Watched today',
+      games: 'Played today',
+      books: 'Read today',
+    } satisfies PerViewingMedium<string>,
+    quickDoing: {
+      video: 'Watching',
+      games: 'Playing',
+      books: 'Reading',
+    } satisfies PerViewingMedium<string>,
+    quickPlanned: 'Planned',
+    justAdded: 'Added',
   },
   datePicker: {
     ...englishCalendar,
