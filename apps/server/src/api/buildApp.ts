@@ -1,3 +1,4 @@
+import type { PreviewImageSource } from '../site/PreviewImageSource.js';
 import { Hono } from 'hono';
 import { createHealthReport } from '@metrack/domain';
 import { languageFromAcceptLanguage } from '@metrack/site';
@@ -118,6 +119,7 @@ export interface AppDeps {
   handAddedCatalog?: HandAddedCatalogRepository;
   /** The routes the home connector syncs through, `/api/connector`. */
   connector?: ConnectorService;
+  connectorPreviews?: (routes: ApiRoutes) => void;
   /** Required from the Jellyfin webhook when set. */
   syncWebhookSecret?: WebhookSecret;
   watch?: { watchlist: WatchlistService; alerts: ReleaseAlertRepository };
@@ -133,6 +135,7 @@ export interface AppDeps {
     contactEmail: string | null;
     /** Stores rendered pages; every page is rendered per request when unset. */
     renderCache?: PublicRenderCache;
+    previewImages?: PreviewImageSource;
   };
   /** Bumped after each successful write so stored renders go stale; needed whenever `site.renderCache` is set. */
   contentVersions?: ContentVersions;
@@ -200,6 +203,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   registerSyncRoutes(routes, deps.sync, deps.syncQueues, deps.syncWebhookSecret);
   registerSteamRoutes(routes, deps.steam, deps.steamAchievements);
   if (deps.connector) registerConnectorRoutes(routes, deps.connector);
+  deps.connectorPreviews?.(routes);
   if (deps.settings)
     registerSettingsRoutes(
       routes,

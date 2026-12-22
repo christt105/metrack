@@ -11,6 +11,7 @@ export function loadLibrary(
   handle: string,
   page: PublicPage,
   language: Language,
+  withTimeStats = true,
 ): Promise<Library> {
   return scope.run(userId, async () =>
     buildLibrary(
@@ -28,14 +29,14 @@ export function loadLibrary(
         seasons: await sources.seasons.list(),
         videogames: await sources.videogames.list(),
         books: await sources.books.list(),
-        seasonEpisodes: await sources.seasonEpisodes.listForUser(userId),
-        episodeWatches: (await sources.episodeWatches.list()).map(
+        seasonEpisodes: withTimeStats ? await sources.seasonEpisodes.listForUser(userId) : [],
+        episodeWatches: (withTimeStats ? await sources.episodeWatches.list() : []).map(
           ({ seriesId, watched, skipped }) => ({ seriesId, watched, skipped }),
         ),
-        playtime: (await sources.steamLibrary.snapshots(userId)).map(
+        playtime: (withTimeStats ? await sources.steamLibrary.snapshots(userId) : []).map(
           ({ videogameId, month, minutes }) => ({ videogameId, month, minutes }),
         ),
-        timeEntries: await sources.timeEntries.list(),
+        timeEntries: withTimeStats ? await sources.timeEntries.list() : [],
       },
       messagesFor(language),
     ),

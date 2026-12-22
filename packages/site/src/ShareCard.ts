@@ -4,4 +4,11 @@ export interface ShareCard {
   image: string | null;
   /** Whether the picture is wide enough to be shown large above the text. */
   wide: boolean;
+  title?: string;
+  siteName?: string;
+  description?: string;
+  url?: string;
+  width?: number;
+  height?: number;
+  alt?: string;
 }

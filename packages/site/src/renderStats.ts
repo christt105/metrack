@@ -1,3 +1,4 @@
+import type { ShareCard } from './ShareCard.js';
 import { escapeHtml } from '@metrack/export';
 import { allEntries } from './allEntries.js';
 import { entryStatus } from './entryStatus.js';
@@ -188,7 +189,11 @@ function oneYear(
 }
 
 /** The statistics page: links to the yearly summaries given, totals, ratings, finished per year, genres, platforms and more, all computed here, with a year selector. */
-export function renderStats(library: Library, wrappedYears: readonly number[] = []): string {
+export function renderStats(
+  library: Library,
+  wrappedYears: readonly number[] = [],
+  share?: ShareCard,
+): string {
   const { messages } = library;
   const media = allEntries(library);
   const finished = media.filter((entry) => entryStatus(entry) === 'finished');
@@ -205,6 +210,7 @@ export function renderStats(library: Library, wrappedYears: readonly number[] = 
   const blocks = `<div data-stats-year="all">${allTime(messages, media, finished, dated)}</div>${years.map((year) => oneYear(messages, year, dated, finished, media)).join('')}`;
   return renderLayout({
     library,
+    ...(share === undefined ? {} : { share }),
     title: `${messages.stats.title} | ${ownerName(library)}`,
     active: 'stats',
     page: `<main class="wrap stats" aria-label="${messages.contentLabel}"><header class="page-head"><h1>${messages.stats.title}</h1>${selector}</header>${renderWrappedLinks(library, wrappedYears)}${blocks}</main>`,
