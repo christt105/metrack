@@ -56,8 +56,10 @@ test('searches the fake provider and adds its result to the library', async ({ p
   await page.getByRole('searchbox', { name: 'Título', exact: true }).fill('faro');
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   const result = page.getByRole('article').filter({ hasText: 'El faro de papel' });
-  await result.getByRole('button', { name: 'Añadir a la biblioteca' }).click();
+  await result.getByRole('button', { name: 'Visto hoy' }).click();
+  await result.getByRole('link', { name: /^Añadido/ }).click();
   await expect(page.getByRole('heading', { name: 'El faro de papel' })).toBeVisible();
+  await expect(page.getByText('Completado').first()).toBeVisible();
   await expect(page.getByText('Una guardafaros investiga una señal en la costa.')).toBeVisible();
   await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
   await expect(libraryLink(page, 'El faro de papel')).toBeVisible();

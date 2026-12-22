@@ -34,6 +34,7 @@ COPY --from=build /repo/packages/site/dist ./packages/site/dist
 COPY --from=build /repo/packages/site/node_modules ./packages/site/node_modules
 COPY --from=build /repo/apps/server/package.json ./apps/server/package.json
 COPY --from=build /repo/apps/server/dist ./apps/server/dist
+COPY --from=build /repo/apps/server/assets ./apps/server/assets
 COPY --from=build /repo/apps/server/node_modules ./apps/server/node_modules
 COPY --from=build /repo/apps/web/dist ./web
 COPY docker-entrypoint.sh ./docker-entrypoint.sh

@@ -17,6 +17,10 @@ export class D1SeriesRepository extends D1TableRepository<Series> implements Ser
     return this.findOneBy('tmdb_id', tmdbId);
   }
 
+  async findByTmdbIds(tmdbIds: readonly number[]): Promise<Series[]> {
+    return this.findAllBy('tmdb_id', tmdbIds);
+  }
+
   async findByTvdbId(tvdbId: number): Promise<Series | undefined> {
     return this.findOneBy('tvdb_id', tvdbId);
   }

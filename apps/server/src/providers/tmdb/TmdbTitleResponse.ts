@@ -3,6 +3,7 @@ import type { TmdbSeasonSummary } from './TmdbSeasonSummary.js';
 /** The subset of a TMDB movie or TV details response (with credits appended) that is used. */
 export interface TmdbTitleResponse {
   id: number;
+  media_type?: string;
   title?: string;
   name?: string;
   original_title?: string;

@@ -5,7 +5,7 @@ const tracking: FieldSchema[] = [
   { key: 'startedAt', kind: 'date', section: 'tracking' },
   { key: 'finishedAt', kind: 'date', section: 'tracking' },
   { key: 'rating', kind: 'rating', section: 'tracking' },
-  { key: 'review', kind: 'textarea', section: 'tracking' },
+  { key: 'review', kind: 'review', section: 'tracking' },
 ];
 
 const housekeeping: FieldSchema[] = [
@@ -39,7 +39,7 @@ export const fieldSchemas: Record<Collection, FieldSchema[]> = {
     { key: 'genres', kind: 'list', section: 'metadata' },
     { key: 'cast', kind: 'list', section: 'metadata' },
     { key: 'overview', kind: 'textarea', section: 'metadata' },
-    { key: 'review', kind: 'textarea', section: 'notes' },
+    { key: 'review', kind: 'review', section: 'notes' },
     ...housekeeping,
   ],
   seasons: [

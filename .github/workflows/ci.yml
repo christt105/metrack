@@ -120,6 +120,8 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+      - run: node apps/server/scripts/checkPreviewFont.mjs
+
   e2e:
     name: e2e
     needs: prior
@@ -228,6 +230,12 @@ jobs:
             for (const name of Object.keys(pkg.dependencies ?? {})) await import(name);
             console.log(\"runtime dependencies resolve\");
           "'
+
+      - name: Smoke test the profile card font
+        run: |
+          docker run --rm --network none \
+            --mount "type=bind,src=$PWD/apps/server/scripts/checkPreviewFont.mjs,dst=/app/apps/server/checks/checkPreviewFont.mjs,readonly" \
+            --entrypoint node metrack-ci:smoke /app/apps/server/checks/checkPreviewFont.mjs
 
   docker:
     name: Docker image

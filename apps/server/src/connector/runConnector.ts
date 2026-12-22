@@ -1,3 +1,5 @@
+import { PreviewRenderer } from '../site/PreviewRenderer.js';
+import { PublicPreviewRefresh } from './PublicPreviewRefresh.js';
 import { serve } from '@hono/node-server';
 import { WebhookSecret } from '../api/WebhookSecret.js';
 import type { Config } from '../config/Config.js';
@@ -145,12 +147,15 @@ export function runConnector(
     port: app.port,
     hostname: app.host,
   });
+  const previews = new PublicPreviewRefresh(cloud, new PreviewRenderer(), config.cloudUrl, logger);
+  const stopPreviews = previews.start();
   queue.restore();
   void pass.run();
   logger.info(
     `metrack connector listening on ${app.host}:${app.port}, syncing into ${config.cloudUrl}`,
   );
   return () => {
+    stopPreviews();
     alertScheduler?.stop();
     usageScheduler?.stop();
     server.close();

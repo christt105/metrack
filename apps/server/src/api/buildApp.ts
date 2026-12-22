@@ -1,3 +1,4 @@
+import type { PreviewImageSource } from '../site/PreviewImageSource.js';
 import { Hono } from 'hono';
 import { createHealthReport } from '@metrack/domain';
 import { languageFromAcceptLanguage } from '@metrack/site';
@@ -115,6 +116,7 @@ export interface AppDeps {
   handAddedCatalog?: HandAddedCatalogRepository;
   /** The routes the home connector syncs through, `/api/connector`. */
   connector?: ConnectorService;
+  connectorPreviews?: (routes: ApiRoutes) => void;
   /** Required from the Jellyfin webhook when set. */
   syncWebhookSecret?: WebhookSecret;
   watch?: { watchlist: WatchlistService; alerts: ReleaseAlertRepository };
@@ -130,6 +132,7 @@ export interface AppDeps {
     contactEmail: string | null;
     /** Stores rendered pages; every page is rendered per request when unset. */
     renderCache?: PublicRenderCache;
+    previewImages?: PreviewImageSource;
   };
   /** Bumped after each successful write so stored renders go stale; needed whenever `site.renderCache` is set. */
   contentVersions?: ContentVersions;
@@ -168,7 +171,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   if (deps.imageStore) registerImageRoutes(routes, deps.imageStore);
   if (deps.metadataCache) registerMetadataRoutes(routes, deps.metadataCache, deps.edit?.editor);
   if (deps.edit) {
-    const { editor, catalog, artwork, titleProviders, unlinked, resolver } = deps.edit;
+    const { editor, catalog, artwork, titleProviders, unlinked, resolver, starter } = deps.edit;
     if (deps.edit.episodeGroups) {
       registerEpisodeGroupRoutes(routes, deps.edit.episodeGroups, editor);
     }
@@ -185,12 +188,13 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
     );
     registerTimeEntryRoutes(routes, deps.edit.timeEntries);
     registerArtworkRoutes(routes, artwork, editor);
-    registerTitleRoutes(routes, titleProviders, unlinked, resolver);
+    registerTitleRoutes(routes, titleProviders, unlinked, resolver, starter);
   }
   if (deps.watch) registerWatchlistRoutes(routes, deps.watch.watchlist, deps.watch.alerts);
   registerSyncRoutes(routes, deps.sync, deps.syncQueues, deps.syncWebhookSecret);
   registerSteamRoutes(routes, deps.steam, deps.steamAchievements);
   if (deps.connector) registerConnectorRoutes(routes, deps.connector);
+  deps.connectorPreviews?.(routes);
   if (deps.settings)
     registerSettingsRoutes(
       routes,

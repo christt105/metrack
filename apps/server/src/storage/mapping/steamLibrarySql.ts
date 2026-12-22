@@ -3,6 +3,14 @@ export const RAISE_ENTRY_SQL = `UPDATE videogame_entry SET
   last_played_at = COALESCE(?, last_played_at)
   WHERE user_id = ? AND videogame_id = ?`;
 
+export const ADD_DAY_RISE_SQL = `INSERT INTO videogame_playtime_day (user_id, videogame_id, day, minutes)
+  SELECT user_id, videogame_id, ?, ? - time_spent_minutes FROM videogame_entry
+  WHERE user_id = ? AND videogame_id = ? AND time_spent_minutes IS NOT NULL AND ? > time_spent_minutes
+  ON CONFLICT (user_id, videogame_id, day) DO UPDATE SET minutes = minutes + excluded.minutes`;
+
+export const LIST_DAYS_SQL = `SELECT videogame_id, day, minutes FROM videogame_playtime_day
+  WHERE user_id = ? ORDER BY videogame_id, day`;
+
 export const UPSERT_SNAPSHOT_SQL = `INSERT INTO videogame_playtime_snapshot (user_id, videogame_id, month, minutes, recorded_at)
   VALUES (?, ?, ?, ?, ?)
   ON CONFLICT (user_id, videogame_id, month) DO UPDATE SET

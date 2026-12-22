@@ -5,7 +5,7 @@ import type { Migration } from '../Migration.js';
  * pinned, and the days without activity after which a series ready to watch is set apart as stale there (0 never).
  */
 export const nextPinnedMigration: Migration = {
-  version: 53,
+  version: 54,
   name: 'next-pinned',
   up: (db) => {
     db.exec(`

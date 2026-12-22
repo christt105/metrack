@@ -14,6 +14,10 @@ export class D1MovieRepository extends D1TableRepository<Movie> implements Movie
     return this.findOneBy('tmdb_id', tmdbId);
   }
 
+  async findByTmdbIds(tmdbIds: readonly number[]): Promise<Movie[]> {
+    return this.findAllBy('tmdb_id', tmdbIds);
+  }
+
   async listFollowed(): Promise<Movie[]> {
     return this.where('e.follow = 1 ORDER BY c.id');
   }

@@ -1,3 +1,6 @@
+import { PREVIEW_STYLE_VERSION } from '../site/hashPreviewRecipe.js';
+import type { PreviewRenderJob } from '../site/PreviewRenderJob.js';
+import { bytesBody } from '../api/bytesBody.js';
 import type {
   ConnectorSyncRequest,
   ConnectorSyncResponse,
@@ -101,14 +104,55 @@ export class CloudClient {
     return this.request('POST', '/maintenance/steam-achievements');
   }
 
+  publicPreviewHandles(): Promise<string[]> {
+    return this.request('GET', '/public-previews');
+  }
+
+  publicPreview(handle: string): Promise<PreviewRenderJob | null> {
+    return this.request(
+      'GET',
+      `/public-previews/${encodeURIComponent(handle)}?style=${PREVIEW_STYLE_VERSION}`,
+    );
+  }
+
+  async publishPublicPreview(
+    handle: string,
+    job: PreviewRenderJob,
+    png: Uint8Array,
+  ): Promise<void> {
+    const query = new URLSearchParams({ digest: job.digest, style: String(PREVIEW_STYLE_VERSION) });
+    if (job.replaces !== null) query.set('replaces', job.replaces);
+    await this.send(
+      'PUT',
+      `/public-previews/${encodeURIComponent(handle)}?${query}`,
+      'image/png',
+      bytesBody(png),
+    );
+  }
+
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const response = await this.send(
+      method,
+      path,
+      body === undefined ? undefined : 'application/json',
+      body === undefined ? undefined : JSON.stringify(body),
+    );
+    return (await response.json()) as T;
+  }
+
+  private async send(
+    method: string,
+    path: string,
+    contentType?: string,
+    body?: BodyInit,
+  ): Promise<Response> {
     const response = await this.fetchFn(`${this.baseUrl}/api/connector${path}`, {
       method,
       headers: {
         authorization: `Bearer ${this.token}`,
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(contentType === undefined ? {} : { 'content-type': contentType }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -119,6 +163,6 @@ export class CloudClient {
         `${method} ${path} answered ${response.status}${error.error ? `: ${error.error}` : ''}`,
       );
     }
-    return (await response.json()) as T;
+    return response;
   }
 }

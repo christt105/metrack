@@ -4,6 +4,8 @@ import type { MediaEntityRepository } from './MediaEntityRepository.js';
 
 export interface SeriesRepository extends MediaEntityRepository<Series> {
   findByTmdbId(tmdbId: number): Promise<Series | undefined>;
+  /** The entities of the library holding any of these TMDB ids, in one query. */
+  findByTmdbIds(tmdbIds: readonly number[]): Promise<Series[]>;
   findByTvdbId(tvdbId: number): Promise<Series | undefined>;
   listFollowed(): Promise<Series[]>;
   /** When the user in scope took each series off the next-episode list and pinned it, by series id; series with neither are absent. */
