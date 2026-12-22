@@ -112,7 +112,6 @@ export async function loadItemLibrary(
           intro: page.intro,
           description: page.description,
           about: page.about,
-          giscus: page.giscus,
         },
         movies: byId(target.movies ?? [], linked.movies),
         series: await sources.series.getMany(seriesIds),

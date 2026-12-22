@@ -7,9 +7,7 @@ import { migrations } from '../src/storage/migrations/index.js';
 import { signedInAs } from './support/signedInAs.js';
 import { OWNER_SCOPE } from './support/ownerScope.js';
 import { APP_CONTENT_SECURITY_POLICY } from '../src/api/appContentSecurityPolicy.js';
-import { PUBLIC_CONTENT_SECURITY_POLICY } from '../src/api/publicContentSecurityPolicy.js';
 import { CONTENT_SECURITY_POLICY_HEADER } from '../src/api/contentSecurityPolicyHeader.js';
-import { contentSecurityPolicyFor } from '../src/api/contentSecurityPolicyFor.js';
 import { HSTS_HEADER, SECURITY_HEADERS, withSecurityHeaders } from '../src/api/securityHeaders.js';
 import { serveAsset } from '../src/worker/serveAsset.js';
 import { serveApp } from '../src/worker/serveApp.js';
@@ -77,7 +75,7 @@ describe('security headers middleware', () => {
 describe('withSecurityHeaders', () => {
   it('copies a response whose headers are immutable', () => {
     const original = Response.redirect('https://example.org/', 302);
-    const result = withSecurityHeaders(original, true, '/');
+    const result = withSecurityHeaders(original, true);
     expectFixedHeaders(result);
     expect(result.headers.get(HSTS_HEADER[0])).toBe(HSTS_HEADER[1]);
     expect(result.status).toBe(302);
@@ -135,21 +133,6 @@ describe('wrangler run_worker_first', () => {
 });
 
 describe('content security policy', () => {
-  it.each([
-    ['/', APP_CONTENT_SECURITY_POLICY],
-    ['/index.html', APP_CONTENT_SECURITY_POLICY],
-    ['/api/health', APP_CONTENT_SECURITY_POLICY],
-    ['/assets/x', APP_CONTENT_SECURITY_POLICY],
-    ['/users', APP_CONTENT_SECURITY_POLICY],
-    ['/privacy', PUBLIC_CONTENT_SECURITY_POLICY],
-    ['/privacy/', PUBLIC_CONTENT_SECURITY_POLICY],
-    ['/u/x/', PUBLIC_CONTENT_SECURITY_POLICY],
-    ['/u/assets/x.js', PUBLIC_CONTENT_SECURITY_POLICY],
-    ['/u', PUBLIC_CONTENT_SECURITY_POLICY],
-  ])('picks the policy for %s', (path, policy) => {
-    expect(contentSecurityPolicyFor(path)).toBe(policy);
-  });
-
   it('enforces the policy with the Content-Security-Policy header only', async () => {
     const response = await setup().request('http://localhost/api/health');
     expect(CONTENT_SECURITY_POLICY_HEADER).toBe('Content-Security-Policy');
@@ -157,18 +140,17 @@ describe('content security policy', () => {
     expect(response.headers.has('Content-Security-Policy-Report-Only')).toBe(false);
   });
 
-  it('gives a route under /u the public policy', async () => {
+  it('gives the public pages the policy of the app', async () => {
     const response = await setup().request('http://localhost/u/nobody/');
     expect(
       response.headers.get(CONTENT_SECURITY_POLICY_HEADER)!.replace(/ 'nonce-[^']+'/, ''),
-    ).toBe(PUBLIC_CONTENT_SECURITY_POLICY);
+    ).toBe(APP_CONTENT_SECURITY_POLICY);
   });
 
   it('keeps a policy the route set itself, without adding a second value', async () => {
     const response = withSecurityHeaders(
       new Response('x', { headers: { [CONTENT_SECURITY_POLICY_HEADER]: "default-src 'none'" } }),
       false,
-      '/',
     );
     expect(response.headers.get(CONTENT_SECURITY_POLICY_HEADER)).toBe("default-src 'none'");
   });
@@ -186,15 +168,12 @@ describe('content security policy', () => {
     response.headers.get(CONTENT_SECURITY_POLICY_HEADER)!;
   const html = (): Response => new Response('<html>', { headers: { 'content-type': 'text/html' } });
 
-  it.each(['/', '/settings', '/u/x/', '/privacy'])(
-    'puts a fresh nonce in the script-src of an HTML response at %s',
-    (path) => {
-      const first = policyOf(withSecurityHeaders(html(), true, path));
-      const second = policyOf(withSecurityHeaders(html(), true, path));
-      expect(nonceOf(first)).toMatch(/^[A-Za-z0-9+/]{22}==$/);
-      expect(nonceOf(first)).not.toBe(nonceOf(second));
-    },
-  );
+  it('puts a fresh nonce in the script-src of an HTML response', () => {
+    const first = policyOf(withSecurityHeaders(html(), true));
+    const second = policyOf(withSecurityHeaders(html(), true));
+    expect(nonceOf(first)).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(nonceOf(first)).not.toBe(nonceOf(second));
+  });
 
   it('overwrites a policy an HTML response already carries', () => {
     const response = new Response('<html>', {
@@ -203,30 +182,24 @@ describe('content security policy', () => {
         [CONTENT_SECURITY_POLICY_HEADER]: "default-src 'none'",
       },
     });
-    expect(policyOf(withSecurityHeaders(response, true, '/'))).toContain("'nonce-");
+    expect(policyOf(withSecurityHeaders(response, true))).toContain("'nonce-");
   });
 
-  it('keeps the nonce out of style-src and gives both style-src the hash', () => {
-    const publicPolicy = policyOf(withSecurityHeaders(html(), true, '/u/x/'));
-    expect(publicPolicy).toContain(
-      "style-src 'self' 'unsafe-hashes' 'sha256-Ia8f7Xd1GU9rNhtqyt5pM4QjRB9pqCkMhfAkkeE4+l4=' https://giscus.app;",
-    );
-    expect(publicPolicy).toContain("script-src 'self' https://giscus.app 'nonce-");
-    expect(publicPolicy).not.toMatch(/style-src[^;]*nonce/);
-    const appPolicy = policyOf(withSecurityHeaders(html(), true, '/'));
-    expect(appPolicy).toContain(
+  it('keeps the nonce out of style-src, which carries the hash', () => {
+    const policy = policyOf(withSecurityHeaders(html(), true));
+    expect(policy).toContain(
       "style-src 'self' 'unsafe-hashes' 'sha256-Ia8f7Xd1GU9rNhtqyt5pM4QjRB9pqCkMhfAkkeE4+l4='",
     );
-    expect(appPolicy).not.toMatch(/style-src[^;]*nonce/);
+    expect(policy).not.toMatch(/style-src[^;]*nonce/);
   });
 
   it('leaves the policy of a non-HTML response without a nonce', () => {
     const json = new Response('{}', { headers: { 'content-type': 'application/json' } });
-    expect(policyOf(withSecurityHeaders(json, true, '/api/x'))).toBe(APP_CONTENT_SECURITY_POLICY);
+    expect(policyOf(withSecurityHeaders(json, true))).toBe(APP_CONTENT_SECURITY_POLICY);
   });
 
   it('gives a 304 a policy with a nonce', () => {
-    const response = withSecurityHeaders(new Response(null, { status: 304 }), true, '/u/x/');
+    const response = withSecurityHeaders(new Response(null, { status: 304 }), true);
     expect(nonceOf(policyOf(response))).toBeTruthy();
   });
 
@@ -251,14 +224,10 @@ describe('content security policy', () => {
     expect(direct.headers.get(CONTENT_SECURITY_POLICY_HEADER)).toContain("'nonce-");
   });
 
-  it('keeps both policies free of inline code, the public one being the app one plus giscus', () => {
-    expect(PUBLIC_CONTENT_SECURITY_POLICY).not.toContain('unsafe-inline');
+  it('allows no inline code, no frames and no comments service', () => {
     expect(APP_CONTENT_SECURITY_POLICY).not.toContain('unsafe-inline');
     expect(APP_CONTENT_SECURITY_POLICY).not.toContain('giscus');
-    expect(PUBLIC_CONTENT_SECURITY_POLICY.replaceAll(' https://giscus.app', '')).toBe(
-      APP_CONTENT_SECURITY_POLICY.replace("frame-src 'none'", 'frame-src'),
-    );
-    expect(PUBLIC_CONTENT_SECURITY_POLICY).toContain('frame-src https://giscus.app;');
+    expect(APP_CONTENT_SECURITY_POLICY).toContain("frame-src 'none'");
   });
 
   it('lets the image picker show the art of every provider it offers', () => {

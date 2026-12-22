@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { communityDay, shiftDay, type CommunityFeed } from '@metrack/domain';
+import { communityDay, communityEntryPath, shiftDay, type CommunityFeed } from '@metrack/domain';
 import { useLocale } from '../composables/useLocale';
 import { useMessages } from '../composables/useMessages';
 import { activityText } from '../logic/community/activityText';
@@ -59,7 +59,10 @@ async function more(): Promise<void> {
       v-for="entry in entries"
       :key="`${entry.person.id}-${entry.day}-${entry.collection}-${entry.itemId}`"
     >
-      <a class="activity" :href="`/u/${entry.person.handle}/${entry.collection}/${entry.itemId}`">
+      <RouterLink
+        class="activity"
+        :to="communityEntryPath(entry.person.handle, entry.collection, entry.itemId)"
+      >
         <CommunityAvatar :src="entry.person.avatar" />
         <span class="activity-text">
           <span>{{ activityText(entry, messages.community, locale.language.value) }}</span>
@@ -68,7 +71,7 @@ async function more(): Promise<void> {
         <span class="poster">
           <img v-if="entry.cover" :src="entry.cover" alt="" loading="lazy" decoding="async" />
         </span>
-      </a>
+      </RouterLink>
     </li>
   </ul>
   <p

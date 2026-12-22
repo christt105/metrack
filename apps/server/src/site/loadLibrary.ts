@@ -22,7 +22,6 @@ export function loadLibrary(
           intro: page.intro,
           description: page.description,
           about: page.about,
-          giscus: page.giscus,
         },
         movies: await sources.movies.list(),
         series: await sources.series.list(),

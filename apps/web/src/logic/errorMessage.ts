@@ -27,6 +27,7 @@ export function errorMessage(
         : messages.errors.timeLimitNone;
     }
     if (error.code === 'time_below_entries') return messages.errors.timeBelowEntries;
+    if (error.code === 'comment_limit') return messages.community.commentLimit;
     if (error.code === 'steam_managed') return messages.errors.steamManaged;
     if (error.status === 404) return messages.errors.notFound;
     return error.message;

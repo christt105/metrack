@@ -13,6 +13,7 @@ import { platformIcon } from './platformIcon.js';
 import type { PublicEntry } from './PublicEntry.js';
 import type { PublicKind } from './PublicKind.js';
 import { ratingClass, ratingTheme } from './ratingTheme.js';
+import { relatedEntries } from './relatedEntries.js';
 import { renderCard } from './renderCard.js';
 import { renderComments } from './renderComments.js';
 import { renderLayout } from './renderLayout.js';
@@ -113,34 +114,10 @@ function header(library: Library, entry: PublicEntry): string {
 }
 
 function relations(library: Library, entry: PublicEntry): string {
-  if (entry.kind === 'series') {
-    const seasons = library.seasons.filter((season) => season.seriesId === entry.id);
-    if (seasons.length === 0) return '';
-    const cards = seasons.map((season) => renderCard(library, season, season.finishedAt)).join('');
-    return `<section class="detail-section"><h2 class="section-title">${library.messages.detail.seasons}</h2><div class="grid">${cards}</div></section>`;
-  }
-  if (entry.kind === 'videogame') {
-    const parent =
-      entry.parentId === null ? undefined : findEntry(library, 'videogame', entry.parentId);
-    if (parent) {
-      return `<section class="detail-section"><h2 class="section-title">${library.messages.detail.baseGame}</h2><div class="grid">${renderCard(library, parent, parent.finishedAt)}</div></section>`;
-    }
-    const dlcs = library.videogames
-      .filter((game) => game.parentId === entry.id)
-      .sort(
-        (a, b) => (a.releaseDate ?? '9999').localeCompare(b.releaseDate ?? '9999') || a.id - b.id,
-      );
-    if (dlcs.length === 0) return '';
-    const cards = dlcs.map((dlc) => renderCard(library, dlc, dlc.finishedAt)).join('');
-    return `<section class="detail-section"><h2 class="section-title">${library.messages.detail.dlcs}</h2><div class="grid">${cards}</div></section>`;
-  }
-  if (entry.kind === 'season' && entry.seriesId !== null) {
-    const series = findEntry(library, 'series', entry.seriesId);
-    if (series) {
-      return `<section class="detail-section"><h2 class="section-title">${library.messages.detail.series}</h2><div class="grid">${renderCard(library, series, series.finishedAt)}</div></section>`;
-    }
-  }
-  return '';
+  const related = relatedEntries(library, entry);
+  if (!related) return '';
+  const cards = related.entries.map((other) => renderCard(library, other, other.finishedAt));
+  return `<section class="detail-section"><h2 class="section-title">${library.messages.detail[related.kind]}</h2><div class="grid">${cards.join('')}</div></section>`;
 }
 
 function shareCard(library: Library, entry: PublicEntry, origin: string): ShareCard {
@@ -169,7 +146,7 @@ export function renderDetail(
       ? ''
       : `<details class="synopsis"><summary><span class="synopsis-label">${library.messages.detail.synopsis}</span><span class="synopsis-preview">${overview}</span></summary><p>${overview}</p></details>`;
   const review = reviewHtml(library, entry);
-  const body = `${synopsis}${review === '' ? '' : `<div class="prose review">${review}</div>`}${relations(library, entry)}${renderComments(library)}`;
+  const body = `${synopsis}${review === '' ? '' : `<div class="prose review">${review}</div>`}${relations(library, entry)}${renderComments(library, entry)}`;
   const page = `<main aria-label="${library.messages.contentLabel}"><article class="detail">${header(library, entry)}<div class="wrap detail-body">${body}</div></article></main>`;
   return renderLayout({
     library,

@@ -35,7 +35,6 @@ describe('PublicPagePanel', () => {
       intro: '',
       description: '',
       about: '',
-      giscus: null,
     });
     expect(wrapper.text()).toContain('Saved.');
     expect(wrapper.emitted('saved')).toEqual([
@@ -81,7 +80,7 @@ describe('PublicPagePanel', () => {
     expect(hrefs).toEqual(['/u/christian/', '/u/christian/feed.xml']);
   });
 
-  it('sends the texts and the four giscus values, and clears giscus when they are empty', async () => {
+  it('sends the texts and offers no comments service', async () => {
     const updatePublicPage = vi.fn().mockResolvedValue(EMPTY_PAGE);
     const { wrapper } = await mountWithApi(
       PublicPagePanel,
@@ -90,19 +89,13 @@ describe('PublicPagePanel', () => {
     );
     await wrapper.find('input[name="intro"]').setValue('Mi sitio');
     await wrapper.find('textarea[name="about"]').setValue('## Hola');
-    await wrapper.find('input[name="giscus-repo"]').setValue('ana/site');
-    await wrapper.find('input[name="giscus-repo-id"]').setValue('R_1');
-    await wrapper.find('input[name="giscus-category"]').setValue('Announcements');
-    await wrapper.find('input[name="giscus-category-id"]').setValue('DIC_1');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(updatePublicPage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        intro: 'Mi sitio',
-        about: '## Hola',
-        giscus: { repo: 'ana/site', repoId: 'R_1', category: 'Announcements', categoryId: 'DIC_1' },
-      }),
+      expect.objectContaining({ intro: 'Mi sitio', about: '## Hola' }),
     );
+    expect(updatePublicPage.mock.calls[0]?.[0]).not.toHaveProperty('giscus');
+    expect(wrapper.find('input[name^="giscus"]').exists()).toBe(false);
   });
 
   it('lets a trusted user upload an avatar and a normal user only see the default note', async () => {

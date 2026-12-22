@@ -56,7 +56,7 @@ const CLASS_OF: Record<WrappedCard['kind'], string> = {
 
 const library = buildLibrary(
   input({
-    profile: { avatar: null, intro: 'Ana', description: null, about: null, giscus: null },
+    profile: { avatar: null, intro: 'Ana', description: null, about: null },
     movies: [1, 2, 3, 4].map((id) =>
       movie({
         id,

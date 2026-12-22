@@ -856,13 +856,6 @@ export const es: Messages = {
     about: 'Página «Acerca de»',
     aboutHint:
       'Markdown. La página «Acerca de» y su entrada de menú solo aparecen mientras haya texto aquí.',
-    comments: 'Comentarios (giscus)',
-    commentsHint:
-      'Los comentarios solo aparecen en las páginas de cada elemento cuando los cuatro valores están definidos. Consíguelos en giscus.app para un repositorio público con Discussions activado.',
-    giscusRepo: 'Repositorio (propietario/nombre)',
-    giscusRepoId: 'Id del repositorio',
-    giscusCategory: 'Categoría',
-    giscusCategoryId: 'Id de la categoría',
     save: 'Guardar',
     saved: 'Guardado.',
     open: 'Abrir la página',
@@ -874,8 +867,6 @@ export const es: Messages = {
       handle_required: 'Elige un nombre de usuario antes de activar la página.',
       invalid_public_page: 'Uno de los textos es demasiado largo.',
       invalid_avatar: 'Elige una imagen que hayas subido.',
-      invalid_giscus:
-        'Los comentarios necesitan el repositorio como propietario/nombre y el id del repositorio, la categoría y el id de la categoría.',
     } as Record<string, string>,
   },
   languagePanel: {

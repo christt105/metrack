@@ -20,7 +20,6 @@ const page = (patch: Partial<PublicPage>): PublicPage => ({
   intro: null,
   description: null,
   about: null,
-  giscus: null,
   ...patch,
 });
 
