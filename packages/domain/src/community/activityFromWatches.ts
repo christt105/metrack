@@ -42,8 +42,9 @@ export function activityFromWatches(
   after: EpisodeWatches,
   placement: ReadonlyMap<string, EpisodePlacement>,
   today: string,
+  windowDays = ACTIVITY_WINDOW_DAYS,
 ): (ActivityChange & { itemId: number })[] {
-  const firstDay = shiftDay(today, 1 - ACTIVITY_WINDOW_DAYS);
+  const firstDay = shiftDay(today, 1 - windowDays);
   const oldest = shiftDay(today, -ACTIVITY_RETENTION_DAYS);
   const lastDay = shiftDay(today, 1);
   const previous = watchesByDay(before, placement, oldest, lastDay);

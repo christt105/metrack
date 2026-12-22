@@ -1,6 +1,8 @@
-import type { ActivityRow, CommunityPerson } from '@metrack/domain';
+import type { ActivityCollection, ActivityRow, CommunityPerson } from '@metrack/domain';
+import { datedEntriesSql, missingActivitySql } from './mapping/activityBackfillSql.js';
 import {
   activityFromRow,
+  datedEntryFromRow,
   followFromRow,
   personFromRow,
   storedActivityFromRow,
@@ -18,7 +20,9 @@ import {
 import type { Row } from './mapping/Row.js';
 import type { SqlValue } from './mapping/SqlValue.js';
 import type { ActivityRepository } from './repositories/ActivityRepository.js';
+import type { DatedEntry } from './repositories/DatedEntry.js';
 import type { ExportedFollow } from './repositories/ExportedFollow.js';
+import type { MissingActivity } from './repositories/MissingActivity.js';
 import type { StoredActivity } from './repositories/StoredActivity.js';
 
 export abstract class SqlActivityRepository implements ActivityRepository {
@@ -74,6 +78,34 @@ export abstract class SqlActivityRepository implements ActivityRepository {
 
   async activity(userId: number): Promise<StoredActivity[]> {
     return (await this.read(ACTIVITY_EXPORT_SQL, userId)).map(storedActivityFromRow);
+  }
+
+  async datedEntries(
+    userId: number,
+    source: ActivityCollection,
+    days: readonly string[],
+    after: number,
+    limit: number,
+  ): Promise<DatedEntry[]> {
+    const rows = await this.read(
+      datedEntriesSql(source),
+      userId,
+      JSON.stringify(days),
+      after,
+      limit,
+    );
+    return rows.map(datedEntryFromRow);
+  }
+
+  async addMissing(
+    userId: number,
+    source: ActivityCollection,
+    rows: readonly MissingActivity[],
+    dryRun: boolean,
+  ): Promise<number> {
+    if (rows.length === 0) return 0;
+    return (await this.read(missingActivitySql(source, dryRun), userId, JSON.stringify(rows)))
+      .length;
   }
 
   async prune(before: string): Promise<void> {

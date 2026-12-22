@@ -18,10 +18,11 @@ export function activityFromEntry(
   before: Entry | undefined,
   after: Entry,
   today: string,
+  windowDays = ACTIVITY_WINDOW_DAYS,
 ): ActivityChange[] {
   const previous = finishes(before ?? {});
   const current = finishes(after);
-  const firstDay = shiftDay(today, 1 - ACTIVITY_WINDOW_DAYS);
+  const firstDay = shiftDay(today, 1 - windowDays);
   const lastDay = shiftDay(today, 1);
   const value = { episodeCount: 0, episodes: [] };
   const changes: ActivityChange[] = [];

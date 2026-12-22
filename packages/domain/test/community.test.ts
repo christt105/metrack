@@ -93,6 +93,25 @@ describe('recording community activity', () => {
     ]);
   });
 
+  it('records a longer window only when asked for one', () => {
+    const first = '2026-12-08';
+    const older = '2026-12-07';
+    const watched: EpisodeWatches = {
+      1: [{ startedAt: null, finishedAt: first }],
+      2: [{ startedAt: null, finishedAt: older }],
+    };
+    const finished = {
+      finishedAt: first,
+      rewatches: [{ startedAt: null, finishedAt: older }],
+    };
+    expect(activityFromWatches({}, watched, PLACEMENT, TODAY, 14)).toEqual([
+      { itemId: 10, kind: 'episodes', day: first, value: { episodeCount: 1, episodes: [1] } },
+    ]);
+    expect(activityFromEntry(undefined, finished, TODAY, 14)).toMatchObject([{ day: first }]);
+    expect(activityFromWatches({}, watched, PLACEMENT, TODAY)).toEqual([]);
+    expect(activityFromEntry(undefined, finished, TODAY)).toEqual([]);
+  });
+
   it('tracks first finishes, rewatches, publication and clearing a review', () => {
     const pending = { finishedAt: TODAY, pendingReview: true, review: 'Excellent' };
     const published = { ...pending, pendingReview: false };

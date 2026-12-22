@@ -1,5 +1,6 @@
-import type { ActivityRow, CommunityPerson } from '@metrack/domain';
+import { readViewings, type ActivityRow, type CommunityPerson } from '@metrack/domain';
 import { imageSrc } from '@metrack/site';
+import type { DatedEntry } from '../repositories/DatedEntry.js';
 import type { StoredActivity } from '../repositories/StoredActivity.js';
 import type { ExportedFollow } from '../repositories/ExportedFollow.js';
 import type { Row } from './Row.js';
@@ -14,6 +15,15 @@ export function personFromRow(row: Row): CommunityPerson {
     avatar: imageSrc(text(row.avatar), handle, 'thumb'),
     following: Boolean(row.following),
     followsYou: Boolean(row.follows_you),
+  };
+}
+
+export function datedEntryFromRow(row: Row): DatedEntry {
+  return {
+    id: Number(row.id),
+    version: row.version as DatedEntry['version'],
+    finishedAt: text(row.finished_at),
+    rewatches: readViewings(JSON.parse(String(row.rewatches)) as unknown[]),
   };
 }
 

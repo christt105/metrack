@@ -12,6 +12,7 @@ import { AsyncUserScope } from './users/AsyncUserScope.js';
 import { seedOwnerSettings } from './users/seedOwnerSettings.js';
 import { UserJobContext } from './users/UserJobContext.js';
 import { pruneCommunityActivity } from './community/pruneCommunityActivity.js';
+import { createCommunityActivityBackfill } from './community/createCommunityActivityBackfill.js';
 import { CommunityService } from './community/CommunityService.js';
 import { createEditServices } from './api/createEditServices.js';
 import { IgdbImageProvider } from './artwork/IgdbImageProvider.js';
@@ -373,6 +374,7 @@ const connector = new ConnectorService({
     ...(catalogRefresh ? { catalogRefresh } : {}),
     ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
     ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
+    communityActivity: createCommunityActivityBackfill(repositories, scope),
   },
   reviewAlerts,
 });
