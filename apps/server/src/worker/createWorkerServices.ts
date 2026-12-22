@@ -2,6 +2,8 @@ import { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
 import { createCommunityActivityBackfill } from '../community/createCommunityActivityBackfill.js';
 import { AccountDeletionService } from '../account/AccountDeletionService.js';
 import { createEditServices } from '../api/createEditServices.js';
+import { IgdbAvatarProvider } from '../avatars/IgdbAvatarProvider.js';
+import { SteamGridDbAvatarProvider } from '../avatars/SteamGridDbAvatarProvider.js';
 import { IgdbImageProvider } from '../artwork/IgdbImageProvider.js';
 import { SteamGridDbImageProvider } from '../artwork/SteamGridDbImageProvider.js';
 import { loadConfig } from '../config/loadConfig.js';
@@ -88,20 +90,27 @@ export function createWorkerServices(
   const igdbGames =
     igdbClient &&
     new IgdbGameProvider(igdbClient, videogames, imageStore, steamGridDb, repositories.gameArtwork);
-  const { metadataCache, titleProviders, imageProviders, tmdb } = createProviderRegistry(
-    config,
-    fetchForWorker,
-    repositories,
-    imageStore,
-    {
-      title: igdbGames,
-      images: [
-        ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
-        ...(igdbClient ? [new IgdbImageProvider(igdbClient)] : []),
-      ],
-    },
-    fakeProviders ? new FakeMovieProvider(movies) : undefined,
-  );
+  const { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb } =
+    createProviderRegistry(
+      config,
+      fetchForWorker,
+      repositories,
+      imageStore,
+      {
+        title: igdbGames,
+        images: [
+          ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
+          ...(igdbClient ? [new IgdbImageProvider(igdbClient)] : []),
+        ],
+        avatars: [
+          ...(igdbClient ? [new IgdbAvatarProvider(igdbClient)] : []),
+          ...(steamGridDb
+            ? [new SteamGridDbAvatarProvider(steamGridDb, videogames, igdbClient ?? null)]
+            : []),
+        ],
+      },
+      fakeProviders ? new FakeMovieProvider(movies) : undefined,
+    );
   const gameArtwork =
     igdbClient &&
     new GameArtworkBackfill(repositories.gameArtwork, imageStore, igdbClient, steamGridDb, logger);
@@ -143,6 +152,7 @@ export function createWorkerServices(
     steamLibrary: repositories.steamLibrary,
     titleProviders,
     imageProviders,
+    avatarProviders,
     fetchFn: fetchForWorker,
     now,
   });

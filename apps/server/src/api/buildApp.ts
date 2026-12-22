@@ -5,6 +5,7 @@ import { languageFromAcceptLanguage } from '@metrack/site';
 import { registerAuthGuard } from './registerAuthGuard.js';
 import { registerAuthRoutes } from './registerAuthRoutes.js';
 import { registerArtworkRoutes } from './registerArtworkRoutes.js';
+import { registerAvatarRoutes } from './registerAvatarRoutes.js';
 import { registerSecurityHeaders } from './registerSecurityHeaders.js';
 import { registerErrorHandler } from './registerErrorHandler.js';
 import { registerImageRoutes } from './registerImageRoutes.js';
@@ -197,6 +198,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
     );
     registerTimeEntryRoutes(routes, deps.edit.timeEntries);
     registerArtworkRoutes(routes, artwork, editor);
+    registerAvatarRoutes(routes, deps.edit.avatars);
     registerTitleRoutes(routes, titleProviders, unlinked, resolver, starter);
   }
   if (deps.watch) registerWatchlistRoutes(routes, deps.watch.watchlist, deps.watch.alerts);

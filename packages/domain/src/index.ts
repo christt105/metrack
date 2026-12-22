@@ -139,6 +139,9 @@ export type { ResolveUnlinkedResponse } from './api/ResolveUnlinkedResponse.js';
 export type { RefreshResult } from './api/RefreshResult.js';
 export type { EntityRef } from './api/EntityRef.js';
 export type { ImageCandidateList } from './api/ImageCandidateList.js';
+export { AVATAR_TITLE_TYPES, type AvatarTitleType } from './api/AvatarTitleType.js';
+export type { AvatarCandidate } from './api/AvatarCandidate.js';
+export type { AvatarCandidateList } from './api/AvatarCandidateList.js';
 export type { User } from './api/User.js';
 export type { UserRole } from './api/UserRole.js';
 export { ASSIGNABLE_ROLES } from './api/ASSIGNABLE_ROLES.js';
@@ -273,6 +276,7 @@ export {
 } from './alerts/checkIntervalMinutes.js';
 export { canUseOwnArtwork } from './canUseOwnArtwork.js';
 export { isLinkedImageUrl } from './images/isLinkedImageUrl.js';
+export { isAvatarImageUrl } from './images/isAvatarImageUrl.js';
 export { sizedImageUrl } from './images/sizedImageUrl.js';
 export { IMAGE_VARIANT_WIDTHS } from './images/IMAGE_VARIANT_WIDTHS.js';
 export type { ImageVariantWidth } from './images/ImageVariantWidth.js';

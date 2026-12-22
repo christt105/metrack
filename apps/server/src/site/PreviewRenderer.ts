@@ -44,10 +44,11 @@ async function cutout(
   width: number,
   height: number,
   radius: number,
+  position: 'centre' | 'top' = 'centre',
 ): Promise<Buffer> {
   const resized = await sharp(bytes, { limitInputPixels: 24_000_000 })
     .autoOrient()
-    .resize(width, height, { fit: 'cover' })
+    .resize(width, height, { fit: 'cover', position })
     .png()
     .toBuffer();
   return sharp(resized)
@@ -73,7 +74,7 @@ export class PreviewRenderer {
     const [banner, avatar, ...covers] = await Promise.all([
       this.art(preview?.banner, load, (bytes) => crop(bytes, WIDTH, HEIGHT)),
       this.art(preview?.avatar, load, (bytes) =>
-        cutout(bytes, AVATAR_SIZE, AVATAR_SIZE, AVATAR_SIZE / 2),
+        cutout(bytes, AVATAR_SIZE, AVATAR_SIZE, AVATAR_SIZE / 2, 'top'),
       ),
       ...(preview?.covers ?? []).map((src) =>
         this.art(src, load, (bytes) => cutout(bytes, TILE_WIDTH, TILE_HEIGHT, 15)),

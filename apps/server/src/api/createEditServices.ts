@@ -1,4 +1,5 @@
 import { ArtworkService } from '../artwork/ArtworkService.js';
+import { AvatarService } from '../avatars/AvatarService.js';
 import { buildMediaKinds } from '../media/buildMediaKinds.js';
 import { FillerListClient } from '../filler/FillerListClient.js';
 import { FillerService } from '../filler/FillerService.js';
@@ -35,6 +36,7 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
     editor,
     catalog: new MediaCatalog(kinds),
     artwork: new ArtworkService(editor, sources.series, deps.imageProviders, deps.images),
+    avatars: new AvatarService(deps.avatarProviders ?? []),
     titleProviders: deps.titleProviders,
     starter: new TitleStarter(editor, sources.seasons),
     resolver: new UnlinkedResolver(deps.unlinked, editor, deps.titleProviders, deps.cache),

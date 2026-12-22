@@ -1,4 +1,5 @@
 import type { ArtworkService } from '../artwork/ArtworkService.js';
+import type { AvatarService } from '../avatars/AvatarService.js';
 import type { MediaCatalog } from '../media/MediaCatalog.js';
 import type { MediaEditor } from '../media/MediaEditor.js';
 import type { FillerService } from '../filler/FillerService.js';
@@ -18,6 +19,7 @@ export interface EditServices {
   editor: MediaEditor;
   catalog: MediaCatalog;
   artwork: ArtworkService;
+  avatars: AvatarService;
   titleProviders: TitleProviders;
   resolver: UnlinkedResolver;
   starter: TitleStarter;
