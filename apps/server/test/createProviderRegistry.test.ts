@@ -87,7 +87,7 @@ describe('createProviderRegistry', () => {
     });
     const repositories = createSqliteRepositories(db, OWNER_SCOPE);
     const { fetch } = fakeFetch({});
-    const { imageProviders } = createProviderRegistry(
+    const { imageProviders, avatarProviders } = createProviderRegistry(
       { tmdbApiKey: 'k', tmdbLanguage: 'es-ES', openLibraryLanguage: 'es', tvdb },
       fetch,
       repositories,
@@ -95,6 +95,7 @@ describe('createProviderRegistry', () => {
       {},
     );
     expect(imageProviders.map((provider) => provider.name)).toEqual(names);
+    expect(avatarProviders.map((provider) => provider.name)).toEqual(tvdb ? ['tvdb'] : []);
   });
 
   it.each([
