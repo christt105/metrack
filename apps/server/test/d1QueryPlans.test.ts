@@ -76,6 +76,29 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.community.follows(1);
   await owner.community.activity(1);
   await owner.community.setFollowing(1, created.id, false, 'now');
+  for (const source of ['movie', 'season', 'videogame', 'book', 'series'] as const) {
+    await owner.community.datedEntries(1, source, ['2026-01-01'], 0, 10);
+    for (const dryRun of [true, false]) {
+      await owner.community.addMissing(
+        1,
+        source,
+        [
+          {
+            kind: 'finished',
+            collection: source,
+            itemId: 1,
+            day: '2026-01-01',
+            episodeCount: 0,
+            episodes: [],
+            updatedAt: 'now',
+            sourceId: 1,
+            sourceVersion: 'stale',
+          },
+        ],
+        dryRun,
+      );
+    }
+  }
   await owner.community.prune('2026-01-01');
   await owner.sessions.create({ id: 's', userId: 1, createdAt: 'a', expiresAt: 'b' });
   await owner.sessions.get('s');
@@ -534,6 +557,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT id, title, owner_id FROM \w+ WHERE owner_id IS NOT NULL/,
     scan: /^SCAN \w+/,
     why: 'admin list of hand-added items; the optional owner filter keeps the planner from the owner_id index',
+  },
+  {
+    sql: /json_each\(\?2\) [dr] WHERE/,
+    scan: /^SCAN (d|r|json_each)( EXISTS)? VIRTUAL TABLE/,
+    why: 'the community backfill walks the days or the page of rows it is given, not a table',
   },
 ];
 

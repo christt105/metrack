@@ -13,6 +13,7 @@ import {
   emptySeries,
   emptyVideogame,
 } from '../src/media/emptyEntities.js';
+import type { MissingActivity } from '../src/storage/repositories/MissingActivity.js';
 import type { Repositories } from '../src/storage/repositories/Repositories.js';
 import { CATCH_UP_LIMITS } from '../src/sync/CATCH_UP_LIMITS.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
@@ -221,13 +222,13 @@ describe.each(createBackends())('$name community backfill', { timeout: 20_000 },
       await repos.movies.update(dune.id, { finishedAt: null });
       await repos.episodeWatches.set(severance.id, {});
     });
-    const row = {
+    const row: Omit<MissingActivity, 'collection' | 'itemId' | 'sourceId' | 'sourceVersion'> = {
+      kind: 'finished',
       day: TODAY,
       episodeCount: 0,
       episodes: [],
       updatedAt: NOW.toISOString(),
-      kind: 'finished',
-    } as const;
+    };
     for (const dryRun of [true, false]) {
       const added = [
         await repos.community.addMissing(
