@@ -3,6 +3,11 @@ import { flushPromises } from '@vue/test-utils';
 import { RouterView } from 'vue-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AnyDetail } from '../src/api/AnyDetail';
+import { Session } from '../src/auth/Session';
+import { sessionKey } from '../src/auth/sessionKey';
+import { ReviewDrafts } from '../src/logic/review/ReviewDrafts';
+import { reviewDraftsKey } from '../src/logic/review/reviewDraftsKey';
+import { fakeApi } from './fakeApi';
 import { mountWithApi } from './mountWithApi';
 import { pickDate } from './pickDate';
 
@@ -65,8 +70,13 @@ const EMPTY_EPISODES = {
 
 const mounted: { unmount: () => void }[] = [];
 
-async function open(api: ApiOverrides, path = '/movies/4/edit', from = '/movies/4') {
-  const result = await mountWithApi(RouterView, api);
+async function open(
+  api: ApiOverrides,
+  path = '/movies/4/edit',
+  from = '/movies/4',
+  provide: Record<symbol, unknown> = {},
+) {
+  const result = await mountWithApi(RouterView, api, {}, provide);
   mounted.push(result.wrapper);
   await result.router.push(from);
   await result.router.push(path);
@@ -135,6 +145,36 @@ describe('MediaEditView', () => {
     await flushPromises();
     expect(patch).toHaveBeenCalledWith('movies', 4, { rating: 7 }, {});
     expect(back).toHaveBeenCalled();
+  });
+
+  it('writes the review in the review editor, recovers its draft and forgets it once saved', async () => {
+    const items = new Map<string, string>();
+    const drafts = new ReviewDrafts({
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => void items.set(key, value),
+      removeItem: (key) => void items.delete(key),
+    });
+    drafts.write('metrack.reviewDraft.1.movies.4', 'Unsaved thoughts');
+    const session = new Session(fakeApi({}));
+    session.signedIn({ id: 1, name: 'Owner', email: null, role: 'owner' });
+    const patch = vi.fn().mockResolvedValue(movie);
+    const { wrapper } = await open(
+      { library: { getDetail: vi.fn().mockResolvedValue(movie), patch } },
+      '/movies/4/edit',
+      '/movies/4',
+      { [sessionKey as symbol]: session, [reviewDraftsKey as symbol]: drafts },
+    );
+    expect(wrapper.find('[data-test="attach"]').exists()).toBe(true);
+    expect((wrapper.get('#field-review').element as HTMLTextAreaElement).value).toBe(
+      'Unsaved thoughts',
+    );
+    const { save, count } = footerButtons(wrapper);
+    expect(count.text()).toBe('1 change');
+    expect(save.attributes('disabled')).toBeUndefined();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(patch).toHaveBeenCalledWith('movies', 4, { review: 'Unsaved thoughts' }, {});
+    expect(drafts.read('metrack.reviewDraft.1.movies.4')).toBeNull();
   });
 
   it('replaces the edit entry when it was opened directly', async () => {
