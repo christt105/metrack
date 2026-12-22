@@ -24,13 +24,14 @@ import { lastPlayedAt } from './lastPlayedAt.js';
 
 const IGDB_BATCH = 400;
 
-function update(videogameId: number, game: SteamOwnedGame): SteamLibraryUpdate {
+function update(videogameId: number, game: SteamOwnedGame, day: boolean): SteamLibraryUpdate {
   return {
     videogameId,
     minutes: game.playtime_forever ?? 0,
     lastPlayedAt: lastPlayedAt(game),
     entry: true,
     snapshot: true,
+    day,
   };
 }
 
@@ -80,7 +81,8 @@ export class SteamImportService {
       if (!target || !row || !game) {
         outcomes.push({ appId, result: 'skipped' });
         const entryId = linked.get(appId);
-        if (entryId !== undefined && game) updates.push({ appId, update: update(entryId, game) });
+        if (entryId !== undefined && game)
+          updates.push({ appId, update: update(entryId, game, true) });
         continue;
       }
       const cost = STEAM_APPLY_BUDGET[target.kind];
@@ -93,7 +95,10 @@ export class SteamImportService {
       const outcome = await this.write(appId, row, target);
       outcomes.push(outcome.outcome);
       if (outcome.entryId !== undefined) {
-        updates.push({ appId, update: update(outcome.entryId, game) });
+        updates.push({
+          appId,
+          update: update(outcome.entryId, game, outcome.outcome.result === 'updated'),
+        });
       }
     }
     await this.storeDates(userId, updates, outcomes);

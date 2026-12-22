@@ -20,8 +20,8 @@ export const STEAM_REFRESH_INTERVAL_MS = 24 * 3_600_000;
 
 /**
  * Once a day per user with a Steam id, asks Steam for the owned games (one request) and, for the games already in
- * that user's library, raises the stored time to Steam's when greater, stores the last played time and records the
- * month's playtime snapshot. It never adds games and writes only what differs from what is stored, at most
+ * that user's library, raises the stored time to Steam's when greater (adding the rise to the playtime of the day of
+ * its last played time), stores the last played time and records the month's playtime snapshot. It never adds games and writes only what differs from what is stored, at most
  * `maxStatements` statements per run, so a large library is finished over several runs: the user stays due until
  * nothing is left to write and is stamped then. A step that wrote something bumps the user's content version. A failing attempt (Steam failed, answered nothing or a write failed)
  * is stamped at once, so it is retried the next day and not on every run. It never rejects.
@@ -118,12 +118,12 @@ export class SteamLibraryRefresh {
       const game = linked.get(String(steamGame.appid));
       if (!game) continue;
       const update = updateFor(game, steamGame, stored.get(game.id));
-      if (update.entry || update.snapshot) needed.push(update);
+      if (update.entry || update.snapshot || update.day) needed.push(update);
     }
     const batch: SteamLibraryUpdate[] = [];
     let statements = 0;
     for (const update of needed) {
-      const cost = Number(update.entry) + Number(update.snapshot);
+      const cost = Number(update.entry) + Number(update.snapshot) + Number(update.day);
       if (batch.length > 0 && statements + cost > budget) break;
       batch.push(update);
       statements += cost;
@@ -157,5 +157,6 @@ function updateFor(
       minutes > (game.timeSpentMinutes ?? 0) ||
       (lastPlayed !== null && lastPlayed !== game.lastPlayedAt),
     snapshot: minutes > 0 && storedMinutes !== minutes,
+    day: game.timeSpentMinutes !== null && minutes > game.timeSpentMinutes,
   };
 }

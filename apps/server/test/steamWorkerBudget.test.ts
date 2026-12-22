@@ -489,7 +489,7 @@ describe('Steam library refresh against the Workers free plan subrequest limit',
   it('writes a library of 150 games in capped steps that stay within the limit and resume where they stopped', async () => {
     await rawDb.prepare('DELETE FROM steam_refresh').run();
     const { steps, sizes } = await drain();
-    const expected = Math.ceil((2 * BIG_LIBRARY.length) / CATCH_UP_LIBRARY_STATEMENTS);
+    const expected = Math.ceil((3 * BIG_LIBRARY.length) / CATCH_UP_LIBRARY_STATEMENTS);
     expect(steps, sizes.join(', ')).toBeGreaterThanOrEqual(expected);
     const done = await rawDb
       .prepare(
@@ -501,6 +501,10 @@ describe('Steam library refresh against the Workers free plan subrequest limit',
       .prepare('SELECT COUNT(*) AS n FROM videogame_playtime_snapshot WHERE user_id = 3')
       .first();
     expect(Number(snapshots?.n)).toBe(BIG_LIBRARY.length);
+    const days = await rawDb
+      .prepare('SELECT COUNT(*) AS n FROM videogame_playtime_day WHERE user_id = 3')
+      .first();
+    expect(Number(days?.n)).toBe(BIG_LIBRARY.length);
     const due = await rawDb
       .prepare('SELECT COUNT(*) AS n FROM steam_refresh WHERE user_id = 3')
       .first();

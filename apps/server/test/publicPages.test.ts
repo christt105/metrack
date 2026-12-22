@@ -639,7 +639,13 @@ describe('the public page profile', () => {
       api.videogames.create({ ...emptyVideogame(), title: 'Long Game', status: 'in_progress' }),
     );
     const library = new SqliteSteamLibraryRepository(api.db);
-    const update = { videogameId: game.id, lastPlayedAt: null, entry: true, snapshot: true };
+    const update = {
+      videogameId: game.id,
+      lastPlayedAt: null,
+      entry: true,
+      snapshot: true,
+      day: false,
+    };
     await library.apply(OWNER.id, [{ ...update, minutes: 300 }], '2025-12-20T03:00:00.000Z');
     await library.apply(OWNER.id, [{ ...update, minutes: 900 }], '2026-05-20T03:00:00.000Z');
     const html = (await visitor('/u/christian/stats/')).body;
