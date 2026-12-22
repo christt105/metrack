@@ -1,5 +1,5 @@
 import { loadSyncConfig } from '../sync/loadSyncConfig.js';
-import type { UserSettings } from '@metrack/domain';
+import { DEFAULT_NEXT_STALE_AFTER_DAYS, type UserSettings } from '@metrack/domain';
 
 /** The settings the owner's jobs used when they were configured only through the environment. */
 export function ownerSettingsFromEnv(env: Record<string, string | undefined>): UserSettings {
@@ -11,5 +11,6 @@ export function ownerSettingsFromEnv(env: Record<string, string | undefined>): U
     language: null,
     steamId: null,
     reviewAlerts: true,
+    nextStaleAfterDays: DEFAULT_NEXT_STALE_AFTER_DAYS,
   };
 }

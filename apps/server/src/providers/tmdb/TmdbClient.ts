@@ -136,6 +136,11 @@ export class TmdbClient {
     });
   }
 
+  /** One search across movies, series and people; the caller keeps the movies and series. */
+  async searchMulti(query: string): Promise<TmdbSearchResponse> {
+    return this.get('/search/multi', { query, language: this.options.language });
+  }
+
   /** Every poster and backdrop TMDB has for a title, in the configured language, English and untextured. */
   images(path: 'movie' | 'tv', id: number): Promise<TmdbImagesResponse> {
     return this.get(`/${path}/${id}/images`, { include_image_language: this.imageLanguages() });

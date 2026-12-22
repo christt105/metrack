@@ -11,6 +11,7 @@ import { SeriesWatchTracker } from '../seasons/SeriesWatchTracker.js';
 import { SeasonRefresher } from '../seasons/SeasonRefresher.js';
 import { SeasonEpisodesService } from '../seasons/SeasonEpisodesService.js';
 import { TimeEntryService } from '../time-entries/TimeEntryService.js';
+import { TitleStarter } from '../titles/TitleStarter.js';
 import { UnlinkedResolver } from '../titles/UnlinkedResolver.js';
 import type { EditServices } from './EditServices.js';
 import type { EditServicesDeps } from './EditServicesDeps.js';
@@ -35,6 +36,7 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
     catalog: new MediaCatalog(kinds),
     artwork: new ArtworkService(editor, sources.series, deps.imageProviders, deps.images),
     titleProviders: deps.titleProviders,
+    starter: new TitleStarter(editor, sources.seasons),
     resolver: new UnlinkedResolver(deps.unlinked, editor, deps.titleProviders, deps.cache),
     series: sources.series,
     unlinked: deps.unlinked,
@@ -54,6 +56,8 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
       catalog: deps.seasonEpisodes,
       filler: deps.seasonFiller,
       watches: deps.episodeWatches,
+      settings: deps.settings,
+      scope: deps.scope,
       ...(deps.now ? { now: deps.now } : {}),
     }),
     filler: new FillerService({

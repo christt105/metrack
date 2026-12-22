@@ -13,8 +13,9 @@ export class HttpTransport {
     path: string,
     body?: unknown,
     acceptedStatuses?: readonly number[],
+    signal?: AbortSignal,
   ): Promise<T> {
-    const response = await this.send(method, path, body, acceptedStatuses);
+    const response = await this.send(method, path, body, acceptedStatuses, signal);
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
   }
@@ -24,8 +25,9 @@ export class HttpTransport {
     path: string,
     body?: unknown,
     acceptedStatuses: readonly number[] = [],
+    signal?: AbortSignal,
   ): Promise<Response> {
-    const init: RequestInit = { method };
+    const init: RequestInit = { method, ...(signal ? { signal } : {}) };
     if (body instanceof Blob) {
       init.headers = { 'content-type': body.type || 'application/octet-stream' };
       init.body = body;
@@ -38,6 +40,7 @@ export class HttpTransport {
       response = await this.fetchFn(`/api${path}`, init);
       this.onReachable(true);
     } catch (cause) {
+      if (signal?.aborted) throw cause;
       this.onReachable(false);
       throw new ApiRequestError(
         cause instanceof Error ? cause.message : 'Network error',

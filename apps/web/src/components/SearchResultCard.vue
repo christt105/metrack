@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { sizedImageUrl } from '@metrack/domain';
-import type { SearchResult } from '@metrack/domain';
+import { viewingMediumOf } from '@metrack/domain';
+import type { SearchResult, StartingStatus } from '@metrack/domain';
 import { useMessages } from '../composables/useMessages';
 import { detailPath } from '../logic/mediaRoutes';
 
 const messages = useMessages();
-defineProps<{ result: SearchResult; busy: boolean }>();
-defineEmits<{ add: [] }>();
+defineProps<{ result: SearchResult; busy: boolean; added: boolean }>();
+defineEmits<{ add: [status: StartingStatus] }>();
 </script>
 
 <template>
@@ -34,12 +35,40 @@ defineEmits<{ add: [] }>();
         <RouterLink
           v-if="result.existingId !== null"
           :to="detailPath(result.type, result.existingId)"
+          :data-test="added ? 'added' : 'existing'"
         >
-          {{ messages.search.existing }} · {{ messages.common.open }}
+          {{ added ? messages.search.justAdded : messages.search.existing }} ·
+          {{ messages.common.open }}
         </RouterLink>
-        <button v-else type="button" class="primary small" :disabled="busy" @click="$emit('add')">
-          {{ messages.search.addTitle }}
-        </button>
+        <div v-else class="quick" role="group" :aria-label="messages.search.addTitle">
+          <button
+            type="button"
+            class="primary small"
+            data-test="add-completed"
+            :disabled="busy"
+            @click="$emit('add', 'completed')"
+          >
+            {{ messages.search.quickDone[viewingMediumOf(result.type)] }}
+          </button>
+          <button
+            type="button"
+            class="small"
+            data-test="add-in_progress"
+            :disabled="busy"
+            @click="$emit('add', 'in_progress')"
+          >
+            {{ messages.search.quickDoing[viewingMediumOf(result.type)] }}
+          </button>
+          <button
+            type="button"
+            class="small"
+            data-test="add-planned"
+            :disabled="busy"
+            @click="$emit('add', 'planned')"
+          >
+            {{ messages.search.quickPlanned }}
+          </button>
+        </div>
       </div>
     </div>
   </article>
@@ -96,5 +125,11 @@ strong {
 
 .row {
   margin-top: auto;
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
 }
 </style>

@@ -8,6 +8,7 @@ import { isDone } from '../isDone.js';
 import type { Season } from '../Season.js';
 import { toSeasonEpisodeItem } from '../toSeasonEpisodeItem.js';
 import { unwatchedAired } from '../unwatchedAired.js';
+import { classifyNextRow } from './classifyNextRow.js';
 import type { NextEpisodeInput } from './NextEpisodeInput.js';
 
 function watchedOf(season: Season): number | null {
@@ -23,10 +24,25 @@ function watchedOf(season: Season): number | null {
  * after its watched count.
  */
 export function buildNextEpisodeRow(input: NextEpisodeInput): NextEpisodeRow | null {
+  const row = buildUngrouped(input);
+  if (row === null) return null;
+  const { group, activityOn } = classifyNextRow({
+    row,
+    pinned: input.pinned,
+    latestViewing: input.latestViewing,
+    today: input.today,
+    staleAfterDays: input.staleAfterDays,
+  });
+  return { ...row, group, pinned: input.pinned, activityOn };
+}
+
+type Ungrouped = Omit<NextEpisodeRow, 'group' | 'pinned' | 'activityOn'>;
+
+function buildUngrouped(input: NextEpisodeInput): Ungrouped | null {
   const { series, pick, catalog, watches, today } = input;
   const { season } = pick;
   const rewatching = pick.rewatchStart !== null;
-  const labels: NextEpisodeRow['labels'] = [];
+  const labels: Ungrouped['labels'] = [];
   if (pick.rewatch) labels.push('rewatch');
   if (pick.newSeason) labels.push('newSeason');
   const base = {

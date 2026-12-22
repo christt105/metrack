@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { SEARCHABLE_TYPES, canAddByHand } from '@metrack/domain';
-import type { SearchResult, SearchableType } from '@metrack/domain';
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { SEARCH_SCOPES, canAddByHand } from '@metrack/domain';
+import type { SearchResult, SearchScope, StartingStatus } from '@metrack/domain';
 import { ApiRequestError } from '../api/ApiRequestError';
 import { sessionKey } from '../auth/sessionKey';
 import ErrorNotice from '../components/ErrorNotice.vue';
@@ -10,18 +9,25 @@ import ManualAddForm from '../components/ManualAddForm.vue';
 import SearchResultCard from '../components/SearchResultCard.vue';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
-import { detailPath } from '../logic/mediaRoutes';
+import { todayIso } from '../logic/todayIso';
+
+const MIN_LIVE_LENGTH = 3;
+const LIVE_DELAY_MS = 400;
 
 const messages = useMessages();
 const api = useApi();
-const router = useRouter();
-const type = ref<SearchableType>('movie');
+const scope = ref<SearchScope>('all');
 const q = ref('');
 const year = ref('');
 const results = ref<SearchResult[] | null>(null);
 const searching = ref(false);
-const adding = ref(false);
+const busy = ref<ReadonlySet<string>>(new Set());
+const added = ref<ReadonlySet<string>>(new Set());
 const error = ref<unknown>(null);
+const input = ref<HTMLInputElement | null>(null);
+
+let pending: AbortController | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
 
 const session = inject(sessionKey, null);
 const mayAddByHand = computed(() => {
@@ -35,29 +41,76 @@ const nothingFound = computed(
 );
 
 const manualCollection = computed(() =>
-  type.value === 'videogame' ? 'games' : type.value === 'book' ? 'books' : null,
+  scope.value === 'videogame' ? 'games' : scope.value === 'book' ? 'books' : null,
 );
 
+function keyOf(result: SearchResult): string {
+  return `${result.provider}-${result.externalId}`;
+}
+
+function isAbort(cause: unknown): boolean {
+  return cause instanceof DOMException && cause.name === 'AbortError';
+}
+
 async function search(): Promise<void> {
+  clearTimeout(timer);
+  pending?.abort();
+  const text = q.value.trim();
+  if (!text) return;
+  const controller = new AbortController();
+  pending = controller;
   searching.value = true;
   error.value = null;
-  results.value = null;
   try {
-    const yearNumber = year.value ? Number(year.value) : undefined;
-    results.value = (await api.library.search(type.value, q.value.trim(), yearNumber)).results;
+    const yearNumber = scope.value !== 'all' && year.value ? Number(year.value) : undefined;
+    const found = await api.library.search(scope.value, text, yearNumber, controller.signal);
+    if (pending !== controller) return;
+    results.value = found.results;
   } catch (cause) {
+    if (isAbort(cause) || pending !== controller) return;
+    results.value = null;
     error.value = cause;
   } finally {
-    searching.value = false;
+    if (pending === controller) {
+      searching.value = false;
+      pending = null;
+    }
   }
 }
 
-async function add(result: SearchResult): Promise<void> {
-  adding.value = true;
+function searchSoon(): void {
+  clearTimeout(timer);
+  if (q.value.trim().length < MIN_LIVE_LENGTH) {
+    pending?.abort();
+    pending = null;
+    searching.value = false;
+    return;
+  }
+  timer = setTimeout(() => void search(), LIVE_DELAY_MS);
+}
+
+function mark(set: ReadonlySet<string>, key: string, on: boolean): ReadonlySet<string> {
+  const next = new Set(set);
+  if (on) next.add(key);
+  else next.delete(key);
+  return next;
+}
+
+async function add(result: SearchResult, status: StartingStatus): Promise<void> {
+  const key = keyOf(result);
+  busy.value = mark(busy.value, key, true);
   error.value = null;
+  const today = todayIso();
   try {
-    const ref = await api.library.addTitle({ type: result.type, externalId: result.externalId });
-    await router.push(detailPath(ref.type, ref.id));
+    const ref = await api.library.addTitle({
+      type: result.type,
+      externalId: result.externalId,
+      status,
+      ...(status === 'in_progress' ? { startedAt: today } : {}),
+      ...(status === 'completed' ? { finishedAt: today } : {}),
+    });
+    result.existingId = ref.id;
+    added.value = mark(added.value, key, true);
   } catch (cause) {
     if (cause instanceof ApiRequestError && cause.code === 'already_added') {
       const existing = (cause.details as { existingId?: number } | undefined)?.existingId;
@@ -65,9 +118,31 @@ async function add(result: SearchResult): Promise<void> {
     }
     error.value = cause;
   } finally {
-    adding.value = false;
+    busy.value = mark(busy.value, key, false);
   }
 }
+
+function focusOnSlash(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null;
+  const typing =
+    target !== null &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+  if (event.key !== '/' || typing || event.metaKey || event.ctrlKey || event.altKey) return;
+  event.preventDefault();
+  input.value?.focus();
+}
+
+watch([q, year], searchSoon);
+watch(scope, () => {
+  results.value = null;
+  if (q.value.trim()) searchSoon();
+});
+onMounted(() => window.addEventListener('keydown', focusOnSlash));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', focusOnSlash);
+  clearTimeout(timer);
+  pending?.abort();
+});
 </script>
 
 <template>
@@ -76,17 +151,18 @@ async function add(result: SearchResult): Promise<void> {
     <form class="form" role="search" @submit.prevent="search">
       <div class="types" role="group" :aria-label="messages.list.type">
         <button
-          v-for="option in SEARCHABLE_TYPES"
+          v-for="option in SEARCH_SCOPES"
           :key="option"
           type="button"
           class="chip"
-          :aria-pressed="type === option"
-          @click="type = option"
+          :aria-pressed="scope === option"
+          @click="scope = option"
         >
-          {{ messages.typeLabels[option] }}
+          {{ option === 'all' ? messages.search.all : messages.typeLabels[option] }}
         </button>
       </div>
       <input
+        v-if="scope !== 'all'"
         v-model="year"
         type="number"
         min="1800"
@@ -96,14 +172,17 @@ async function add(result: SearchResult): Promise<void> {
         :aria-label="messages.search.year"
       />
       <input
+        ref="input"
         v-model="q"
         type="search"
         required
+        autofocus
         class="q"
         :placeholder="messages.search.placeholder"
         :aria-label="messages.search.placeholder"
+        :aria-keyshortcuts="'/'"
       />
-      <button type="submit" class="primary" :disabled="searching || !q.trim()">
+      <button type="submit" class="primary" :disabled="!q.trim()">
         {{ searching ? messages.search.searching : messages.search.submit }}
       </button>
     </form>
@@ -112,13 +191,14 @@ async function add(result: SearchResult): Promise<void> {
     <p v-if="manualCollection && nothingFound" class="muted" data-test="manual-hint">
       {{ mayAddByHand ? messages.search.manualAfterSearch : messages.search.manualAskOwner }}
     </p>
-    <div class="results">
+    <div class="results" :aria-busy="searching">
       <SearchResultCard
         v-for="result in results ?? []"
-        :key="`${result.provider}-${result.externalId}`"
+        :key="keyOf(result)"
         :result="result"
-        :busy="adding"
-        @add="add(result)"
+        :busy="busy.has(keyOf(result))"
+        :added="added.has(keyOf(result))"
+        @add="(status) => add(result, status)"
       />
     </div>
     <ManualAddForm v-if="manualCollection" :key="manualCollection" :collection="manualCollection" />
@@ -128,7 +208,7 @@ async function add(result: SearchResult): Promise<void> {
 <style scoped>
 .form {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: 1fr;
   gap: var(--s-3);
   margin-bottom: var(--s-6);
 }
@@ -165,8 +245,16 @@ async function add(result: SearchResult): Promise<void> {
   margin-bottom: var(--s-6);
 }
 
+.form:has(.year) {
+  grid-template-columns: 110px 1fr;
+}
+
 @media (min-width: 760px) {
   .form {
+    grid-template-columns: 1fr auto;
+  }
+
+  .form:has(.year) {
     grid-template-columns: 120px 1fr auto;
   }
 

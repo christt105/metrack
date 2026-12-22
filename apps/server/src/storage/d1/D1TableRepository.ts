@@ -270,6 +270,15 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
     return true;
   }
 
+  /** The entities whose column is one of the values, in one query. The column name must be a trusted constant. */
+  protected async findAllBy(column: string, values: readonly SqlValue[]): Promise<T[]> {
+    if (values.length === 0) return [];
+    return this.where(
+      `${qualifyColumn(this.spec, column)} IN (${placeholders(values.length)}) ORDER BY c.id`,
+      ...values,
+    );
+  }
+
   /** First entity whose column equals the value. The column name must be a trusted constant. */
   protected async findOneBy(column: string, value: SqlValue): Promise<T | undefined> {
     return (

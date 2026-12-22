@@ -1,3 +1,4 @@
+import type { PlaytimeDay } from './PlaytimeDay.js';
 import type { PlaytimeSnapshot } from './PlaytimeSnapshot.js';
 import type { SteamAchievementsCandidate } from './SteamAchievementsCandidate.js';
 import type { SteamLibraryUpdate } from './SteamLibraryUpdate.js';
@@ -9,11 +10,14 @@ import type { SteamLibraryUpdate } from './SteamLibraryUpdate.js';
 export interface SteamLibraryRepository {
   /**
    * Raises the stored time of each `entry` update to Steam's when greater (never lowers it), sets its last played
-   * time when Steam gave one, and records the snapshot of the month of `at` for every update with minutes. One
-   * atomic write.
+   * time when Steam gave one, records the snapshot of the month of `at` for every update with minutes and, for every
+   * `day` update whose minutes exceed the stored time (which has one), adds the rise to the playtime of the day of
+   * its last played time, or of `at` when it has none. One atomic write.
    */
   apply(userId: number, updates: readonly SteamLibraryUpdate[], at: string): Promise<void>;
   snapshots(userId: number): Promise<PlaytimeSnapshot[]>;
+  /** The daily playtime of every game of `userId`, by game then day. */
+  playtimeDays(userId: number): Promise<PlaytimeDay[]>;
   /** The snapshots of one game of `userId`, oldest month first. */
   gameSnapshots(userId: number, videogameId: number): Promise<PlaytimeSnapshot[]>;
   /** The minutes stored for `userId` in `month` (`YYYY-MM`), by game id, in one query. */

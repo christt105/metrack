@@ -111,14 +111,26 @@ describe.each(backends)('$name: time entries', (backend) => {
   });
 
   it('leaves a game with Steam playtime snapshots alone when setting its undated time', async () => {
-    const update = { videogameId: gameId, lastPlayedAt: null, entry: true, snapshot: true };
+    const update = {
+      videogameId: gameId,
+      lastPlayedAt: null,
+      entry: true,
+      snapshot: true,
+      day: false,
+    };
     await owner.steamLibrary.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-12-05T03:00:00Z');
     await owner.timeEntries.setUndated('videogame', gameId, 5);
     expect((await owner.videogames.get(gameId))?.timeSpentMinutes).toBe(600);
   });
 
   it('never touches the time of a game with Steam playtime snapshots', async () => {
-    const update = { videogameId: gameId, lastPlayedAt: null, entry: true, snapshot: true };
+    const update = {
+      videogameId: gameId,
+      lastPlayedAt: null,
+      entry: true,
+      snapshot: true,
+      day: false,
+    };
     await owner.steamLibrary.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-12-05T03:00:00Z');
     await owner.timeEntries.add('videogame', gameId, '2024-05-01', 120);
     const [entry] = await owner.timeEntries.listFor('videogame', gameId);

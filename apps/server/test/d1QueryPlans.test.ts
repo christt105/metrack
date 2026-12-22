@@ -51,6 +51,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     language: null,
     steamId: null,
     reviewAlerts: true,
+    nextStaleAfterDays: 90,
   };
   await owner.settings.save(created.id, settings);
   await owner.settings.get(created.id);
@@ -100,6 +101,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.movies.list();
   await owner.movies.listFollowed();
   await owner.movies.findByTmdbId(1);
+  await owner.movies.findByTmdbIds([1, 2]);
   await owner.movies.update(
     movie.id,
     { rating: 5 },
@@ -122,10 +124,12 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
 
   const series = await owner.series.create({ ...emptySeries(), tmdbId: 2, tvdbId: 3, title: 'S' });
   await owner.series.findByTmdbId(2);
+  await owner.series.findByTmdbIds([2, 3]);
   await owner.series.findByTvdbId(3);
   await owner.series.listFollowed();
-  await owner.series.listNextHidden();
+  await owner.series.listNextMarks();
   await owner.series.setNextHidden(series.id, null);
+  await owner.series.setNextPinned(series.id, null);
   await owner.series.list();
   const season = await owner.seasons.create({ ...emptySeason(), seriesId: series.id });
   await owner.seasons.listSeriesIds();
@@ -213,10 +217,20 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.videogames.list();
   await owner.steamLibrary.apply(
     1,
-    [{ videogameId: game.id, minutes: 5, lastPlayedAt: null, entry: true, snapshot: true }],
+    [
+      {
+        videogameId: game.id,
+        minutes: 5,
+        lastPlayedAt: null,
+        entry: true,
+        snapshot: true,
+        day: false,
+      },
+    ],
     '2026-12-01T00:00:00.000Z',
   );
   await owner.steamLibrary.snapshots(1);
+  await owner.steamLibrary.playtimeDays(1);
   await owner.steamLibrary.monthSnapshots(1, '2026-12');
   await owner.steamLibrary.gameSnapshots(1, game.id);
   await owner.steamLibrary.achievementsBacklog('2026-12-01T00:00:00.000Z', 5);

@@ -214,6 +214,8 @@ const edit = createEditServices({
   seasonFiller: repositories.seasonFiller,
   episodeWatches: repositories.episodeWatches,
   transactions: repositories.transactions,
+  settings: repositories.settings,
+  scope,
   steamLibrary: repositories.steamLibrary,
   titleProviders,
   imageProviders,

@@ -392,6 +392,23 @@ describe('POST /api/steam/apply', () => {
     ]);
   });
 
+  it('adds the rise of a game already in the library to the day Steam last saw it played, never the first total of a new one', async () => {
+    await link();
+    await post('/api/steam/apply', { appIds: ['10', '40'] });
+    expect(api.db.prepare('SELECT day, minutes FROM videogame_playtime_day').all()).toEqual([
+      { day: '2023-11-14', minutes: 400 },
+    ]);
+    net.state.owned = owned.map((g) => (g.appid === 10 ? { ...g, playtime_forever: 650 } : g));
+    await post('/api/steam/apply', { appIds: ['10', '40'] });
+    expect(api.db.prepare('SELECT day, minutes FROM videogame_playtime_day').all()).toEqual([
+      { day: '2023-11-14', minutes: 550 },
+    ]);
+    await post('/api/steam/apply', { appIds: ['10', '40'] });
+    expect(api.db.prepare('SELECT minutes FROM videogame_playtime_day').all()).toEqual([
+      { minutes: 550 },
+    ]);
+  });
+
   it('is idempotent: repeating a batch adds nothing and changes nothing', async () => {
     await link();
     await post('/api/steam/apply', { appIds: ['10', '40', '50'] });

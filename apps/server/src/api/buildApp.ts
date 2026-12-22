@@ -180,7 +180,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   if (deps.imageStore) registerImageRoutes(routes, deps.imageStore);
   if (deps.metadataCache) registerMetadataRoutes(routes, deps.metadataCache, deps.edit?.editor);
   if (deps.edit) {
-    const { editor, catalog, artwork, titleProviders, unlinked, resolver } = deps.edit;
+    const { editor, catalog, artwork, titleProviders, unlinked, resolver, starter } = deps.edit;
     if (deps.edit.episodeGroups) {
       registerEpisodeGroupRoutes(routes, deps.edit.episodeGroups, editor);
     }
@@ -197,7 +197,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
     );
     registerTimeEntryRoutes(routes, deps.edit.timeEntries);
     registerArtworkRoutes(routes, artwork, editor);
-    registerTitleRoutes(routes, titleProviders, unlinked, resolver);
+    registerTitleRoutes(routes, titleProviders, unlinked, resolver, starter);
   }
   if (deps.watch) registerWatchlistRoutes(routes, deps.watch.watchlist, deps.watch.alerts);
   registerSyncRoutes(routes, deps.sync, deps.syncQueues, deps.syncWebhookSecret);

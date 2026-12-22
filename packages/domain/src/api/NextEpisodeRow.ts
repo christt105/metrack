@@ -1,5 +1,6 @@
 import type { EpisodeSource } from '../EpisodeSource.js';
 import type { NextEpisodeAvailability } from './NextEpisodeAvailability.js';
+import type { NextEpisodeGroup } from './NextEpisodeGroup.js';
 import type { NextEpisodeLabel } from './NextEpisodeLabel.js';
 import type { NextEpisodeProgress } from './NextEpisodeProgress.js';
 import type { NextEpisodeSeason } from './NextEpisodeSeason.js';
@@ -20,4 +21,9 @@ export interface NextEpisodeRow {
   progress: NextEpisodeProgress;
   /** When the user last marked or skipped an episode of the series; null for series from before it was recorded. */
   lastActivityAt: string | null;
+  group: NextEpisodeGroup;
+  /** Whether the user pinned the series to the top of the list. */
+  pinned: boolean;
+  /** The day of the latest activity of the row (`YYYY-MM-DD`): the last activity, the latest viewing or the air date of a new season already out; null when there is none. */
+  activityOn: string | null;
 }

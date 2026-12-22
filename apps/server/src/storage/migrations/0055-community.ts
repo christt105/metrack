@@ -1,7 +1,7 @@
 import type { Migration } from '../Migration.js';
 
 export const communityMigration: Migration = {
-  version: 53,
+  version: 55,
   name: 'community',
   up: (db) => {
     db.exec(`

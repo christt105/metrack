@@ -1,5 +1,14 @@
 export type FieldKind =
-  'text' | 'link' | 'textarea' | 'date' | 'integer' | 'rating' | 'list' | 'platforms' | 'boolean';
+  | 'text'
+  | 'link'
+  | 'textarea'
+  | 'review'
+  | 'date'
+  | 'integer'
+  | 'rating'
+  | 'list'
+  | 'platforms'
+  | 'boolean';
 
 export type FieldSection = 'ids' | 'metadata' | 'tracking' | 'notes';
 

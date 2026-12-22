@@ -50,12 +50,12 @@ import { reviewAlertsMigration } from './0048-review-alerts.js';
 import { gameDlcMigration } from './0049-game-dlc.js';
 import { catalogRefreshMigration } from './0050-catalog-refresh.js';
 import { timeEntryMigration } from './0051-time-entry.js';
+import { playtimeDayMigration } from './0053-playtime-day.js';
 import { sharedGameParentMigration } from './0052-shared-game-parent.js';
-
-import { communityMigration } from './0053-community.js';
-
-import { activityRetentionMigration } from './0054-activity-retention.js';
-import { episodeWatchStateMigration } from './0055-episode-watch-state.js';
+import { nextPinnedMigration } from './0054-next-pinned.js';
+import { communityMigration } from './0055-community.js';
+import { activityRetentionMigration } from './0056-activity-retention.js';
+import { episodeWatchStateMigration } from './0057-episode-watch-state.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -110,6 +110,8 @@ export const migrations: readonly Migration[] = [
   catalogRefreshMigration,
   timeEntryMigration,
   sharedGameParentMigration,
+  playtimeDayMigration,
+  nextPinnedMigration,
   communityMigration,
   activityRetentionMigration,
   episodeWatchStateMigration,

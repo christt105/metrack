@@ -236,6 +236,14 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
   }
 
   /** First entity whose column equals the value. The column name must be a trusted constant. */
+  protected findAllBy(column: string, values: readonly SQLInputValue[]): T[] {
+    if (values.length === 0) return [];
+    return this.where(
+      `${qualifyColumn(this.spec, column)} IN (${placeholders(values.length)}) ORDER BY c.id`,
+      ...values,
+    );
+  }
+
   protected findOneBy(column: string, value: SQLInputValue): T | undefined {
     return this.where(`${qualifyColumn(this.spec, column)} = ? ORDER BY c.id LIMIT 1`, value)[0];
   }

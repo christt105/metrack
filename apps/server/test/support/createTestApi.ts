@@ -49,6 +49,7 @@ import type { UnlinkedTitleRepository } from '../../src/storage/repositories/Unl
 import { SqliteVideogameRepository } from '../../src/storage/sqlite/SqliteVideogameRepository.js';
 import type { VideogameRepository } from '../../src/storage/repositories/VideogameRepository.js';
 import { TitleProviders } from '../../src/titles/TitleProviders.js';
+import { TmdbMultiSearch } from '../../src/titles/TmdbMultiSearch.js';
 import { TmdbMovieProvider } from '../../src/titles/TmdbMovieProvider.js';
 import { TmdbSeriesProvider } from '../../src/titles/TmdbSeriesProvider.js';
 import { ApiTokenService } from '../../src/auth/ApiTokenService.js';
@@ -155,6 +156,7 @@ export async function createTestApi(
   const titleProviders = new TitleProviders();
   titleProviders.register(new TmdbMovieProvider(tmdb, movies, cache));
   titleProviders.register(new TmdbSeriesProvider(tmdb, series, refresher, cache));
+  titleProviders.registerMulti(new TmdbMultiSearch(tmdb, movies, series));
   const imageProviders: ImageProvider[] = [
     new TmdbImageProvider(tmdb),
     new SteamGridDbImageProvider(new SteamGridDbClient(fetchFn, 'token')),
@@ -181,6 +183,8 @@ export async function createTestApi(
     seasonCatalogStore: new SqliteSeasonCatalogBackfillRepository(db),
     seasonFiller,
     episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
+    settings: new SqliteUserSettingsRepository(db),
+    scope,
     steamLibrary: new SqliteSteamLibraryRepository(db),
     titleProviders,
     imageProviders,

@@ -14,6 +14,7 @@ import type {
 } from '@metrack/domain';
 import type { ExportedFollow } from '../storage/repositories/ExportedFollow.js';
 import type { StoredActivity } from '../storage/repositories/StoredActivity.js';
+import type { PlaytimeDay } from '../storage/repositories/PlaytimeDay.js';
 import type { PlaytimeSnapshot } from '../storage/repositories/PlaytimeSnapshot.js';
 import type { ExportedEpisodeWatches } from './ExportedEpisodeWatches.js';
 
@@ -50,6 +51,7 @@ export interface AccountExport {
   videogames: Videogame[];
   /** Steam lifetime playtime of each game as last seen in each month, the last one of a month being its closing total. */
   playtimeSnapshots: PlaytimeSnapshot[];
+  playtimeDays: PlaytimeDay[];
   books: Book[];
   /** The minutes logged on games and books, one entry per item and day. */
   timeEntries: TimeEntry[];

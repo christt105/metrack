@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
-import type { Collection, MediaStatus, Season } from '@metrack/domain';
+import { canUseOwnArtwork, type Collection, type MediaStatus, type Season } from '@metrack/domain';
 import type { AnyDetail } from '../api/AnyDetail';
 import { sessionKey } from '../auth/sessionKey';
 import AppIcon from '../components/AppIcon.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import FieldInput from '../components/FieldInput.vue';
 import FieldRow from '../components/FieldRow.vue';
+import ReviewEditor from '../components/ReviewEditor.vue';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
+import { useReviewDrafts } from '../composables/useReviewDrafts';
 import { fieldLabel } from '../i18n/fieldLabel';
 import { countFormChanges } from '../logic/countFormChanges';
 import type { FieldSchema, FieldSection } from '../logic/FieldSchema';
@@ -17,6 +19,7 @@ import { fieldSchemas, isTracked } from '../logic/fieldSchemas';
 import { buildPatch, DraftError, toDraft } from '../logic/formDraft';
 import type { Draft } from '../logic/formDraft';
 import { openableLink } from '../logic/openableLink';
+import { reviewDraftKey } from '../logic/review/reviewDraftKey';
 import { saveForAll } from '../logic/saveForAll';
 import { statusOptions } from '../logic/statusOptions';
 
@@ -25,6 +28,7 @@ const props = defineProps<{ collection: Collection; id: number }>();
 
 const api = useApi();
 const session = inject(sessionKey, null);
+const drafts = useReviewDrafts();
 const router = useRouter();
 const route = useRoute();
 const detail = ref<AnyDetail | null>(null);
@@ -37,6 +41,7 @@ const error = ref<unknown>(null);
 const invalid = ref<{ key: string; reason: string } | null>(null);
 const leaving = ref(false);
 const datesDerived = ref(false);
+const uploading = ref(false);
 let ticket = 0;
 
 const schemas = computed(() => fieldSchemas[props.collection]);
@@ -47,6 +52,17 @@ const currentStatus = computed<MediaStatus>(() =>
   detail.value && 'status' in detail.value ? detail.value.status : 'planned',
 );
 const options = computed(() => statusOptions(currentStatus.value));
+const canUpload = computed(() => {
+  const user = session?.user.value;
+  return user ? canUseOwnArtwork(user.role) : false;
+});
+const draftKey = computed(() => {
+  const user = session?.user.value;
+  return user ? reviewDraftKey(user.id, props.collection, props.id) : null;
+});
+const savedReview = computed(() =>
+  detail.value && 'review' in detail.value ? (detail.value.review ?? '') : '',
+);
 const changes = computed(() =>
   detail.value
     ? countFormChanges({
@@ -94,6 +110,17 @@ const DERIVED_KEYS = ['startedAt', 'finishedAt'];
 
 function isDerived(key: string): boolean {
   return datesDerived.value && DERIVED_KEYS.includes(key);
+}
+
+function fieldHint(schema: FieldSchema): string | undefined {
+  if (isDerived(schema.key) && schema.key === 'finishedAt') return messages.edit.datesDerived;
+  if (schema.kind === 'list') return messages.detail.listHint;
+  if (schema.kind === 'review' && uploading.value) return messages.reviewEditor.busy;
+  return undefined;
+}
+
+function forgetDraft(): void {
+  if (draftKey.value !== null) drafts.clear(draftKey.value);
 }
 
 function isEdited(key: string): boolean {
@@ -153,12 +180,13 @@ async function leave(): Promise<void> {
 
 async function cancel(): Promise<void> {
   if (dirty.value && !window.confirm(messages.edit.leaveConfirm)) return;
+  forgetDraft();
   await leave();
 }
 
 async function save(): Promise<void> {
   const current = detail.value;
-  if (!current || !dirty.value || saving.value) return;
+  if (!current || !dirty.value || saving.value || uploading.value) return;
   error.value = null;
   invalid.value = null;
   let patch: Record<string, unknown>;
@@ -185,6 +213,7 @@ async function save(): Promise<void> {
     }
     for (const key of releases.value)
       await api.library.unmarkEdited(props.collection, props.id, key);
+    forgetDraft();
     await leave();
   } catch (cause) {
     leaving.value = false;
@@ -243,23 +272,30 @@ watch(() => [props.collection, props.id], load, { immediate: true });
               :label="fieldLabel(messages, schema.key)"
               :edited="isEdited(schema.key)"
               :released="releases.includes(schema.key)"
-              :hint="
-                isDerived(schema.key) && schema.key === 'finishedAt'
-                  ? messages.edit.datesDerived
-                  : schema.kind === 'list'
-                    ? messages.detail.listHint
-                    : undefined
-              "
+              :hint="fieldHint(schema)"
               :invalid="invalid?.key === schema.key ? invalid.reason : undefined"
               :class="{
                 wide:
                   schema.kind === 'textarea' ||
+                  schema.kind === 'review' ||
                   schema.kind === 'list' ||
                   schema.kind === 'platforms',
               }"
               @release="toggleRelease(schema.key)"
             >
+              <ReviewEditor
+                v-if="schema.kind === 'review'"
+                :id="fieldId(schema.key)"
+                :key="draftKey ?? schema.key"
+                :saved="savedReview"
+                :draft-key="draftKey"
+                :can-upload="canUpload"
+                :model-value="String(draft[schema.key] ?? '')"
+                @update:model-value="draft[schema.key] = $event"
+                @busy="uploading = $event"
+              />
               <FieldInput
+                v-else
                 :id="fieldId(schema.key)"
                 :kind="schema.kind"
                 :required="schema.required"
@@ -310,7 +346,12 @@ watch(() => [props.collection, props.id], load, { immediate: true });
         <button type="button" :disabled="saving" @click="cancel">
           {{ messages.common.cancel }}
         </button>
-        <button type="submit" form="edit-form" class="primary" :disabled="!dirty || saving">
+        <button
+          type="submit"
+          form="edit-form"
+          class="primary"
+          :disabled="!dirty || saving || uploading"
+        >
           {{ saving ? messages.common.saving : messages.common.save }}
         </button>
       </div>

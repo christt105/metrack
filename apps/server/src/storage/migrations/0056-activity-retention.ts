@@ -1,7 +1,7 @@
 import type { Migration } from '../Migration.js';
 
 export const activityRetentionMigration: Migration = {
-  version: 54,
+  version: 56,
   name: 'activity-retention',
   up: (db) => {
     db.exec(`

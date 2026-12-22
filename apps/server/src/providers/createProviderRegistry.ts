@@ -15,6 +15,7 @@ import type { Repositories } from '../storage/repositories/index.js';
 import { OpenLibraryBookProvider } from '../titles/OpenLibraryBookProvider.js';
 import type { TitleProvider } from '../titles/TitleProvider.js';
 import { TitleProviders } from '../titles/TitleProviders.js';
+import { TmdbMultiSearch } from '../titles/TmdbMultiSearch.js';
 import { TmdbMovieProvider } from '../titles/TmdbMovieProvider.js';
 import { TmdbSeriesProvider } from '../titles/TmdbSeriesProvider.js';
 import { HardcoverClient } from './hardcover/HardcoverClient.js';
@@ -63,6 +64,7 @@ export function createProviderRegistry(
         metadataCache,
       ),
     );
+    titleProviders.registerMulti(new TmdbMultiSearch(tmdb, movies, series));
     imageProviders.push(new TmdbImageProvider(tmdb));
   }
 

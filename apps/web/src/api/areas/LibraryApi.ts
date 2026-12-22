@@ -12,7 +12,7 @@ import type {
   ResolveUnlinkedRequest,
   ResolveUnlinkedResponse,
   SearchResult,
-  SearchableType,
+  SearchScope,
   UnlinkedTitle,
 } from '@metrack/domain';
 import { buildQueryString } from '../buildQueryString';
@@ -93,8 +93,19 @@ export class LibraryApi {
     return this.transport.request('POST', `/metadata/${type}/${id}/refresh`);
   }
 
-  search(type: SearchableType, q: string, year?: number): Promise<{ results: SearchResult[] }> {
-    return this.transport.request('GET', `/search${buildQueryString({ type, q, year })}`);
+  search(
+    type: SearchScope,
+    q: string,
+    year?: number,
+    signal?: AbortSignal,
+  ): Promise<{ results: SearchResult[] }> {
+    return this.transport.request(
+      'GET',
+      `/search${buildQueryString({ type, q, year })}`,
+      undefined,
+      undefined,
+      signal,
+    );
   }
 
   addTitle(request: AddTitleRequest): Promise<EntityRef> {

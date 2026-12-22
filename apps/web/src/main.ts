@@ -10,6 +10,9 @@ import { Session } from './auth/Session';
 import { sessionKey } from './auth/sessionKey';
 import { Locale } from './i18n/Locale';
 import { localeKey } from './i18n/localeKey';
+import { deviceStorage } from './logic/review/deviceStorage';
+import { ReviewDrafts } from './logic/review/ReviewDrafts';
+import { reviewDraftsKey } from './logic/review/reviewDraftsKey';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 import { createAppRouter } from './router/createAppRouter';
 import { installAuthGuard } from './router/installAuthGuard';
@@ -38,6 +41,7 @@ createApp(App)
   .provide(libraryCacheKey, libraryCache)
   .provide(connectivityKey, connectivity)
   .provide(localeKey, locale)
+  .provide(reviewDraftsKey, new ReviewDrafts(deviceStorage()))
   .use(router)
   .mount('#app');
 

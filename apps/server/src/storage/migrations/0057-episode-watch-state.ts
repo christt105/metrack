@@ -1,7 +1,7 @@
 import type { Migration } from '../Migration.js';
 
 export const episodeWatchStateMigration: Migration = {
-  version: 55,
+  version: 57,
   name: 'episode-watch-state',
   up: (db) => {
     db.exec(`
