@@ -76,6 +76,9 @@ const row = (
     filler: { '103': 'filler' },
     today: TODAY,
     lastActivityAt: '2026-03-01T10:00:00.000Z',
+    pinned: false,
+    latestViewing: null,
+    staleAfterDays: null,
   });
 
 const four = [episode(1), episode(2), episode(3), episode(4)];

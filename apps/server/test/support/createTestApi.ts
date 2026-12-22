@@ -181,6 +181,8 @@ export async function createTestApi(
     seasonCatalogStore: new SqliteSeasonCatalogBackfillRepository(db),
     seasonFiller,
     episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
+    settings: new SqliteUserSettingsRepository(db),
+    scope,
     steamLibrary: new SqliteSteamLibraryRepository(db),
     titleProviders,
     imageProviders,

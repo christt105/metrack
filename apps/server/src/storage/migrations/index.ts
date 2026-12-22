@@ -52,6 +52,7 @@ import { catalogRefreshMigration } from './0050-catalog-refresh.js';
 import { timeEntryMigration } from './0051-time-entry.js';
 import { playtimeDayMigration } from './0053-playtime-day.js';
 import { sharedGameParentMigration } from './0052-shared-game-parent.js';
+import { nextPinnedMigration } from './0054-next-pinned.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -107,4 +108,5 @@ export const migrations: readonly Migration[] = [
   timeEntryMigration,
   sharedGameParentMigration,
   playtimeDayMigration,
+  nextPinnedMigration,
 ];

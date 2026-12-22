@@ -1,4 +1,4 @@
-import type { UserSettings } from '@metrack/domain';
+import { DEFAULT_NEXT_STALE_AFTER_DAYS, type UserSettings } from '@metrack/domain';
 
 /** A user who set nothing: no background job runs for them. */
 export const NO_SETTINGS: UserSettings = {
@@ -8,4 +8,5 @@ export const NO_SETTINGS: UserSettings = {
   language: null,
   steamId: null,
   reviewAlerts: true,
+  nextStaleAfterDays: DEFAULT_NEXT_STALE_AFTER_DAYS,
 };

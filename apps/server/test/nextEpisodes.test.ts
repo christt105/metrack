@@ -237,7 +237,7 @@ describe('GET /api/next', () => {
     });
   });
 
-  it('sorts by last activity, then the series without it by their latest viewing', async () => {
+  it('sorts by the day of the latest activity or viewing, then by the full last activity', async () => {
     let id = 1000;
     const show = (title: string, lastActivityAt: string | null, viewed: string | null) => {
       id += 2;
@@ -255,8 +255,8 @@ describe('GET /api/next', () => {
     show('Never', null, null);
     expect(titles((await next()).body)).toEqual([
       'New activity',
-      'Old activity',
       'Viewed March',
+      'Old activity',
       'Viewed January',
       'Never',
     ]);
@@ -333,7 +333,7 @@ describe('GET /api/next', () => {
       });
     }
     expect(await count()).toBe(before);
-    expect(before).toBeLessThanOrEqual(3 + 3 * 3);
+    expect(before).toBeLessThanOrEqual(3 + 3 * 3 + 1);
     expect(fetched).toEqual([]);
   });
 });
@@ -546,5 +546,117 @@ describe('taking a series off the list', () => {
     });
     expect((await hide(mine.seriesId, { authorization: `Bearer ${secret}` })).statusCode).toBe(403);
     expect(stored(mine.seriesId)).toBeNull();
+  });
+});
+
+describe('groups and pinning', () => {
+  const pin = (seriesId: number, headers: Record<string, string> = {}) =>
+    api.app.inject({ method: 'PUT', url: `/api/series/${seriesId}/next-pinned`, headers });
+  const unpin = (seriesId: number) =>
+    api.app.inject({ method: 'DELETE', url: `/api/series/${seriesId}/next-pinned` });
+  const hide = (seriesId: number) =>
+    api.app.inject({ method: 'PUT', url: `/api/series/${seriesId}/next-hidden` });
+  const marks = (seriesId: number) =>
+    api.db
+      .prepare('SELECT next_pinned_at, next_hidden_at FROM series_entry WHERE series_id = ?')
+      .get(seriesId) as { next_pinned_at: string | null; next_hidden_at: string | null };
+  const setDays = (days: number) =>
+    api.db
+      .prepare(
+        'INSERT INTO user_setting (user_id, next_stale_after_days) VALUES (1, ?) ON CONFLICT (user_id) DO UPDATE SET next_stale_after_days = excluded.next_stale_after_days',
+      )
+      .run(days);
+
+  function show(title: string, ids: number[], activity: string | null, airDate = '2026-01-01') {
+    return addShow({
+      title,
+      seasons: [
+        {
+          number: 1,
+          status: 'in_progress',
+          episodes: ids.map((id) => ({ id, airDate })),
+        },
+      ],
+      lastActivityAt: activity,
+    });
+  }
+
+  it('lists pinned, active, waiting and stale rows in that order', async () => {
+    show('Old', [701], '2025-06-01T10:00:00.000Z');
+    show('Recent', [711], '2026-03-01T10:00:00.000Z');
+    show('Later', [721], '2026-03-04T10:00:00.000Z');
+    show('Waiting', [731], '2026-03-04T10:00:00.000Z', '2026-04-01');
+    const pinned = show('Pinned', [741], '2025-01-01T10:00:00.000Z');
+    expect((await pin(pinned.seriesId)).statusCode).toBe(204);
+    const { body } = await next();
+    expect(titles(body)).toEqual(['Pinned', 'Later', 'Recent', 'Waiting', 'Old']);
+    expect(body.rows.map((r) => [r.group, r.pinned, r.activityOn])).toEqual([
+      ['pinned', true, '2025-01-01'],
+      ['active', false, '2026-03-04'],
+      ['active', false, '2026-03-01'],
+      ['waiting', false, '2026-03-04'],
+      ['stale', false, '2025-06-01'],
+    ]);
+    expect((await next(`?series=${pinned.seriesId}`)).body.rows[0]).toMatchObject({
+      group: 'pinned',
+      pinned: true,
+    });
+  });
+
+  it('reads the stale delay from the user settings, and never when it is 0', async () => {
+    show('Month', [751], '2026-01-20T10:00:00.000Z');
+    expect((await next()).body.rows[0]?.group).toBe('active');
+    setDays(30);
+    expect((await next()).body.rows[0]?.group).toBe('stale');
+    setDays(0);
+    expect((await next()).body.rows[0]?.group).toBe('active');
+  });
+
+  it('pins with the server time, shows a hidden series again and unpins', async () => {
+    const mine = show('Mine', [761], '2026-03-01T10:00:00.000Z');
+    expect((await hide(mine.seriesId)).statusCode).toBe(204);
+    expect((await next()).body.rows).toEqual([]);
+    expect((await pin(mine.seriesId)).statusCode).toBe(204);
+    expect(marks(mine.seriesId)).toEqual({
+      next_pinned_at: '2026-03-05T12:00:00.000Z',
+      next_hidden_at: null,
+    });
+    expect((await next()).body.rows[0]?.group).toBe('pinned');
+    expect((await unpin(mine.seriesId)).statusCode).toBe(204);
+    expect(marks(mine.seriesId).next_pinned_at).toBeNull();
+    expect((await next()).body.rows[0]?.group).toBe('active');
+  });
+
+  it('keeps next_hidden_at when unpinning', async () => {
+    const mine = show('Mine', [771], '2026-03-01T10:00:00.000Z');
+    await pin(mine.seriesId);
+    await hide(mine.seriesId);
+    await unpin(mine.seriesId);
+    expect(marks(mine.seriesId).next_hidden_at).not.toBeNull();
+  });
+
+  it('answers 404 for a series that is not in the library of the user', async () => {
+    await new SqliteUserRepository(api.db).create({ name: 'Friend', email: null });
+    const theirs = addShow({
+      title: 'Theirs',
+      userId: 2,
+      seasons: [{ number: 1, status: 'in_progress', episodes: aired(781) }],
+    });
+    expect((await pin(theirs.seriesId)).statusCode).toBe(404);
+    expect((await pin(99999)).statusCode).toBe(404);
+    expect((await unpin(theirs.seriesId)).statusCode).toBe(404);
+    expect((await pin(0)).statusCode).toBe(400);
+    expect(marks(theirs.seriesId).next_pinned_at).toBeNull();
+  });
+
+  it('refuses a read-only token', async () => {
+    const mine = show('Mine', [791], '2026-03-01T10:00:00.000Z');
+    const { secret } = await api.tokens.create(1, {
+      name: 'reader',
+      scope: 'read',
+      expiresInDays: null,
+    });
+    expect((await pin(mine.seriesId, { authorization: `Bearer ${secret}` })).statusCode).toBe(403);
+    expect(marks(mine.seriesId).next_pinned_at).toBeNull();
   });
 });
