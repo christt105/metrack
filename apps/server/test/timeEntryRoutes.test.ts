@@ -187,6 +187,26 @@ describe('time entries of a game or book without Steam snapshots', () => {
     ]);
   });
 
+  it('exports the Steam playtime per day with the account data', async () => {
+    const id = await create('games', { title: 'Hades', timeSpentMinutes: 100 });
+    await new SqliteSteamLibraryRepository(api.db).apply(
+      OWNER_ID,
+      [
+        {
+          videogameId: id,
+          minutes: 160,
+          lastPlayedAt: '2026-03-02T21:00:00.000Z',
+          entry: true,
+          snapshot: false,
+          day: true,
+        },
+      ],
+      '2026-03-03T03:00:00.000Z',
+    );
+    const data = (await send('GET', '/api/account/export/data')).json();
+    expect(data.playtimeDays).toEqual([{ videogameId: id, day: '2026-03-02', minutes: 60 }]);
+  });
+
   it('removes the entries with the item', async () => {
     const id = await create('games', { title: 'Celeste' });
     await send('POST', `/api/games/${id}/time-entries`, { date: '2026-03-01', minutes: 60 });
@@ -199,7 +219,7 @@ describe('time entries of a Steam game', () => {
   it('only place the Steam minutes its snapshot rises leave, and never change the total', async () => {
     const id = await create('games', { title: 'Hades', status: 'in_progress' });
     const library = new SqliteSteamLibraryRepository(api.db);
-    const update = { videogameId: id, lastPlayedAt: null, entry: true, snapshot: true };
+    const update = { videogameId: id, lastPlayedAt: null, entry: true, snapshot: true, day: false };
     await library.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-01-20T03:00:00.000Z');
     await library.apply(OWNER_ID, [{ ...update, minutes: 900 }], '2026-02-20T03:00:00.000Z');
     const base = `/api/games/${id}/time-entries`;
@@ -230,7 +250,7 @@ describe('time entries of a Steam game', () => {
   it('refuses to set its undated time, which is what Steam leaves', async () => {
     const id = await create('games', { title: 'Hades' });
     const library = new SqliteSteamLibraryRepository(api.db);
-    const update = { videogameId: id, lastPlayedAt: null, entry: true, snapshot: true };
+    const update = { videogameId: id, lastPlayedAt: null, entry: true, snapshot: true, day: false };
     await library.apply(OWNER_ID, [{ ...update, minutes: 600 }], '2026-01-20T03:00:00.000Z');
     const refused = await send('PUT', `/api/games/${id}/time-entries/undated`, { minutes: 5 });
     expect(refused.statusCode).toBe(409);

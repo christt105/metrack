@@ -1,14 +1,17 @@
+import { playtimeDayFromRow } from '../mapping/playtimeDayFromRow.js';
 import { snapshotFromRow } from '../mapping/snapshotFromRow.js';
 import { achievementsCandidateFromRow } from '../mapping/achievementsCandidateFromRow.js';
 import {
   ACHIEVEMENTS_BACKLOG_SQL,
   DUE_USERS_SQL,
   GAME_SNAPSHOTS_SQL,
+  LIST_DAYS_SQL,
   LIST_SNAPSHOTS_SQL,
   MARK_REFRESHED_SQL,
   MONTH_SNAPSHOTS_SQL,
 } from '../mapping/steamLibrarySql.js';
 import { steamLibraryStatements } from '../mapping/steamLibraryStatements.js';
+import type { PlaytimeDay } from '../repositories/PlaytimeDay.js';
 import type { PlaytimeSnapshot } from '../repositories/PlaytimeSnapshot.js';
 import type { SteamAchievementsCandidate } from '../repositories/SteamAchievementsCandidate.js';
 import type { SteamLibraryRepository } from '../repositories/SteamLibraryRepository.js';
@@ -32,6 +35,10 @@ export class D1SteamLibraryRepository implements SteamLibraryRepository {
 
   async snapshots(userId: number): Promise<PlaytimeSnapshot[]> {
     return (await queryAll(this.db, LIST_SNAPSHOTS_SQL, userId)).map(snapshotFromRow);
+  }
+
+  async playtimeDays(userId: number): Promise<PlaytimeDay[]> {
+    return (await queryAll(this.db, LIST_DAYS_SQL, userId)).map(playtimeDayFromRow);
   }
 
   async gameSnapshots(userId: number, videogameId: number): Promise<PlaytimeSnapshot[]> {
