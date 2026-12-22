@@ -13,7 +13,12 @@ export function episodeWatchWrites(
   seasons: readonly SeasonEntryUpdate[],
   skipped: readonly string[] | undefined,
   activityAt: string | undefined,
-  { expectedVersion, activity = [], positions }: EpisodeWatchWriteOptions,
+  {
+    expectedVersion,
+    activity = [],
+    positions,
+    pendingReviewSeasonIds = [],
+  }: EpisodeWatchWriteOptions,
 ): SqlStatement[] {
   const guard =
     expectedVersion === undefined
@@ -37,6 +42,16 @@ export function episodeWatchWrites(
     updates.push('episode_positions = excluded.episode_positions');
   }
   return [
+    ...(pendingReviewSeasonIds.length > 0
+      ? [
+          {
+            sql: `UPDATE season_entry SET pending_review = 1
+            WHERE user_id = ? AND season_id IN (SELECT value FROM json_each(?))
+              AND pending_review = 0${guard ? ` AND ${guard.sql}` : ''}`,
+            params: [userId, JSON.stringify(pendingReviewSeasonIds), ...(guard?.params ?? [])],
+          },
+        ]
+      : []),
     ...seasons.map((update) => ({
       sql: `${UPDATE_TRACKING_SQL}${guard ? ` AND ${guard.sql}` : ''}`,
       params: [...seasonEntryUpdateParams(userId, update), ...(guard?.params ?? [])],

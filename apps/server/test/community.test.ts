@@ -59,9 +59,9 @@ describe.each(createBackends())('$name community', (backend) => {
       now,
     });
 
-  async function addSeason() {
+  async function addSeason(episodeCount = 6) {
     const series = await repos.series.create({ ...emptySeries(), title: 'Severance' });
-    return repos.seasons.create({ ...emptySeason(), seriesId: series.id, episodeCount: 6 });
+    return repos.seasons.create({ ...emptySeason(), seriesId: series.id, episodeCount });
   }
 
   async function publish(id: number, handle: string, enabled = true): Promise<void> {
@@ -493,6 +493,138 @@ describe.each(createBackends())('$name community', (backend) => {
         expect((await feed()).entries).toMatchObject([
           { day: TODAY, actions: [{ kind: 'episodes', range: [2, 2] }] },
           { day: '2026-12-20', actions: [{ kind: 'episodes', range: [1, 1] }] },
+        ]);
+      });
+    },
+  );
+
+  it.each(['no conflict', 'stale watches', 'late season conflict'] as const)(
+    'keeps a sync completion private until publication with %s',
+    async (conflict) => {
+      await follow();
+      await scope.run(2, async () => {
+        const season = await addSeason(2);
+        const previousDay = '2026-12-20';
+        await episodesService().update(season.id, {
+          op: 'mark',
+          keys: ['s1e1'],
+          date: previousDay,
+        });
+        const watches = (await repos.episodeWatches.getEntry(season.seriesId))!;
+        expect((await feed()).entries).toMatchObject([
+          { day: previousDay, actions: [{ kind: 'episodes', range: [1, 1] }] },
+        ]);
+        const plan: SyncPlan = {
+          movies: [],
+          unlinked: [],
+          warnings: [],
+          ignoredPlays: 0,
+          unmatchedTitles: [],
+          series: [
+            {
+              seriesId: season.seriesId,
+              jellyfinId: 'show',
+              tmdbId: null,
+              tvdbId: null,
+              title: 'Severance',
+              year: null,
+              watchVersion: watches.version,
+              watches: { s1e2: [{ startedAt: null, finishedAt: TODAY }] },
+              seasons: [
+                {
+                  seasonId: season.id,
+                  matchedBy: 'number',
+                  jellyfinSeasonId: 'show-s1',
+                  number: 1,
+                  tmdbSeasonNumber: null,
+                  title: null,
+                  firstAirDate: null,
+                  episodeCount: 2,
+                  status: 'completed',
+                  startedAt: previousDay,
+                  finishedAt: TODAY,
+                  completes: true,
+                  missingRating: true,
+                  watchedEpisodes: 2,
+                },
+              ],
+            },
+          ],
+        };
+        const applier = new SyncApplier(new SequentialTransactionRunner(), repos, now);
+        const bumpWatchVersion = async () => {
+          const current = (await repos.episodeWatches.get(season.seriesId))!;
+          await repos.episodeWatches.set(season.seriesId, current);
+        };
+        if (conflict === 'stale watches') {
+          let waiting: Promise<() => void>;
+          if (db instanceof D1Harness) {
+            const paused = new PausingD1(db.db);
+            const delayed = createD1Repositories(paused, scope);
+            waiting = paused.holdNextBatch();
+            vi.spyOn(repos.episodeWatches, 'set').mockImplementationOnce((...args) =>
+              delayed.episodeWatches.set(...args),
+            );
+          } else {
+            const set = repos.episodeWatches.set.bind(repos.episodeWatches);
+            waiting = new Promise((reached) => {
+              vi.spyOn(repos.episodeWatches, 'set').mockImplementationOnce(async (...args) => {
+                await new Promise<void>(reached);
+                return set(...args);
+              });
+            });
+          }
+          const applying = applier.apply(plan);
+          const resume = await waiting;
+          try {
+            await bumpWatchVersion();
+          } finally {
+            resume();
+          }
+          await expect(applying).rejects.toBeInstanceOf(EntryWriteConflict);
+          expect(await repos.seasons.get(season.id)).toMatchObject({ pendingReview: false });
+          expect(await repos.episodeWatches.get(season.seriesId)).toEqual(watches.watched);
+          expect(await repos.community.activity(2)).toMatchObject([{ day: previousDay }]);
+          expect((await feed()).entries).toMatchObject([{ day: previousDay }]);
+          return;
+        }
+
+        const updateSeason = repos.seasons.update.bind(repos.seasons);
+        const lateUpdate = vi
+          .spyOn(repos.seasons, 'update')
+          .mockImplementationOnce(async (...args) => {
+            expect(await repos.seasons.get(season.id)).toMatchObject({ pendingReview: true });
+            expect(await repos.community.activity(2)).toMatchObject([
+              { kind: 'episodes', day: TODAY },
+              { kind: 'episodes', day: previousDay },
+            ]);
+            expect((await feed()).entries).toEqual([]);
+            if (conflict === 'late season conflict') await bumpWatchVersion();
+            return updateSeason(...args);
+          });
+        if (conflict === 'late season conflict') {
+          await expect(applier.apply(plan)).rejects.toBeInstanceOf(EntryWriteConflict);
+        } else {
+          await expect(applier.apply(plan)).resolves.toMatchObject({
+            pending: [{ type: 'season', id: season.id }],
+          });
+          expect(await repos.seasons.get(season.id)).toMatchObject({
+            status: 'completed',
+            finishedAt: TODAY,
+          });
+        }
+        expect(lateUpdate).toHaveBeenCalledOnce();
+        expect(await repos.seasons.get(season.id)).toMatchObject({ pendingReview: true });
+        expect((await feed()).entries).toEqual([]);
+        await editor.patch('seasons', season.id, { pendingReview: false });
+        expect((await feed()).entries).toMatchObject([
+          {
+            day: TODAY,
+            actions: expect.arrayContaining([
+              { kind: 'episodes', season: 1, range: [2, 2], episodeCount: 1 },
+            ]),
+          },
+          { day: previousDay },
         ]);
       });
     },

@@ -146,6 +146,15 @@ export class SyncApplier {
           result.seasonsCreated += 1;
         }
       }
+      const completing = new Map<number, boolean>();
+      if (writesWatches) {
+        for (const season of change.seasons) {
+          if (season.completes && season.seasonId !== null) {
+            const stored = await seasons.get(season.seasonId);
+            completing.set(season.seasonId, stored?.pendingReview ?? false);
+          }
+        }
+      }
       const version = writesWatches
         ? await this.mergeWatches(
             seriesId,
@@ -154,19 +163,29 @@ export class SyncApplier {
             change.skipped,
             now,
             change.episodePositions,
+            [...completing.keys()],
           )
         : (storedWatches?.version ?? null);
       const expectedWatches =
         writesWatches || change.watchVersion !== undefined ? { seriesId, version } : undefined;
+      const wroteWatches = version !== (storedWatches?.version ?? null);
       for (const season of change.seasons) {
         if (season.seasonId === null) {
           if (season.completes) pending.push({ type: 'season', id: newSeasons.get(season)! });
           continue;
         }
         const stored = await seasons.get(season.seasonId);
-        await this.updateSeason(season.seasonId, season, stored, now, expectedWatches);
-        if (season.completes && !stored?.pendingReview)
-          pending.push({ type: 'season', id: season.seasonId });
+        const markedPending = wroteWatches && completing.has(season.seasonId);
+        const wasPending = markedPending ? completing.get(season.seasonId) : stored?.pendingReview;
+        await this.updateSeason(
+          season.seasonId,
+          season,
+          stored,
+          now,
+          expectedWatches,
+          markedPending,
+        );
+        if (season.completes && !wasPending) pending.push({ type: 'season', id: season.seasonId });
         result.seasonsUpdated += 1;
       }
       if (change.unmatched) {
@@ -206,7 +225,8 @@ export class SyncApplier {
     incoming: EpisodeWatches,
     skipped: readonly string[] | undefined,
     now: Date,
-    positions: readonly PlannedEpisodePosition[] = [],
+    positions: readonly PlannedEpisodePosition[] | undefined,
+    pendingReviewSeasonIds: readonly number[],
   ): Promise<number | null> {
     const before = stored?.watched ?? {};
     const version = stored?.version ?? null;
@@ -214,16 +234,16 @@ export class SyncApplier {
     const changed = !sameEpisodeWatches(before, merged);
     const skipChanged =
       skipped !== undefined && JSON.stringify(skipped) !== JSON.stringify(stored?.skipped ?? []);
-    if (!changed && !skipChanged && positions.length === 0) return version;
+    if (!changed && !skipChanged && !positions?.length) return version;
     const recording =
-      changed || positions.length > 0
+      changed || positions?.length
         ? await this.watchActivity(
             seriesId,
             before,
             merged,
             now,
             stored?.positions ?? {},
-            positions,
+            positions ?? [],
           )
         : undefined;
     if (!changed && !skipChanged && recording?.positions === undefined) return version;
@@ -233,7 +253,7 @@ export class SyncApplier {
       [],
       skipped,
       changed || skipChanged ? now.toISOString() : undefined,
-      { expectedVersion: version, ...recording },
+      { expectedVersion: version, ...recording, pendingReviewSeasonIds },
     );
     return (version ?? -1) + 1;
   }
@@ -263,7 +283,7 @@ export class SyncApplier {
   }
 
   private personalExtras(stored: Season | undefined, change: SeasonChange): Partial<Season> {
-    const extras: Partial<Season> = change.completes ? { pendingReview: true } : {};
+    const extras: Partial<Season> = {};
     if (change.rewatches) extras.rewatches = readViewings(change.rewatches);
     if (change.wantsRewatch !== undefined) extras.wantsRewatch = change.wantsRewatch;
     if (change.manualTracking !== undefined) extras.manualTracking = change.manualTracking;
@@ -282,9 +302,11 @@ export class SyncApplier {
     stored: Season | undefined,
     now: Date,
     expectedWatches: UpdateOptions['expectedWatches'],
+    markedPending: boolean,
   ) {
     const { seasons } = this.targets;
     const review = this.personalExtras(stored, change);
+    if (change.completes && !markedPending) review.pendingReview = true;
     const recordActivity: NonNullable<UpdateOptions['recordActivity']> = (before, after) =>
       this.activity.entry(before, after, now);
     const options = { recordActivity, ...(expectedWatches ? { expectedWatches } : {}) };
