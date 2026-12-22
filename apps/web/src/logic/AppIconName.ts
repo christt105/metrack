@@ -35,4 +35,5 @@ export type AppIconName =
   | 'thumbsDown'
   | 'dizzy'
   | 'skull'
-  | 'trophy';
+  | 'trophy'
+  | 'pin';

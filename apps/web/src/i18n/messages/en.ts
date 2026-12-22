@@ -735,6 +735,24 @@ export const en = {
     hidden: (series: string) => `${series} removed from Up next`,
     seasonCompleted: (season: number) => `Season ${season} completed`,
     still: (series: string) => `Artwork of ${series}`,
+    pin: 'Pin to the top',
+    unpin: 'Unpin',
+    pinned: (series: string) => `${series} pinned to the top`,
+    unpinned: (series: string) => `${series} unpinned`,
+    pinnedMark: 'Pinned',
+    sections: {
+      pinned: 'Pinned',
+      active: 'Watching',
+      waiting: 'Waiting for release',
+      stale: 'Stalled',
+    },
+    staleTitle: (count: number) => `Stalled (${count})`,
+    staleHelp: (days: number | null) =>
+      days === null
+        ? 'No activity for a long time. Mark them or pin them to bring them back up.'
+        : `No activity for more than ${days} days. Mark them or pin them to bring them back up.`,
+    lastSeen: (date: string) =>
+      `Last time: ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
   },
   unlinked: {
     title: 'Titles without a link',
@@ -869,6 +887,13 @@ export const en = {
       invalid_giscus:
         'Comments need the repository as owner/name and the repository id, category and category id.',
     } as Record<string, string>,
+  },
+  nextStalePanel: {
+    title: 'Up next',
+    hint: 'Series with no activity for this long move to the collapsed Stalled section of Up next. Pinned series always stay on top.',
+    label: 'Move to Stalled after',
+    days: (days: number) => `${days} days`,
+    never: 'Never',
   },
   languagePanel: {
     title: 'Language',

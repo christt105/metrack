@@ -111,6 +111,9 @@ defineProps<{ name: AppIconName; size?: number }>();
         d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5v1.5A3 3 0 0 0 8 10.5M16 6h3.5v1.5a3 3 0 0 1-3.5 3M12 13v4M8.5 20h7M10 17h4"
       />
     </template>
+    <template v-else-if="name === 'pin'">
+      <path d="M9 4h6l-1 5.5 3 3.5H7l3-3.5zM12 13v7" />
+    </template>
     <template v-else-if="name === 'back'">
       <path d="M15 5.5 8.5 12l6.5 6.5" />
     </template>
