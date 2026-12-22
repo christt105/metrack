@@ -10,6 +10,7 @@ import type { SeriesRepository } from '../storage/repositories/SeriesRepository.
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
 import type { TimeEntryService } from '../time-entries/TimeEntryService.js';
 import type { TitleProviders } from '../titles/TitleProviders.js';
+import type { TitleStarter } from '../titles/TitleStarter.js';
 import type { UnlinkedResolver } from '../titles/UnlinkedResolver.js';
 
 /** The objects the editing API routes are built on. */
@@ -19,6 +20,7 @@ export interface EditServices {
   artwork: ArtworkService;
   titleProviders: TitleProviders;
   resolver: UnlinkedResolver;
+  starter: TitleStarter;
   series: SeriesRepository;
   unlinked: UnlinkedTitleRepository;
   /** Present when a TMDB client is configured. */

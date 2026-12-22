@@ -4,13 +4,12 @@ import { emptySeries } from '../media/emptyEntities.js';
 import type { MetadataCache } from '../metadata/MetadataCache.js';
 import { mapGroupSeasons } from '../providers/tmdb/mapGroupSeasons.js';
 import { mapRegularSeasons } from '../providers/tmdb/mapRegularSeasons.js';
-import { clean, emptyToNull } from '../providers/tmdb/mapTitle.js';
 import type { TmdbClient } from '../providers/tmdb/TmdbClient.js';
 import type { SeasonRefresher } from '../seasons/SeasonRefresher.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
 import { parseNumericId } from './parseExternalId.js';
 import type { TitleProvider } from './TitleProvider.js';
-import { TMDB_POSTER_PREVIEW, yearFrom } from './tmdbPreview.js';
+import { tmdbSeriesResult } from './tmdbSeriesResult.js';
 
 export class TmdbSeriesProvider implements TitleProvider {
   readonly type = 'series';
@@ -26,17 +25,9 @@ export class TmdbSeriesProvider implements TitleProvider {
   async search(query: string, year: number | null): Promise<SearchResult[]> {
     const response = await this.client.search('tv', query, year);
     return Promise.all(
-      (response.results ?? []).map(async (r) => ({
-        type: 'series',
-        provider: this.provider,
-        externalId: String(r.id),
-        title: r.name ?? '',
-        originalTitle: emptyToNull(r.original_name),
-        year: yearFrom(r.first_air_date),
-        overview: clean(r.overview),
-        posterUrl: r.poster_path ? `${TMDB_POSTER_PREVIEW}${r.poster_path}` : null,
-        existingId: (await this.series.findByTmdbId(r.id))?.id ?? null,
-      })),
+      (response.results ?? []).map(async (r) =>
+        tmdbSeriesResult(r, (await this.series.findByTmdbId(r.id))?.id ?? null),
+      ),
     );
   }
 

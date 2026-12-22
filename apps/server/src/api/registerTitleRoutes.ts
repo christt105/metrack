@@ -3,23 +3,28 @@ import { jsonResponse } from './jsonResponse.js';
 import { noContent } from './noContent.js';
 import {
   SEARCHABLE_TYPES,
+  SEARCH_SCOPES,
+  STARTING_STATUSES,
   type AddTitleRequest,
   type EntityRef,
   type ResolveUnlinkedRequest,
   type ResolveUnlinkedResponse,
   type SearchableType,
+  type SearchScope,
   type SearchResult,
   type UnlinkedTitle,
 } from '@metrack/domain';
 import type { TitleProviders } from '../titles/TitleProviders.js';
 import type { UnlinkedResolver } from '../titles/UnlinkedResolver.js';
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
+import type { TitleStarter } from '../titles/TitleStarter.js';
 import { ApiError } from './ApiError.js';
+import { DATE_PATTERN } from './schemas/fieldTypes.js';
 
 const searchQuery = {
   type: 'object',
   properties: {
-    type: { enum: [...SEARCHABLE_TYPES] },
+    type: { enum: [...SEARCH_SCOPES] },
     q: { type: 'string', minLength: 1 },
     year: { type: 'integer', minimum: 1800, maximum: 2200 },
   },
@@ -32,6 +37,9 @@ const addBody = {
   properties: {
     type: { enum: [...SEARCHABLE_TYPES] },
     externalId: { type: 'string', minLength: 1 },
+    status: { enum: [...STARTING_STATUSES] },
+    startedAt: { type: 'string', pattern: DATE_PATTERN },
+    finishedAt: { type: 'string', pattern: DATE_PATTERN },
   },
   required: ['type', 'externalId'],
   additionalProperties: false,
@@ -82,12 +90,23 @@ export function registerTitleRoutes(
   providers: TitleProviders,
   unlinked: UnlinkedTitleRepository,
   resolver: UnlinkedResolver,
+  starter: TitleStarter,
 ): void {
-  routes.get<{ Querystring: { type: SearchableType; q: string; year?: number } }>(
+  routes.get<{ Querystring: { type: SearchScope; q: string; year?: number } }>(
     '/api/search',
     { schema: { querystring: searchQuery } },
     async (request): Promise<{ results: SearchResult[] }> => {
       const { type, q, year } = request.query;
+      if (type === 'all') {
+        const results = await providers.searchAll(q.trim());
+        if (!results) {
+          throw ApiError.notImplemented(
+            'provider_not_configured',
+            'No provider is configured for movies or series',
+          );
+        }
+        return { results };
+      }
       return { results: await providerFor(providers, type).search(q.trim(), year ?? null) };
     },
   );
@@ -96,8 +115,12 @@ export function registerTitleRoutes(
     '/api/titles',
     { schema: { body: addBody } },
     async (request) => {
-      const { type, externalId } = request.body;
-      const created: EntityRef = await providerFor(providers, type).add(externalId);
+      const { type, externalId, status, startedAt, finishedAt } = request.body;
+      const provider = providerFor(providers, type);
+      const start = status && { status, startedAt, finishedAt };
+      if (start) starter.check(start);
+      const created: EntityRef = await provider.add(externalId);
+      if (start) await starter.start(created, start);
       return jsonResponse(created, 201);
     },
   );

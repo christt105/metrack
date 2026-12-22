@@ -643,6 +643,19 @@ export const es: Messages = {
     manualTitle: 'Título',
     create: 'Crear',
     added: 'Añadido.',
+    all: 'Todo',
+    quickDone: {
+      video: 'Visto hoy',
+      games: 'Jugado hoy',
+      books: 'Leído hoy',
+    } satisfies PerViewingMedium<string>,
+    quickDoing: {
+      video: 'Viendo',
+      games: 'Jugando',
+      books: 'Leyendo',
+    } satisfies PerViewingMedium<string>,
+    quickPlanned: 'Pendiente',
+    justAdded: 'Añadido',
   },
   datePicker: {
     ...spanishCalendar,

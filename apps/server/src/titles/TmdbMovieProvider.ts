@@ -3,11 +3,10 @@ import { ApiError } from '../api/ApiError.js';
 import { emptyMovie } from '../media/emptyEntities.js';
 import type { MetadataCache } from '../metadata/MetadataCache.js';
 import type { TmdbClient } from '../providers/tmdb/TmdbClient.js';
-import { clean, emptyToNull } from '../providers/tmdb/mapTitle.js';
 import type { MovieRepository } from '../storage/repositories/MovieRepository.js';
 import { parseNumericId } from './parseExternalId.js';
 import type { TitleProvider } from './TitleProvider.js';
-import { TMDB_POSTER_PREVIEW, yearFrom } from './tmdbPreview.js';
+import { tmdbMovieResult } from './tmdbMovieResult.js';
 
 export class TmdbMovieProvider implements TitleProvider {
   readonly type = 'movie';
@@ -22,17 +21,9 @@ export class TmdbMovieProvider implements TitleProvider {
   async search(query: string, year: number | null): Promise<SearchResult[]> {
     const response = await this.client.search('movie', query, year);
     return Promise.all(
-      (response.results ?? []).map(async (r) => ({
-        type: 'movie',
-        provider: this.provider,
-        externalId: String(r.id),
-        title: r.title ?? '',
-        originalTitle: emptyToNull(r.original_title),
-        year: yearFrom(r.release_date),
-        overview: clean(r.overview),
-        posterUrl: r.poster_path ? `${TMDB_POSTER_PREVIEW}${r.poster_path}` : null,
-        existingId: (await this.movies.findByTmdbId(r.id))?.id ?? null,
-      })),
+      (response.results ?? []).map(async (r) =>
+        tmdbMovieResult(r, (await this.movies.findByTmdbId(r.id))?.id ?? null),
+      ),
     );
   }
 
