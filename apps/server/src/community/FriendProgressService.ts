@@ -136,10 +136,11 @@ export class FriendProgressService {
     today: string,
   ): WatchingSeries {
     const season = viewed.find(({ seasonId }) => seasonId === plan.season.id);
+    const catalog = season?.catalog();
     const progress = friendProgress({
       plan,
-      catalogs: new Map(season?.episodes.length ? [[season.seasonId, season]] : []),
-      viewings: season?.viewings ?? [],
+      catalogs: new Map(catalog ? [[plan.season.id, catalog]] : []),
+      viewings: season?.viewings() ?? [],
       skipped: season?.skipped ?? [],
       nextAirDate,
       today,

@@ -144,17 +144,19 @@ export function seasonWatchesFromRow(row: Row): SeasonWatches {
 }
 
 export function viewedSeasonFromRow(row: Row): ViewedSeason {
-  const [viewedOn, lists] = JSON.parse(String(row.season)) as [
-    string | null,
-    [...EpisodeLists, viewings: unknown[] | null] | null,
-  ];
+  const [viewedOn, episodes, viewings] = JSON.parse(String(row.season)) as (string | null)[];
   return {
     seriesId: Number(row.series_id),
     seasonId: Number(row.season_id),
-    source: String(row.source) as EpisodeSource,
-    episodes: lists ? episodesFromLists([lists[0], lists[1], lists[2]]) : [],
-    viewings: viewingsFromList(lists?.[3] ?? []),
     skipped: JSON.parse(text(row.skipped) ?? '[]') as string[],
     viewedOn: viewedOn ?? text(row.viewed_on),
+    catalog: () =>
+      row.source === null || !episodes
+        ? null
+        : {
+            source: String(row.source) as EpisodeSource,
+            episodes: episodesFromLists(JSON.parse(episodes) as EpisodeLists),
+          },
+    viewings: () => viewingsFromList(JSON.parse(viewings ?? '[]') as unknown[]),
   };
 }

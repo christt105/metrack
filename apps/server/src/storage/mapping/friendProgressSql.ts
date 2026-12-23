@@ -94,8 +94,8 @@ const viewedOnSql = (viewings: string): string => `CASE
 
 /**
  * One row per request, with the episodes of the season and someone's viewings of them in a single walk. `season` is
- * the day of the latest viewing and, when asked for, the lists of numbers, air dates, ids and viewings (as
- * `SEASON_WATCHES_SQL` gives them). Binds the JSON list of requests (user, series, season, season number, listed,
+ * the day of the latest viewing and, when asked for and as JSON text, the lists `SEASON_CATALOGS_SQL` gives and the
+ * viewings as `SEASON_WATCHES_SQL` gives them. Binds the JSON list of requests (user, series, season, season number, listed,
  * dated, whole series).
  */
 export const VIEWED_SEASONS_SQL = `WITH request AS MATERIALIZED (
@@ -106,14 +106,17 @@ export const VIEWED_SEASONS_SQL = `WITH request AS MATERIALIZED (
     FROM json_each(?)
   )
   SELECT r.series_id, r.season_id, c.source, w.skipped, (
-      SELECT json_array(MAX(${viewedOnSql('k.viewings')}), json(CASE WHEN r.listed THEN json_array(
-        json_group_array(k.number), json_group_array(k.air_date), json_group_array(k.tmdb_id),
-        json('[' || group_concat(CASE
+      SELECT json_array(
+        MAX(${viewedOnSql('k.viewings')}),
+        CASE WHEN r.listed THEN json_array(
+          json_group_array(k.number), json_group_array(k.air_date), json_group_array(k.tmdb_id)
+        ) || '' END,
+        CASE WHEN r.listed THEN '[' || group_concat(CASE
           WHEN k.viewings IS NULL THEN '0'
           WHEN r.dated = 0 AND instr(k.viewings, '"abandonedAt"') = 0 THEN '1'
           ELSE k.viewings
-        END) || ']')
-      ) END))
+        END) || ']' END
+      )
       FROM (
         SELECT json_extract(e.value, '$.number') AS number, json_extract(e.value, '$.airDate') AS air_date,
           json_extract(e.value, '$.tmdbId') AS tmdb_id,
