@@ -5,6 +5,21 @@ import { wikilinkName } from './wikilinkName.js';
 
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 const YOUTUBE = /https?:\/\/(?:www\.)?youtube\.com\/watch\?v=[\w-]+|https?:\/\/youtu\.be\/[\w-]+/g;
+const ADDRESS = /https?:\/\/[^\s<>\uE000]+/gi;
+const COMMENT_REL = 'nofollow ugc noopener noreferrer';
+
+/** Where a bare address ends: without the punctuation of the sentence around it. */
+function addressIn(match: string): string {
+  let end = match.length;
+  for (;;) {
+    const last = match[end - 1] as string;
+    const openings = match.slice(0, end).split('(').length;
+    const closings = match.slice(0, end).split(')').length;
+    if (!/[.,;:!?'"*_~\]]/.test(last) && !(last === ')' && closings > openings)) break;
+    end--;
+  }
+  return match.slice(0, end);
+}
 
 /** Renders the inline syntax of a line: code, images, links, wikilinks, bold, italic and strikethrough. Raw HTML is always escaped. */
 export function renderInline(source: string, context: MarkdownContext): string {
@@ -15,7 +30,9 @@ export function renderInline(source: string, context: MarkdownContext): string {
   text = text.replace(/`([^`]+)`/g, (_whole, code: string) =>
     keep(`<code>${escapeHtml(code)}</code>`),
   );
+  const rel = context.comment ? COMMENT_REL : 'noopener noreferrer';
   text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_whole, alt: string, target: string) => {
+    if (context.comment) return alt;
     const hash = ownImageHash(target);
     const src =
       hash !== null && context.imagePath
@@ -27,20 +44,26 @@ export function renderInline(source: string, context: MarkdownContext): string {
   });
   text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_whole, label: string, target: string) =>
     SAFE_LINK.test(target)
-      ? `${keep(`<a href="${escapeHtml(target)}" rel="noopener noreferrer">`)}${label}${keep('</a>')}`
+      ? `${keep(`<a href="${escapeHtml(target)}" rel="${rel}">`)}${
+          context.comment ? label.replace(ADDRESS, (url) => keep(escapeHtml(url))) : label
+        }${keep('</a>')}`
       : label,
   );
   text = text.replace(/\[\[(.*?)\]\]/g, (_whole, inner: string) => {
     const pipe = inner.indexOf('|');
     const alias = pipe < 0 ? inner : inner.slice(pipe + 1);
+    if (context.comment) return alias;
     const href = context.linkFor(wikilinkName(inner));
     return href === null
       ? escapeHtml(alias)
       : keep(`<a href="${escapeHtml(context.origin + href)}">${escapeHtml(alias)}</a>`);
   });
-  text = text.replace(YOUTUBE, (url) =>
-    keep(`<a href="${escapeHtml(url)}" rel="noopener noreferrer">${escapeHtml(url)}</a>`),
-  );
+  text = text.replace(context.comment ? ADDRESS : YOUTUBE, (match) => {
+    const url = context.comment ? addressIn(match) : match;
+    if (url.endsWith('//')) return match;
+    const link = keep(`<a href="${escapeHtml(url)}" rel="${rel}">${escapeHtml(url)}</a>`);
+    return link + match.slice(url.length);
+  });
 
   let html = escapeHtml(text)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')

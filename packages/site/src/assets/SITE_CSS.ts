@@ -1146,11 +1146,8 @@ select {
   background: var(--surface-high);
 }
 
-.comment-text p {
-  margin: 0;
-}
-
 .comment-meta {
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--s-2);
@@ -1165,8 +1162,63 @@ select {
 }
 
 .comment-body {
-  white-space: pre-wrap;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.comment-body > * {
+  margin: 0;
+}
+
+.comment-body > * + * {
+  margin-top: var(--s-2);
+}
+
+.comment-body ul,
+.comment-body ol {
+  padding-left: 1.4em;
+}
+
+.comment-body blockquote {
+  padding: 2px 0 2px var(--s-3);
+  border-left: 3px solid var(--primary);
+}
+
+.comment-body blockquote > * {
+  margin: 0;
+}
+
+.comment-body blockquote > * + * {
+  margin-top: var(--s-2);
+}
+
+.comment-body hr {
+  border: 0;
+  border-top: 1px solid var(--outline);
+}
+
+.comment-body a {
+  color: var(--primary);
+}
+
+.comment-body code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-high);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.comment-body pre {
+  overflow-x: auto;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-high);
+}
+
+.comment-body pre code {
+  padding: 0;
+  background: none;
 }
 
 /* Prose */

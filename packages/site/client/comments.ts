@@ -52,7 +52,8 @@ function commentItem(comment: PublicComment, labels: DOMStringMap): HTMLElement 
   meta.append(element('strong', 'comment-author', comment.author.name), day);
   if (comment.edited) meta.append(element('span', 'comment-edited', labels.edited));
 
-  const body = element('p', 'comment-body', comment.body);
+  const body = element('div', 'comment-body');
+  body.innerHTML = comment.html;
   body.dir = 'auto';
   const text = element('div', 'comment-text');
   text.append(meta, body);

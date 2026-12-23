@@ -59,7 +59,7 @@ test('follows a public profile and opens its grouped activity from Community', a
 
   const publicMovie = `/u/${PUBLIC_HANDLE}/movie/${id}`;
   const etag = (await page.request.get(publicMovie)).headers()['etag'];
-  const comment = 'Me la apunto <b>ya</b>\nGracias';
+  const comment = 'Me la apunto <b>ya</b>\n**Gracias** https://example.com/dune';
   await page.getByLabel('Escribe un comentario').fill(comment);
   await page.getByRole('button', { name: 'Comentar', exact: true }).click();
   await expect(page.getByText('Me la apunto <b>ya</b>')).toBeVisible();
@@ -77,7 +77,14 @@ test('follows a public profile and opens its grouped activity from Community', a
     if (new URL(request.url()).origin !== baseURL) foreign.push(request.url());
   });
   await visited.goto(publicMovie);
-  await expect(visited.locator('.comment-body')).toHaveText('Me la apunto <b>ya</b> Gracias');
+  await expect(visited.locator('.comment-body')).toHaveText(
+    'Me la apunto <b>ya</b>Gracias https://example.com/dune',
+  );
+  await expect(visited.locator('.comment-body strong')).toHaveText('Gracias');
+  await expect(visited.locator('.comment-body a')).toHaveAttribute(
+    'rel',
+    'nofollow ugc noopener noreferrer',
+  );
   await expect(visited.locator('[data-reaction="heart"]')).toContainText('1');
   await expect(visited.locator('[data-reaction="fire"]')).toBeHidden();
   await expect(visited.getByRole('link', { name: 'Comentar en metrack' })).toHaveAttribute(

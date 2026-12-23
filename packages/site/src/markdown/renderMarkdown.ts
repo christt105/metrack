@@ -9,8 +9,10 @@ const ORDERED = /^\s*\d+[.)]\s+(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
 const FENCE = /^```/;
 
-/** Renders a review as HTML: headings, paragraphs, lists, quotes, rules and code blocks, with inline syntax. Raw HTML is escaped. */
-export function renderMarkdown(source: string, context: MarkdownContext): string {
+const MAX_COMMENT_QUOTES = 3;
+
+/** Renders a review or a comment as HTML: headings, paragraphs, lists, quotes, rules and code blocks, with inline syntax. Raw HTML is escaped. */
+export function renderMarkdown(source: string, context: MarkdownContext, depth = 0): string {
   const lines = source.replaceAll('\r\n', '\n').split('\n');
   const blocks: string[] = [];
   let index = 0;
@@ -37,7 +39,11 @@ export function renderMarkdown(source: string, context: MarkdownContext): string
     } else if (HEADING.test(line)) {
       const [, hashes = '#', text = ''] = HEADING.exec(line) ?? [];
       const level = Math.min(hashes.length + (context.headingOffset ?? 1), 6);
-      blocks.push(`<h${level}>${inline(text.trim())}</h${level}>`);
+      blocks.push(
+        context.comment
+          ? `<p><strong>${inline(text.trim())}</strong></p>`
+          : `<h${level}>${inline(text.trim())}</h${level}>`,
+      );
       index++;
     } else if (RULE.test(line)) {
       blocks.push('<hr>');
@@ -45,9 +51,13 @@ export function renderMarkdown(source: string, context: MarkdownContext): string
     } else if (QUOTE.test(line)) {
       const quoted: string[] = [];
       while (index < lines.length && QUOTE.test(lines[index] as string)) {
-        quoted.push(QUOTE.exec(lines[index++] as string)?.[1] ?? '');
+        const text = QUOTE.exec(lines[index++] as string)?.[1] ?? '';
+        const deepest = context.comment && depth + 1 >= MAX_COMMENT_QUOTES;
+        quoted.push(deepest ? text.replace(/^[\s>]+/, '') : text);
       }
-      blocks.push(`<blockquote>${renderMarkdown(quoted.join('\n'), context)}</blockquote>`);
+      blocks.push(
+        `<blockquote>${renderMarkdown(quoted.join('\n'), context, depth + 1)}</blockquote>`,
+      );
     } else if (BULLET.test(line) || ORDERED.test(line)) {
       const ordered = !BULLET.test(line);
       const pattern = ordered ? ORDERED : BULLET;
@@ -65,7 +75,8 @@ export function renderMarkdown(source: string, context: MarkdownContext): string
       ) {
         paragraph.push((lines[index++] as string).trim());
       }
-      blocks.push(`<p>${inline(paragraph.join(' '))}</p>`);
+      const text = inline(paragraph.join(context.comment ? '\n' : ' '));
+      blocks.push(`<p>${text.replaceAll('\n', '<br>')}</p>`);
     }
   }
   return blocks.join('\n');

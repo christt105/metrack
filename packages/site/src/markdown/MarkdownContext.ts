@@ -8,5 +8,10 @@ export interface MarkdownContext {
   headingOffset?: number;
   /** Where a stored image is served from, given its hash; when absent, the user's public image address. */
   imagePath?: (hash: string) => string;
+  /**
+   * Renders a comment instead of a review: line breaks are kept, bare addresses become links, headings are bold
+   * paragraphs, and images and wikilinks stay as their text.
+   */
+  comment?: boolean;
   linkFor: (name: string) => string | null;
 }

@@ -24,6 +24,7 @@ export const communityEs: typeof communityEn = {
     noComments: 'Todavía no hay comentarios.',
     write: 'Escribe un comentario',
     note: (name) => `Tu comentario se verá con tu nombre en la página pública de ${name}.`,
+    markdown: 'Admite Markdown.',
     send: 'Comentar',
     edited: 'editado',
     editLabel: 'Edita tu comentario',

@@ -7,7 +7,7 @@ import {
   type PublicComments,
   type ReactionEmoji,
 } from '@metrack/domain';
-import { entryDetail } from '@metrack/site';
+import { entryDetail, renderComment } from '@metrack/site';
 import { ApiError } from '../api/ApiError.js';
 import { loadItemLibrary } from '../site/loadItemLibrary.js';
 import type { PublicSiteSources } from '../site/PublicSiteSources.js';
@@ -53,7 +53,7 @@ export class CommunityEntryService {
     return {
       comments: comments.map(({ author, body, createdAt, editedAt }) => ({
         author,
-        body,
+        html: renderComment(body),
         day: communityDay(createdAt),
         edited: editedAt !== null,
       })),

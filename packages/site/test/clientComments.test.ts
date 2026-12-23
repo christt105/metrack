@@ -2,7 +2,7 @@ import type { PublicComments } from '@metrack/domain';
 import { Window } from 'happy-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SITE_JS } from '../src/assets/SITE_JS.js';
-import { buildLibrary, renderDetail } from '../src/index.js';
+import { buildLibrary, renderComment, renderDetail } from '../src/index.js';
 import { input, movie } from './support.js';
 
 const page = renderDetail(
@@ -37,14 +37,14 @@ const json = (data: PublicComments) => () => Response.json(data);
 const find = (selector: string) => browser.document.querySelector(selector)!;
 
 describe('the comments of an item page', () => {
-  it('are written as text, whatever they contain', async () => {
-    const body = '<img src=x onerror="alert(1)">\nsegunda línea';
+  it('show their formatting and never raw HTML, whatever they contain', async () => {
+    const body = '<img src=x onerror="alert(1)">\nsegunda **línea**';
     const asked = await open(
       json({
         comments: [
           {
             author: { name: '<b>Luis</b>', handle: null, avatar: null },
-            body,
+            html: renderComment(body),
             day: '2026-12-21',
             edited: true,
           },
@@ -53,7 +53,9 @@ describe('the comments of an item page', () => {
       }),
     );
     expect(asked).toEqual(['/api/public/comments/ana/movie/1']);
-    expect(find('.comment-body').textContent).toBe(body);
+    expect(find('.comment-body').textContent).toBe('<img src=x onerror="alert(1)">segunda línea');
+    expect(find('.comment-body strong').textContent).toBe('línea');
+    expect(find('.comment-body br')).not.toBeNull();
     expect(find('.comment-author').textContent).toBe('<b>Luis</b>');
     expect(browser.document.querySelectorAll('.comment img')).toHaveLength(1);
     expect(browser.document.querySelector('.comment b')).toBeNull();

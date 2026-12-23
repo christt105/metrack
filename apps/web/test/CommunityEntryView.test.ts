@@ -86,10 +86,13 @@ describe('CommunityEntryView', () => {
     expect(wrapper.find('a[href="/people/ana/seasons/3"]').text()).toContain('T1');
   });
 
-  it('shows comments as text, whatever they contain', async () => {
-    const body = '<img src=x onerror=alert(1)>\nsegunda';
+  it('shows comments in Markdown and never raw HTML, whatever they contain', async () => {
+    const body =
+      '<img src=x onerror=alert(1)>\n**segunda** [x](javascript:alert) ![foto](https://a.test/x.png)';
     const { wrapper } = await open(entry({ comments: [comment({ body })] }));
-    expect(wrapper.find('.comment .body').element.textContent).toBe(body);
+    expect(wrapper.find('.comment .body').element.innerHTML).toBe(
+      '<p>&lt;img src=x onerror=alert(1)&gt;<br><strong>segunda</strong> x foto</p>',
+    );
     expect(wrapper.find('.comment .body img').exists()).toBe(false);
     expect(wrapper.find('[data-test="edit-comment"]').exists()).toBe(false);
     expect(wrapper.find('[data-test="delete-comment"]').exists()).toBe(false);
@@ -115,22 +118,24 @@ describe('CommunityEntryView', () => {
   });
 
   it('writes, edits and deletes a comment', async () => {
-    const own = comment({ id: 5, body: 'Nuevo', own: true, removable: true });
+    const own = comment({ id: 5, body: '**Nuevo**', own: true, removable: true });
     const write = vi.fn().mockResolvedValue(own);
     const editComment = vi.fn().mockResolvedValue({ ...own, body: 'Mejor', editedAt: 'x' });
     const deleteComment = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('confirm', () => true);
     const { wrapper } = await open(entry(), { comment: write, editComment, deleteComment });
-    expect(wrapper.text()).toContain("Your comment will show your name on Ana's public page.");
-    await wrapper.find('textarea').setValue('  Nuevo ');
+    expect(wrapper.text()).toContain(
+      "Your comment will show your name on Ana's public page. Supports Markdown.",
+    );
+    await wrapper.find('textarea').setValue('  **Nuevo** ');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
-    expect(write).toHaveBeenCalledWith('ana', 'movies', 7, 'Nuevo');
+    expect(write).toHaveBeenCalledWith('ana', 'movies', 7, '**Nuevo**');
     expect(wrapper.find('.comment .body').text()).toBe('Nuevo');
     expect(wrapper.find('textarea').element.value).toBe('');
 
     await wrapper.find('[data-test="edit-comment"]').trigger('click');
-    expect(wrapper.find('.comment textarea').element).toHaveProperty('value', 'Nuevo');
+    expect(wrapper.find('.comment textarea').element).toHaveProperty('value', '**Nuevo**');
     await wrapper.find('.comment textarea').setValue('Mejor');
     await wrapper.find('.comment form').trigger('submit');
     await flushPromises();
