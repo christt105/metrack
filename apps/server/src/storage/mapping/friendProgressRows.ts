@@ -1,5 +1,6 @@
 import {
   readViewings,
+  type Episode,
   type EpisodeSource,
   type MediaStatus,
   type Season,
@@ -13,6 +14,7 @@ import type { FriendSeries } from '../repositories/FriendSeries.js';
 import type { SeasonCatalog } from '../repositories/SeasonCatalog.js';
 import type { SeasonWatches } from '../repositories/SeasonWatches.js';
 import type { SeriesTracking } from '../repositories/SeriesTracking.js';
+import type { ViewedSeason } from '../repositories/ViewedSeason.js';
 import type { Row } from './Row.js';
 import { num, parseViewings, text } from './rowMapping.js';
 
@@ -25,6 +27,7 @@ type SeasonValues = [
   pendingReview: number,
   watchedCount: number,
   skippedCount: number,
+  finishedAt: string | null,
   rewatches: string | null,
 ];
 
@@ -39,6 +42,7 @@ function seasonsFromJson(value: unknown, seriesId: number): Season[] {
       pending,
       watchedCount,
       skippedCount,
+      finishedAt,
       rewatches,
     ]) => ({
       ...emptySeason(),
@@ -51,6 +55,7 @@ function seasonsFromJson(value: unknown, seriesId: number): Season[] {
       pendingReview: pending === 1,
       watchedCount,
       skippedCount,
+      finishedAt,
       rewatches: rewatches === null ? [] : parseViewings(rewatches),
     }),
   );
@@ -94,41 +99,62 @@ export function currentSeriesFromRow(row: Row): CurrentSeries {
     ...trackingFromRow(row, Number(row.user_id)),
     title: String(row.title),
     cover: imageSrc(text(row.cover), String(row.handle), 'thumb'),
+    lastActivityAt: text(row.last_activity_at),
   };
 }
 
+type EpisodeLists = [numbers: number[], airDates: (string | null)[], tmdbIds: (number | null)[]];
+
+function episodesFromLists([numbers, airDates, tmdbIds]: EpisodeLists): Episode[] {
+  return numbers.map((number, index) => ({
+    number,
+    airDate: airDates[index] ?? null,
+    tmdbId: tmdbIds[index] ?? null,
+    title: null,
+    runtime: null,
+    overview: null,
+    stillPath: null,
+  }));
+}
+
 export function seasonCatalogFromRow(row: Row): SeasonCatalog {
-  const [numbers, airDates, tmdbIds] = JSON.parse(String(row.episodes)) as [
-    number[],
-    (string | null)[],
-    (number | null)[],
-  ];
   return {
     seasonId: Number(row.season_id),
     source: String(row.source) as EpisodeSource,
-    episodes: numbers.map((number, index) => ({
-      number,
-      airDate: airDates[index] ?? null,
-      tmdbId: tmdbIds[index] ?? null,
-      title: null,
-      runtime: null,
-      overview: null,
-      stillPath: null,
-    })),
+    episodes: episodesFromLists(JSON.parse(String(row.episodes)) as EpisodeLists),
   };
 }
 
 const UNDATED: Viewing[] = [];
 
+function viewingsFromList(values: readonly unknown[]): (Viewing[] | null)[] {
+  return values.map((value) => {
+    if (value === 0) return null;
+    return Array.isArray(value) ? readViewings(value) : UNDATED;
+  });
+}
+
 export function seasonWatchesFromRow(row: Row): SeasonWatches {
-  const values = JSON.parse(text(row.watched) ?? '[]') as unknown[];
   return {
     userId: Number(row.user_id),
     seriesId: Number(row.series_id),
-    viewings: values.map((value) => {
-      if (value === 0) return null;
-      return Array.isArray(value) ? readViewings(value) : UNDATED;
-    }),
+    viewings: viewingsFromList(JSON.parse(text(row.watched) ?? '[]') as unknown[]),
     skipped: JSON.parse(String(row.skipped)) as string[],
+  };
+}
+
+export function viewedSeasonFromRow(row: Row): ViewedSeason {
+  const [viewedOn, lists] = JSON.parse(String(row.season)) as [
+    string | null,
+    [...EpisodeLists, viewings: unknown[] | null] | null,
+  ];
+  return {
+    seriesId: Number(row.series_id),
+    seasonId: Number(row.season_id),
+    source: String(row.source) as EpisodeSource,
+    episodes: lists ? episodesFromLists([lists[0], lists[1], lists[2]]) : [],
+    viewings: viewingsFromList(lists?.[3] ?? []),
+    skipped: JSON.parse(text(row.skipped) ?? '[]') as string[],
+    viewedOn: viewedOn ?? text(row.viewed_on),
   };
 }

@@ -4,4 +4,6 @@ import type { SeriesTracking } from './SeriesTracking.js';
 export interface CurrentSeries extends SeriesTracking {
   title: string;
   cover: string | null;
+  /** The last change to its watched episodes, of any season; null when none was recorded. */
+  lastActivityAt: string | null;
 }

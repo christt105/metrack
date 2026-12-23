@@ -5,6 +5,7 @@ import {
   friendSeriesFromRow,
   seasonCatalogFromRow,
   seasonWatchesFromRow,
+  viewedSeasonFromRow,
 } from './mapping/friendProgressRows.js';
 import {
   CURRENT_SERIES_SQL,
@@ -12,6 +13,7 @@ import {
   friendSeriesSql,
   SEASON_CATALOGS_SQL,
   SEASON_WATCHES_SQL,
+  VIEWED_SEASONS_SQL,
 } from './mapping/friendProgressSql.js';
 import type { Row } from './mapping/Row.js';
 import type { SqlValue } from './mapping/SqlValue.js';
@@ -20,6 +22,8 @@ import type { FriendProgressRepository } from './repositories/FriendProgressRepo
 import type { FriendSeries } from './repositories/FriendSeries.js';
 import type { SeasonCatalog } from './repositories/SeasonCatalog.js';
 import type { SeasonWatches } from './repositories/SeasonWatches.js';
+import type { ViewedSeason } from './repositories/ViewedSeason.js';
+import type { ViewedSeasonRequest } from './repositories/ViewedSeasonRequest.js';
 import type { WatchRequest } from './repositories/WatchRequest.js';
 
 export abstract class SqlFriendProgressRepository implements FriendProgressRepository {
@@ -69,5 +73,23 @@ export abstract class SqlFriendProgressRepository implements FriendProgressRepos
       ),
     );
     return rows.map(seasonWatchesFromRow);
+  }
+
+  async viewed(requests: readonly ViewedSeasonRequest[]): Promise<ViewedSeason[]> {
+    const rows = await this.read(
+      VIEWED_SEASONS_SQL,
+      JSON.stringify(
+        requests.map((request) => [
+          request.userId,
+          request.seriesId,
+          request.seasonId,
+          request.seasonNumber,
+          request.listed ? 1 : 0,
+          request.dated ? 1 : 0,
+          request.wholeSeries ? 1 : 0,
+        ]),
+      ),
+    );
+    return rows.map(viewedSeasonFromRow);
   }
 }

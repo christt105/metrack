@@ -6,7 +6,8 @@ import type { FriendProgressPlan } from './FriendProgressPlan.js';
 /**
  * Chooses the season that tells someone's progress in a series from their season entries, in the order they follow.
  * Null when they started none, or when the last one they started is pending review: a season pending review never
- * tells anything, and only a later one can. An intention to watch a season again is private, an open rewatch counts.
+ * tells anything, and only a later one can. Of several seasons in progress it is the last one with something watched,
+ * unlike in the next-episode list, which goes back to the first. An intention to watch a season again is private, an open rewatch counts.
  */
 export function planFriendProgress(
   seasons: readonly Season[],
@@ -17,7 +18,7 @@ export function planFriendProgress(
     .sort((a, b) => a.number - b.number);
   const last = regular.filter((season) => season.status !== 'planned').at(-1);
   if (last && !isPublished(last)) return null;
-  const pick = pickNextSeason(
+  const next = pickNextSeason(
     seasons.filter(isPublished).map((season) => ({
       ...season,
       wantsRewatch: false,
@@ -25,6 +26,11 @@ export function planFriendProgress(
     })),
     today,
   );
+  const furthest = regular.findLast(
+    (season) => season.status === 'in_progress' && isPublished(season) && season.watchedCount > 0,
+  );
+  const pick =
+    next && furthest && !next.rewatch && !next.newSeason ? { ...next, season: furthest } : next;
   const season = pick && !pick.newSeason ? pick.season : last;
   if (!season) return null;
   const unaired = ({ firstAirDate }: Season) => firstAirDate === null || firstAirDate > today;

@@ -93,10 +93,42 @@ const current = (number: number, patch: Partial<Season> = {}) =>
 const both = { 1: catalog(1, OLD), 2: catalog(2, OLD) };
 
 describe('friendProgress', () => {
-  it('tells the last episode watched before the next one', () => {
+  it('tells the furthest episode watched, with episodes left out before it', () => {
     expect(
       progress([done(1), current(2)], { catalogs: both, watches: watched(2, 1, 2, 4) }),
-    ).toEqual({ state: 'watching', season: 2, episode: 2, rewatch: false });
+    ).toEqual({ state: 'watching', season: 2, episode: 4, rewatch: false });
+  });
+
+  it('is on the last season in progress with something watched', () => {
+    const catalogs = { ...both, 3: catalog(3, OLD) };
+    const seasons = [
+      current(1, { watchedCount: 2 }),
+      current(2, { watchedCount: 1 }),
+      current(3),
+      season(4),
+    ];
+    const watches = { ...watched(1, 1, 2), ...watched(2, 3) };
+    expect(progress(seasons, { catalogs, watches })).toEqual({
+      state: 'watching',
+      season: 2,
+      episode: 3,
+      rewatch: false,
+    });
+    expect(progress([current(1), current(2)], { catalogs })).toMatchObject({ season: 1 });
+    const all = { ...watched(1, 1), ...watched(2, 1, 2, 3, 4) };
+    expect(progress(seasons, { catalogs, watches: all })).toMatchObject({
+      state: 'watching',
+      season: 2,
+      episode: 4,
+    });
+  });
+
+  it('does not count an abandoned viewing', () => {
+    const watches = {
+      ...watched(1, 1),
+      103: [{ startedAt: null, finishedAt: '2026-02-01', abandonedAt: '2026-02-02' }],
+    };
+    expect(progress([current(1)], { catalogs: both, watches })).toMatchObject({ episode: 1 });
   });
 
   it('passes over the skipped episodes', () => {
@@ -172,8 +204,8 @@ describe('friendProgress', () => {
 
   it.each(['paused', 'dropped'] as const)('tells a %s season and where it was left', (status) => {
     expect(
-      progress([done(1), season(2, { status })], { catalogs: both, watches: watched(2, 1) }),
-    ).toEqual({ state: status, season: 2, episode: 1, rewatch: false });
+      progress([done(1), season(2, { status })], { catalogs: both, watches: watched(2, 1, 3) }),
+    ).toEqual({ state: status, season: 2, episode: 3, rewatch: false });
   });
 
   it('follows an open rewatch, but not the intention of one', () => {
@@ -184,11 +216,13 @@ describe('friendProgress', () => {
         { startedAt: null, finishedAt: '2026-02-01' },
       ],
       102: [{ startedAt: null, finishedAt: '2020-02-01' }],
+      103: [{ startedAt: null, finishedAt: '2026-02-03' }],
+      104: [{ startedAt: null, finishedAt: '2020-02-01' }],
     };
     expect(progress([done(1, { rewatches })], { catalogs: both, watches })).toEqual({
       state: 'watching',
       season: 1,
-      episode: 1,
+      episode: 3,
       rewatch: true,
     });
     expect(progress([done(1, { wantsRewatch: true })], { catalogs: both })).toMatchObject({
@@ -197,13 +231,20 @@ describe('friendProgress', () => {
     });
   });
 
-  it('finds the next episode anywhere in a long season', () => {
+  it('looks for the next episode anywhere in a long season', () => {
     const long = { 1: catalog(1, [...Array<string>(170).fill('2020-01-01'), '2030-01-01']) };
     const all = Array.from({ length: 170 }, (_, index) => index + 1);
     const at = (numbers: number[], skipped: string[] = []) =>
       progress([current(1)], { catalogs: long, watches: watched(1, ...numbers), skipped });
     expect(at(all.slice(0, 160))).toMatchObject({ state: 'watching', episode: 160 });
-    expect(at(all.slice(0, 160).filter((number) => number !== 20))).toMatchObject({ episode: 19 });
+    expect(at(all.slice(0, 160).filter((number) => number !== 20))).toMatchObject({
+      state: 'watching',
+      episode: 160,
+    });
+    expect(at(all.filter((number) => number !== 20))).toMatchObject({
+      state: 'watching',
+      episode: 170,
+    });
     const skipped = all.slice(10, 150).map((number) => String(key(1, number)));
     expect(at(all.slice(0, 10), skipped)).toMatchObject({ state: 'watching', episode: 10 });
     expect(at(all)).toMatchObject({ state: 'caughtUp', episode: 170 });
