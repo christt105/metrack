@@ -316,6 +316,45 @@ describe('buildNextEpisodeRow', () => {
     });
   });
 
+  it('does not release undated episodes that follow an episode yet to air', () => {
+    const pick: NextSeasonPick = {
+      season: season(3),
+      rewatchStart: null,
+      rewatch: false,
+      newSeason: true,
+    };
+    const result = row(pick, [
+      episode(1, '2026-04-01'),
+      episode(2, '2026-04-08'),
+      episode(3, '2026-04-15'),
+      episode(4, null),
+      episode(5, null),
+    ]);
+    expect(result).toMatchObject({
+      availability: 'premieres',
+      airsOn: '2026-04-01',
+      episode: { number: 1 },
+    });
+  });
+
+  it('waits for the next dated episode when the watched ones are followed by undated ones', () => {
+    const result = row(
+      inProgress,
+      [episode(1), episode(2), episode(3, '2026-03-12'), episode(4, null)],
+      watched(1, 2),
+    );
+    expect(result).toMatchObject({
+      availability: 'airs',
+      airsOn: '2026-03-12',
+      episode: { number: 3 },
+    });
+  });
+
+  it('still releases undated episodes after aired ones', () => {
+    const result = row(inProgress, [episode(1), episode(2, null), episode(3, null)], watched(1));
+    expect(result).toMatchObject({ availability: 'ready', episode: { number: 2 } });
+  });
+
   it('answers by number when the season has no catalog', () => {
     const result = row(inProgress, undefined);
     expect(result).toMatchObject({
