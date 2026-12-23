@@ -1,4 +1,4 @@
-import { isLinkedImageUrl } from '@metrack/domain';
+import { isAvatarImageUrl, isLinkedImageUrl } from '@metrack/domain';
 import type { FetchFn } from '../http/FetchFn.js';
 import { readBodyWithLimit } from '../images/readBodyWithLimit.js';
 
@@ -27,7 +27,9 @@ export async function fetchPreviewArtwork(
     (url.username ||
       url.password ||
       url.port ||
-      (!isLinkedImageUrl(url.href) && url.origin !== 'https://covers.openlibrary.org'))
+      (!isLinkedImageUrl(url.href) &&
+        !isAvatarImageUrl(url.href) &&
+        url.origin !== 'https://covers.openlibrary.org'))
   )
     return null;
   const response = await fetchFn(url, {

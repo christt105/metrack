@@ -305,6 +305,28 @@ describe.each(backends)('$name: hand-added catalog rows and images', (backend) =
     expect(await repos.images.orphans()).toEqual(['aa', 'bb']);
   });
 
+  it('keeps the archive of a linked URL only the public page avatar uses', async () => {
+    const url = 'https://images.igdb.com/igdb/image/upload/t_720p/abc.jpg';
+    await repos.images.insert(image('aa', { sourceUrl: url }));
+    await repos.images.insert(image('bb'));
+    await repos.images.addSource('https://images.igdb.com/igdb/image/upload/t_720p/def.jpg', 'bb');
+    const page = {
+      handle: 'owner',
+      enabled: true,
+      avatar: url,
+      intro: null,
+      description: null,
+      about: null,
+    };
+    await repos.profiles.save(1, page);
+    expect(await repos.images.orphans()).toEqual(['bb']);
+    await repos.profiles.save(1, {
+      ...page,
+      avatar: 'https://images.igdb.com/igdb/image/upload/t_720p/def.jpg',
+    });
+    expect(await repos.images.orphans()).toEqual(['aa']);
+  });
+
   it('keeps an image only the public about page embeds', async () => {
     await repos.images.insert(image('aa'));
     await repos.profiles.save(1, {

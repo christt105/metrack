@@ -12,7 +12,7 @@ export const privacyEs = (email: string | null, tmdbLogo: string): string => {
 <ul>
 <li>Tu cuenta: un nombre y, si se indicó al crearla, una dirección de correo electrónico. Si inicias sesión con Google, también se guarda el identificador de tu cuenta de Google. Si te uniste mediante un enlace de invitación, se guarda además la dirección de correo que Google verificó para tu cuenta de Google, junto con la invitación que usaste, para que el propietario pueda saber a quién corresponde cada cuenta; tu correo también se usa para encontrar tu cuenta cuando inicias sesión. El inicio de sesión con Google solo crea una cuenta con un enlace de invitación que siga siendo válido.</li>
 <li>Lo que registras: títulos con su estado, fechas, notas, reseñas, anotaciones, etiquetas y las ediciones que hiciste en ellos, además de los títulos que sigues para recibir avisos de estreno y los avisos ya enviados.</li>
-<li>Tus ajustes: el nombre de usuario de tu página pública y si la página está activada, el idioma, y el nombre de cuenta de Jellyfin y campos similares que el propietario haya configurado para ti.</li>
+<li>Tus ajustes: el nombre de usuario de tu página pública y si la página está activada, el idioma, y el nombre de cuenta de Jellyfin y campos similares que el propietario haya configurado para ti. Tu avatar es una imagen que has subido o una imagen de una película, serie o juego que has elegido de TheTVDB, IGDB o SteamGridDB.</li>
 <li>Tus dispositivos de notificación, si activas las notificaciones push: de cada navegador o dispositivo, la dirección y las claves que su servicio de push dio a metrack para avisarlo, una breve descripción del navegador y las fechas en que se añadió y se usó por última vez.</li>
 <li>Tus tokens de API: nombre, nivel de acceso y fechas. De cada token solo se guarda un hash irreversible.</li>
 <li>Tus sesiones de inicio de sesión, guardadas en una cookie que solo sirve para mantenerte conectado. No hay publicidad, analítica ni seguimiento.</li>
@@ -29,7 +29,7 @@ export const privacyEs = (email: string | null, tmdbLogo: string): string => {
 <p>La persona que gestiona metrack también ejecuta en su casa un pequeño programa, junto a sus propios servidores de Jellyfin y Jellystat, para mantener tu registro al día con lo que reprodujiste allí. Solo funciona para cuentas que tienen un nombre de cuenta de Jellyfin configurado. Lee qué títulos y episodios reprodujiste y cuándo, lo compara con tu registro y envía a metrack únicamente los cambios resultantes (estado de visto y fechas). El gestor también puede guardar en su casa copias diarias de la base de datos y de las imágenes, ver más abajo.</p>
 
 <h2>Para qué</h2>
-<p>Solo para que el registro funcione para ti. No se vende nada ni se comparte con fines publicitarios. Cuando buscas o añades un título, su nombre e identificadores se envían a los proveedores de datos indicados más abajo. Las carátulas de TMDB, Steam e IGDB las carga tu navegador directamente desde sus servidores, que por tanto ven tu dirección IP.</p>
+<p>Solo para que el registro funcione para ti. No se vende nada ni se comparte con fines publicitarios. Cuando buscas o añades un título, su nombre e identificadores se envían a los proveedores de datos indicados más abajo. Las carátulas de TMDB, Steam e IGDB las carga tu navegador directamente desde sus servidores, que por tanto ven tu dirección IP. También las imágenes que se ofrecen al elegir un avatar, de TheTVDB, IGDB y SteamGridDB, y un avatar tomado de ellos puede cargarlo desde allí quien lo vea.</p>
 
 <h2>Tus datos</h2>
 <ul>
@@ -50,7 +50,7 @@ ${contact}
 <li>Los datos de juegos proceden de <a href="https://www.igdb.com/" rel="noopener">IGDB</a>, una empresa de Twitch, mediante la API de Twitch.</li>
 <li>Los datos y las portadas de libros proceden de <a href="https://openlibrary.org/" rel="noopener">Open Library</a>, un proyecto de Internet Archive.</li>
 <li>Las ilustraciones de juegos proceden de <a href="https://www.steamgriddb.com/" rel="noopener">SteamGridDB</a> y sus colaboradores, y de <a href="https://store.steampowered.com/" rel="noopener">Steam</a>; Steam y sus logotipos son marcas comerciales de Valve Corporation.</li>
-<li>Parte de las ilustraciones de series proceden de <a href="https://thetvdb.com/" rel="noopener">TheTVDB</a>. Metadatos proporcionados por TheTVDB; considera añadir la información que falte o suscribirte.</li>
+<li>Parte de las ilustraciones e imágenes de personajes de películas y series proceden de <a href="https://thetvdb.com/" rel="noopener">TheTVDB</a>. Metadatos proporcionados por TheTVDB; considera añadir la información que falte o suscribirte.</li>
 </ul>
 </main>`;
 };

@@ -3,6 +3,7 @@ import { HttpError } from '../../http/HttpError.js';
 import type { TvdbArtwork } from './TvdbArtwork.js';
 import type { TvdbArtworkRecordType } from './TvdbArtworkRecordType.js';
 import type { TvdbArtworkType } from './TvdbArtworkType.js';
+import type { TvdbCharacter } from './TvdbCharacter.js';
 import type { TvdbClientOptions } from './TvdbClientOptions.js';
 import type { TvdbEnvelope } from './TvdbEnvelope.js';
 import type { TvdbSearchResult } from './TvdbSearchResult.js';
@@ -78,6 +79,20 @@ export class TvdbClient {
       `/movies/${movieId}/extended`,
     );
     return movie.artworks ?? [];
+  }
+
+  async seriesCharacters(seriesId: number): Promise<TvdbCharacter[]> {
+    const series = await this.get<{ characters?: TvdbCharacter[] | null }>(
+      `/series/${seriesId}/extended`,
+    );
+    return series.characters ?? [];
+  }
+
+  async movieCharacters(movieId: number): Promise<TvdbCharacter[]> {
+    const movie = await this.get<{ characters?: TvdbCharacter[] | null }>(
+      `/movies/${movieId}/extended`,
+    );
+    return movie.characters ?? [];
   }
 
   private async get<T>(
