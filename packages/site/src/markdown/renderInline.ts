@@ -1,22 +1,25 @@
 import { escapeHtml } from '@metrack/export';
 import { imageSrc, ownImageHash } from '../imageSrc.js';
 import type { MarkdownContext } from './MarkdownContext.js';
+import { replaceTargets } from './replaceTargets.js';
 import { wikilinkName } from './wikilinkName.js';
 
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 const YOUTUBE = /https?:\/\/(?:www\.)?youtube\.com\/watch\?v=[\w-]+|https?:\/\/youtu\.be\/[\w-]+/g;
 const ADDRESS = /https?:\/\/[^\s<>\uE000]+/gi;
+const WIKILINK = /\[\[(.*?)\]\]/g;
+/** Each line up to its last closing, where every opening has one. */
+const CLOSED_WIKILINKS = /^.*\]\]/gm;
 const COMMENT_REL = 'nofollow ugc noopener noreferrer';
 
 /** Where a bare address ends: without the punctuation of the sentence around it. */
 function addressIn(match: string): string {
   let end = match.length;
-  for (;;) {
+  let unopened = match.split(')').length - match.split('(').length;
+  for (; ; end--) {
     const last = match[end - 1] as string;
-    const openings = match.slice(0, end).split('(').length;
-    const closings = match.slice(0, end).split(')').length;
-    if (!/[.,;:!?'"*_~\]]/.test(last) && !(last === ')' && closings > openings)) break;
-    end--;
+    if (last === ')' && unopened > 0) unopened--;
+    else if (!/[.,;:!?'"*_~\]]/.test(last)) break;
   }
   return match.slice(0, end);
 }
@@ -31,7 +34,7 @@ export function renderInline(source: string, context: MarkdownContext): string {
     keep(`<code>${escapeHtml(code)}</code>`),
   );
   const rel = context.comment ? COMMENT_REL : 'noopener noreferrer';
-  text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_whole, alt: string, target: string) => {
+  text = replaceTargets(text, '![', (alt, target) => {
     if (context.comment) return alt;
     const hash = ownImageHash(target);
     const src =
@@ -42,14 +45,14 @@ export function renderInline(source: string, context: MarkdownContext): string {
       ? escapeHtml(alt)
       : keep(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy">`);
   });
-  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_whole, label: string, target: string) =>
+  text = replaceTargets(text, '[', (label, target) =>
     SAFE_LINK.test(target)
       ? `${keep(`<a href="${escapeHtml(target)}" rel="${rel}">`)}${
           context.comment ? label.replace(ADDRESS, (url) => keep(escapeHtml(url))) : label
         }${keep('</a>')}`
       : label,
   );
-  text = text.replace(/\[\[(.*?)\]\]/g, (_whole, inner: string) => {
+  const wikilink = (_whole: string, inner: string): string => {
     const pipe = inner.indexOf('|');
     const alias = pipe < 0 ? inner : inner.slice(pipe + 1);
     if (context.comment) return alias;
@@ -57,7 +60,8 @@ export function renderInline(source: string, context: MarkdownContext): string {
     return href === null
       ? escapeHtml(alias)
       : keep(`<a href="${escapeHtml(context.origin + href)}">${escapeHtml(alias)}</a>`);
-  });
+  };
+  text = text.replace(CLOSED_WIKILINKS, (line) => line.replace(WIKILINK, wikilink));
   text = text.replace(context.comment ? ADDRESS : YOUTUBE, (match) => {
     const url = context.comment ? addressIn(match) : match;
     if (url.endsWith('//')) return match;

@@ -78,13 +78,29 @@ describe('renderComment', () => {
     expect(html.replace(allowed, '')).not.toMatch(/[<>"]/);
   });
 
-  it('stays quick and flat with thousands of nested marks', () => {
-    const started = performance.now();
-    for (const mark of ['>', '> ', '[', '![', '[[', '*', '_', '`', '(', 'https://a']) {
-      renderComment(mark.repeat(2000 / mark.length));
-    }
-    renderComment(`https://a${')'.repeat(1990)}`);
-    expect(performance.now() - started).toBeLessThan(1000);
+  it('nests quotes at most three deep', () => {
     expect(renderComment('>'.repeat(2000) + 'a').match(/<blockquote>/g)).toHaveLength(3);
+  });
+
+  it.each([
+    ['closing parentheses after an address', 'https://a', ')'],
+    ['punctuation after an address', 'https://a', '.'],
+    ['open links', '', '['],
+    ['open images', '', '!['],
+    ['open wikilinks', '', '[['],
+    ['open wikilinks in lines', '', '[[\n'],
+    ['open link targets', '', '[a]('],
+    ['open image targets', '', '![a]('],
+    ['open quotes', '', '>'],
+    ['emphasis', '', '*a'],
+    ['underscores', '', '_a '],
+    ['strikethrough', '', '~~a'],
+    ['code', '', '`a'],
+    ['spaces of a list item', '-', ' '],
+  ])('renders in linear time: %s', (_name, start, mark) => {
+    const body = `${start}${mark.repeat(100_000 / mark.length)}a\u2028x`;
+    const started = performance.now();
+    renderComment(body);
+    expect(performance.now() - started).toBeLessThan(3000);
   });
 });

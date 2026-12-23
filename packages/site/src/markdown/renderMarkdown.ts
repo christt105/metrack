@@ -2,10 +2,10 @@ import { escapeHtml } from '@metrack/export';
 import type { MarkdownContext } from './MarkdownContext.js';
 import { renderInline } from './renderInline.js';
 
-const HEADING = /^(#{1,6})\s+(.*)$/;
+const HEADING = /^(#{1,6})\s+(?!\s)(.*)$/;
 const RULE = /^(?:-{3,}|\*{3,}|_{3,})\s*$/;
-const BULLET = /^\s*[-*+]\s+(.*)$/;
-const ORDERED = /^\s*\d+[.)]\s+(.*)$/;
+const BULLET = /^\s*[-*+]\s+(?!\s)(.*)$/;
+const ORDERED = /^\s*\d+[.)]\s+(?!\s)(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
 const FENCE = /^```/;
 
