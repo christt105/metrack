@@ -2,16 +2,21 @@ import {
   episodeKey,
   friendProgress,
   friendProgressSeasons,
+  isPublished,
   needsEpisodeWatches,
   planFriendProgress,
   type ActivityCollection,
   type SeriesProgress,
   type FriendProgressPlan,
+  type Season,
   type TitleFriend,
   type WatchingSeries,
 } from '@metrack/domain';
 import type { FriendProgressRepository } from '../storage/repositories/FriendProgressRepository.js';
+import type { CurrentSeries } from '../storage/repositories/CurrentSeries.js';
 import type { SeriesTracking } from '../storage/repositories/SeriesTracking.js';
+import type { ViewedSeason } from '../storage/repositories/ViewedSeason.js';
+import type { ViewedSeasonRequest } from '../storage/repositories/ViewedSeasonRequest.js';
 
 const WATCHING_LIMIT = 10;
 
@@ -20,9 +25,39 @@ interface Planned<T extends SeriesTracking> {
   plan: FriendProgressPlan;
 }
 
+const isBeingWatched = (season: Season): boolean =>
+  isPublished(season) &&
+  (season.status === 'in_progress' ||
+    season.rewatches.some(({ finishedAt }) => finishedAt === null));
+
+const latest = (days: (string | null)[]): string =>
+  days.reduce<string>((last, day) => (day !== null && day > last ? day : last), '');
+
+const descending = (a: string, b: string): number => Number(a < b) - Number(a > b);
+
+/** The seasons to look at for the latest viewing: the one that tells the progress, listed, and the others in progress. */
+function viewedRequests(
+  { userId, seriesId }: SeriesTracking,
+  { season, pick }: FriendProgressPlan,
+  seasons: readonly Season[],
+): ViewedSeasonRequest[] {
+  const wholeSeries = seasons.every(isPublished);
+  return seasons
+    .filter((other) => other.id === season.id || isBeingWatched(other))
+    .map(({ id, number }) => ({
+      userId,
+      seriesId,
+      seasonId: id,
+      seasonNumber: number,
+      listed: id === season.id,
+      dated: id === season.id && pick?.rewatch === true,
+      wholeSeries,
+    }));
+}
+
 /**
  * How far other people are in their series. The season entries decide who has a progress to show before anything of
- * the episodes is read, and then one query reads every catalog and another every watched episode needed.
+ * the episodes is read, and then the catalogs and watched episodes needed are read together, never one by one.
  */
 export class FriendProgressService {
   constructor(
@@ -53,20 +88,64 @@ export class FriendProgressService {
     }));
   }
 
-  /** The series a person is in the middle of, the last one watched first. */
+  /**
+   * The series a person is in the middle of, the one with the latest viewing first and then the ones without a date.
+   * A completed season counts with its finish. Ties and series without a date go by their last change, unless they
+   * have a season pending review, which that change could be about.
+   */
   async watching(userId: number): Promise<WatchingSeries[]> {
     const today = this.today();
-    const planned: Planned<Awaited<ReturnType<FriendProgressRepository['current']>>[number]>[] = [];
-    for (const item of await this.repository.current(userId)) {
-      if (planned.length === WATCHING_LIMIT) break;
-      const plan = planFriendProgress(item.seasons(), today);
-      if (plan?.pick && !plan.pick.newSeason) planned.push({ item, plan });
-    }
-    const progress = await this.progress(planned, today);
-    return planned.flatMap(({ item: { seriesId, title, cover } }, index) => {
-      const shown = progress[index];
-      return shown ? [{ id: seriesId, title, cover, progress: shown }] : [];
+    const planned = (await this.repository.current(userId)).flatMap((item) => {
+      const seasons = item.seasons();
+      const plan = planFriendProgress(seasons, today);
+      return plan?.pick && !plan.pick.newSeason ? [{ item, plan, seasons }] : [];
     });
+    if (planned.length === 0) return [];
+    const requests = planned.flatMap(({ item, plan, seasons }) =>
+      viewedRequests(item, plan, seasons),
+    );
+    const viewed = await this.repository.viewed(requests);
+    return planned
+      .map(({ item, plan, seasons }) => {
+        const own = viewed.filter(({ seriesId }) => seriesId === item.seriesId);
+        const finishes = seasons
+          .filter((season) => isPublished(season) && season.status === 'completed')
+          .map(({ finishedAt }) => finishedAt);
+        return {
+          item,
+          plan,
+          own,
+          viewedOn: latest([...own.map((season) => season.viewedOn), ...finishes]),
+          changedAt: seasons.every(isPublished) ? (item.lastActivityAt ?? '') : '',
+        };
+      })
+      .sort(
+        (a, b) =>
+          descending(a.viewedOn, b.viewedOn) ||
+          descending(a.changedAt, b.changedAt) ||
+          b.item.seriesId - a.item.seriesId,
+      )
+      .slice(0, WATCHING_LIMIT)
+      .map(({ item, plan, own }) => this.watchingSeries(item, plan, own, today));
+  }
+
+  private watchingSeries(
+    { seriesId, title, cover, nextAirDate }: CurrentSeries,
+    plan: FriendProgressPlan,
+    viewed: readonly ViewedSeason[],
+    today: string,
+  ): WatchingSeries {
+    const season = viewed.find(({ seasonId }) => seasonId === plan.season.id);
+    const catalog = season?.catalog();
+    const progress = friendProgress({
+      plan,
+      catalogs: new Map(catalog ? [[plan.season.id, catalog]] : []),
+      viewings: season?.viewings() ?? [],
+      skipped: season?.skipped ?? [],
+      nextAirDate,
+      today,
+    });
+    return { id: seriesId, title, cover, progress };
   }
 
   private async progress(

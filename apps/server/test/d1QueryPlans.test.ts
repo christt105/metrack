@@ -254,6 +254,17 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     [{ userId: 1, seriesId: series.id, seasonId: season.id, dated: true }],
     { [season.id]: ['1'] },
   );
+  await owner.friendProgress.viewed([
+    {
+      userId: 1,
+      seriesId: series.id,
+      seasonId: season.id,
+      seasonNumber: 1,
+      listed: true,
+      dated: true,
+      wholeSeries: true,
+    },
+  ]);
   await owner.episodeWatches.get(series.id);
   await owner.episodeWatches.getEntry(series.id);
   await owner.episodeWatches.setUnmatched(series.id, []);
@@ -570,6 +581,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT w\.user_id, w\.series_id, w\.skipped/,
     scan: /^SCAN (r|json_each)( EXISTS)? VIRTUAL TABLE/,
     why: 'the watched episodes of friends walk the requests and the keys of one season, not a table',
+  },
+  {
+    sql: /^WITH request AS MATERIALIZED/,
+    scan: /^SCAN (r|e|v|a|k|json_each|\(subquery-\d+\))( EXISTS)?( VIRTUAL TABLE.*)?$/,
+    why: 'the series being watched walk the seasons asked for and the episodes of each, not a table',
   },
   {
     sql: /^SELECT s\.season_id, s\.source, \( SELECT json_array/,

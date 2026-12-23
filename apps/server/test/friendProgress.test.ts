@@ -101,6 +101,7 @@ describe.each(createBackends())('$name friend progress', (backend) => {
     number?: number;
     status: MediaStatus;
     watched?: number[];
+    seenOn?: string | null;
     patch?: Partial<Season>;
   }
 
@@ -121,7 +122,7 @@ describe.each(createBackends())('$name friend progress', (backend) => {
       const watches: EpisodeWatches = {};
       for (const [
         index,
-        { number = index + 1, status, watched = [], patch },
+        { number = index + 1, status, watched = [], seenOn = '2026-12-01', patch },
       ] of entries.entries()) {
         const season = await repos.seasons.create({
           ...emptySeason(),
@@ -143,9 +144,8 @@ describe.each(createBackends())('$name friend progress', (backend) => {
           complete: true,
         });
         for (const episode of watched) {
-          watches[String(prefix * 1000 + episode)] = [
-            { startedAt: null, finishedAt: '2026-12-01' },
-          ];
+          watches[String(prefix * 1000 + episode)] =
+            seenOn === null ? [] : [{ startedAt: null, finishedAt: seenOn }];
         }
       }
       await repos.episodeWatches.set(series.id, watches, [], undefined, activityAt);
@@ -165,7 +165,7 @@ describe.each(createBackends())('$name friend progress', (backend) => {
     expect(answer).toEqual([
       {
         person: { id: ANA, name: 'Ana', handle: 'ana', avatar: null },
-        progress: { state: 'watching', season: 2, episode: 2, rewatch: false },
+        progress: { state: 'watching', season: 2, episode: 4, rewatch: false },
         status: null,
         rating: null,
       },
@@ -346,13 +346,14 @@ describe.each(createBackends())('$name friend progress', (backend) => {
         rewatches: [{ startedAt: '2026-12-10', finishedAt: null }],
       }),
     );
-    await set({ 71001: [day, again], 71002: [day], 71004: [day], 71005: [day] });
+    await set({ 71001: [day, again], 71002: [day], 71004: [day, again], 71005: [day] });
     expect((await friends('series', seriesId))[0]?.progress).toEqual({
       state: 'watching',
       season: 1,
-      episode: 1,
+      episode: 4,
       rewatch: true,
     });
+    expect((await watching())[0]?.progress).toMatchObject({ episode: 4, rewatch: true });
   });
 
   it('lists the ten series in progress watched last, without places lost to the hidden ones', async () => {
@@ -380,9 +381,116 @@ describe.each(createBackends())('$name friend progress', (backend) => {
       cover: expect.stringContaining('11.jpg'),
       progress: { state: 'watching', season: 1, episode: 1, rewatch: false },
     });
-    expect(queries).toBe(3);
+    expect(queries).toBe(2);
     const older = (await (await get('users/ana?from=2026-12-01')).json()) as CommunityProfile;
     expect(older.watching).toEqual([]);
-    expect(queries).toBe(3);
+    expect(queries).toBe(2);
+  }, 20_000);
+
+  it('goes by the furthest episode in the last season in progress, on both routes', async () => {
+    const { seriesId } = await track(ANA, 7, [
+      { status: 'in_progress', watched: [1, 2] },
+      { status: 'in_progress', watched: [1, 5] },
+      { status: 'in_progress' },
+    ]);
+    await track(LUIS, 7, [
+      { status: 'completed' },
+      { status: 'paused', watched: [1, 3] },
+      { status: 'planned' },
+    ]);
+    expect(await shown('series', seriesId)).toEqual([
+      ['Ana', 'watching', 2, 5],
+      ['Luis', 'paused', 2, 3],
+    ]);
+    expect(await watching()).toMatchObject([
+      { progress: { state: 'watching', season: 2, episode: 5 } },
+    ]);
+  });
+
+  it('orders by the latest viewing, then the series without a date by their last change', async () => {
+    const at = (day: number) => `2026-12-${day}T10:00:00.000Z`;
+    await track(ANA, 1, [{ status: 'in_progress', watched: [1], seenOn: '2026-11-01' }], at(20));
+    await track(ANA, 2, [{ status: 'in_progress', watched: [1], seenOn: '2026-12-05' }], at(10));
+    await track(ANA, 3, [{ status: 'in_progress', watched: [1], seenOn: null }], at(18));
+    await track(ANA, 4, [{ status: 'in_progress', watched: [1], seenOn: null }], at(19));
+    await track(
+      ANA,
+      5,
+      [
+        { status: 'in_progress', watched: [2], seenOn: '2026-12-06' },
+        { status: 'in_progress', watched: [1], seenOn: '2026-10-01' },
+      ],
+      at(11),
+    );
+    await track(
+      ANA,
+      6,
+      [
+        { status: 'completed', patch: { finishedAt: '2026-12-04' } },
+        { status: 'in_progress', watched: [1], seenOn: null },
+      ],
+      at(12),
+    );
+    const bare = await track(ANA, 7, [{ status: 'in_progress', watched: [1] }], at(13));
+    await scope.run(ANA, () =>
+      repos.seasonEpisodes.put({
+        seasonId: bare.seasonIds[0]!,
+        episodes: [],
+        source: 'tmdb',
+        fetchedAt: 'now',
+        complete: false,
+      }),
+    );
+    expect((await watching()).map(({ title }) => title)).toEqual(
+      [5, 2, 6, 7, 1, 4, 3].map((id) => `Show ${id}`),
+    );
+  }, 20_000);
+
+  it('keeps abandoned viewings and seasons pending review out of the order', async () => {
+    const at = (day: number) => `2026-12-${day}T10:00:00.000Z`;
+    const pending = { pendingReview: true, finishedAt: '2026-12-20' };
+    const abandoned = await track(ANA, 1, [{ status: 'in_progress', watched: [1] }], at(12));
+    await scope.run(ANA, () =>
+      repos.episodeWatches.set(abandoned.seriesId, {
+        11001: [{ startedAt: null, finishedAt: '2026-11-01' }],
+        11002: [{ startedAt: null, finishedAt: '2026-12-19', abandonedAt: '2026-12-20' }],
+        11003: [
+          { startedAt: null, finishedAt: '2026-11-02' },
+          { startedAt: null, finishedAt: '2026-12-18', abandonedAt: '2026-12-20' },
+        ],
+      }),
+    );
+    await track(ANA, 2, [{ status: 'in_progress', watched: [1], seenOn: '2026-11-15' }], at(11));
+    await track(
+      ANA,
+      3,
+      [
+        { status: 'completed', watched: [1, 2], seenOn: '2026-12-20', patch: pending },
+        { status: 'in_progress', watched: [1], seenOn: '2026-10-01' },
+      ],
+      at(20),
+    );
+    const bare = await track(
+      ANA,
+      4,
+      [
+        { status: 'completed', watched: [1, 2], seenOn: '2026-12-20', patch: pending },
+        { status: 'in_progress', watched: [1], seenOn: '2026-12-20' },
+      ],
+      at(20),
+    );
+    await scope.run(ANA, () =>
+      repos.seasonEpisodes.put({
+        seasonId: bare.seasonIds[1]!,
+        episodes: [],
+        source: 'tmdb',
+        fetchedAt: 'now',
+        complete: false,
+      }),
+    );
+    await track(ANA, 5, [{ status: 'in_progress', watched: [1], seenOn: null }], at(10));
+    const list = await watching();
+    expect(list.map(({ title }) => title)).toEqual([2, 1, 3, 5, 4].map((id) => `Show ${id}`));
+    expect(list[1]?.progress).toMatchObject({ season: 1, episode: 3 });
   }, 20_000);
 });
