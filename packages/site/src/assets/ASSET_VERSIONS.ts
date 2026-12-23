@@ -5,7 +5,7 @@ export const ASSET_VERSIONS: Readonly<Record<string, string>> = {
   'favicon.svg': '167f46ea44',
   'fonts/host-grotesk-latin-ext.woff2': '3fa3d721f1',
   'fonts/host-grotesk-latin.woff2': '4ba8d5ab38',
-  'site.css': '2997defdf7',
-  'site.js': '3c8f6acece',
+  'site.css': '9b21e81e79',
+  'site.js': '1b0a8a88ec',
   'tmdb-logo.svg': 'eb635daf37',
 };

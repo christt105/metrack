@@ -8,7 +8,7 @@ import { HASH_COVER, fullSummary } from './wrappedFixture.js';
 
 const library = buildLibrary(
   input({
-    profile: { avatar: null, intro: 'Ana', description: null, about: null, giscus: null },
+    profile: { avatar: null, intro: 'Ana', description: null, about: null },
     movies: [1, 2].map((id) =>
       movie({
         id,

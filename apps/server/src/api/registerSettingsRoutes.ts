@@ -4,9 +4,7 @@ import {
   LANGUAGES,
   NEXT_STALE_AFTER_DAYS,
   PUBLIC_PAGE_LIMITS,
-  isGiscusRepo,
   applySettingsPatch,
-  type GiscusConfig,
   type PublicPage,
   type PublicPagePatch,
   type RoleChange,
@@ -65,17 +63,6 @@ const publicPageBody = {
     intro: { type: ['string', 'null'] },
     description: { type: ['string', 'null'] },
     about: { type: ['string', 'null'] },
-    giscus: {
-      type: ['object', 'null'],
-      properties: {
-        repo: { type: 'string' },
-        repoId: { type: 'string' },
-        category: { type: 'string' },
-        categoryId: { type: 'string' },
-      },
-      required: ['repo', 'repoId', 'category', 'categoryId'],
-      additionalProperties: false,
-    },
   },
   additionalProperties: false,
 } as const;
@@ -94,28 +81,6 @@ function limitedText(
     );
   }
   return text === '' ? null : text;
-}
-
-function validGiscus(value: GiscusConfig | null): GiscusConfig | null {
-  if (value === null) return null;
-  const giscus: GiscusConfig = {
-    repo: value.repo.trim(),
-    repoId: value.repoId.trim(),
-    category: value.category.trim(),
-    categoryId: value.categoryId.trim(),
-  };
-  const values = Object.values(giscus);
-  if (values.every((entry) => entry === '')) return null;
-  if (
-    values.some((entry) => entry === '' || entry.length > PUBLIC_PAGE_LIMITS.giscus) ||
-    !isGiscusRepo(giscus.repo)
-  ) {
-    throw ApiError.badRequest(
-      'invalid_giscus',
-      'Comments need the repository as owner/name and the repository id, category and category id, each at most 100 characters',
-    );
-  }
-  return giscus;
 }
 
 const patchBody = {
@@ -211,7 +176,6 @@ export function registerSettingsRoutes(
             ? current.description
             : limitedText(body.description, 'description'),
         about: body.about === undefined ? current.about : limitedText(body.about, 'about'),
-        giscus: body.giscus === undefined ? current.giscus : validGiscus(body.giscus),
       };
       if (enabled && handle === null) {
         throw ApiError.badRequest('handle_required', 'Choose a handle before turning the page on');

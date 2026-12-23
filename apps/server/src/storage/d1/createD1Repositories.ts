@@ -20,6 +20,7 @@ import { D1ReviewReminderRepository } from './D1ReviewReminderRepository.js';
 import { D1MovieDateRepository } from './D1MovieDateRepository.js';
 import { D1ReleaseDateAlertRepository } from './D1ReleaseDateAlertRepository.js';
 import { D1ReleaseAlertRepository } from './D1ReleaseAlertRepository.js';
+import { D1EntryThreadRepository } from './D1EntryThreadRepository.js';
 import { D1EpisodeWatchRepository } from './D1EpisodeWatchRepository.js';
 import { D1SeasonCatalogBackfillRepository } from './D1SeasonCatalogBackfillRepository.js';
 import { D1CatalogRefreshRepository } from './D1CatalogRefreshRepository.js';
@@ -38,6 +39,7 @@ import { D1VideogameRepository } from './D1VideogameRepository.js';
 export function createD1Repositories(db: D1Database, scope: UserScope): Repositories {
   return {
     community: new D1ActivityRepository(db),
+    entryThreads: new D1EntryThreadRepository(db),
     movies: new D1MovieRepository(db, scope),
     series: new D1SeriesRepository(db, scope),
     seasons: new D1SeasonRepository(db, scope),

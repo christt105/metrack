@@ -558,13 +558,6 @@ describe('the public images', () => {
 });
 
 describe('the public page profile', () => {
-  const GISCUS = {
-    repo: 'ana/site',
-    repoId: 'R_1',
-    category: 'Announcements',
-    categoryId: 'DIC_1',
-  };
-
   it('stores the texts, trims them and clears them with null or an empty string', async () => {
     await publish(OWNER, 'christian');
     const saved = await owner.patch('/api/settings/public-page', {
@@ -668,31 +661,10 @@ describe('the public page profile', () => {
     expect((await visitor('/u/christian/stats/')).body).not.toContain('Secret viewing');
   });
 
-  it('keep comments off until all four giscus values are set, then use them on item pages', async () => {
+  it('no longer takes giscus values', async () => {
     await publish(OWNER, 'christian');
-    const id = await addMovie(OWNER, {
-      title: 'Dune',
-      status: 'completed',
-      finishedAt: '2026-03-05',
-    });
-    expect((await visitor(`/u/christian/movie/${id}`)).body).not.toContain('giscus');
-    const partial = await owner.patch('/api/settings/public-page', {
-      giscus: { ...GISCUS, categoryId: '' },
-    });
-    expect(partial.statusCode).toBe(400);
-    expect(partial.json().code).toBe('invalid_giscus');
-    const badRepo = await owner.patch('/api/settings/public-page', {
-      giscus: { ...GISCUS, repo: 'not a repo' },
-    });
-    expect(badRepo.json().code).toBe('invalid_giscus');
-    expect(
-      (await owner.patch('/api/settings/public-page', { giscus: GISCUS })).json().giscus,
-    ).toEqual(GISCUS);
-    const page = (await visitor(`/u/christian/movie/${id}`)).body;
-    expect(page).toContain('data-repo="ana/site"');
-    expect((await visitor('/u/christian/')).body).not.toContain('giscus');
-    await owner.patch('/api/settings/public-page', { giscus: null });
-    expect((await visitor(`/u/christian/movie/${id}`)).body).not.toContain('giscus');
+    const saved = await owner.patch('/api/settings/public-page', { giscus: null });
+    expect(saved.statusCode).toBe(400);
   });
 
   describe('avatar', () => {

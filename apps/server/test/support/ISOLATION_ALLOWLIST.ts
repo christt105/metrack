@@ -13,6 +13,18 @@ export const ISOLATION_ALLOWLIST: Readonly<Record<string, string>> = {
   'GET /api/community/feed': 'shows public activity from members the caller follows',
   'PUT /api/community/follows/:id': 'creates the caller’s follow of a visible member',
   'DELETE /api/community/follows/:id': 'removes the caller’s follow of a visible member',
+  'GET /api/community/users/:handle/:collection/:id':
+    'shows one entry of a visible member, as their public page does',
+  'POST /api/community/users/:handle/:collection/:id/comments':
+    'comments as the caller on an entry others can see',
+  'PUT /api/community/users/:handle/:collection/:id/reaction':
+    'reacts as the caller to an entry others can see',
+  'DELETE /api/community/users/:handle/:collection/:id/reaction':
+    'removes the caller’s own reaction',
+  'PATCH /api/community/comments/:id': 'only the author edits a comment, others get a 403',
+  'DELETE /api/community/comments/:id':
+    'only the author or the owner of the entry deletes a comment, others get a 403',
+  'GET /api/public/comments/:handle/:collection/:id': 'public page of a user who turned it on',
   'GET /privacy': 'public privacy page with no user data',
   'GET /u/assets/*': 'public static assets of the public pages',
   'GET /u/:handle': 'public page of a user who turned it on',

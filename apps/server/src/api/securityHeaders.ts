@@ -1,5 +1,5 @@
 import { CONTENT_SECURITY_POLICY_HEADER } from './contentSecurityPolicyHeader.js';
-import { contentSecurityPolicyFor } from './contentSecurityPolicyFor.js';
+import { APP_CONTENT_SECURITY_POLICY } from './appContentSecurityPolicy.js';
 import { generateCspNonce } from './generateCspNonce.js';
 import { isHtmlResponse } from './isHtmlResponse.js';
 import { withScriptNonce } from './withScriptNonce.js';
@@ -27,17 +27,21 @@ export function isSecureRequest(request: Request): boolean {
 
 /**
  * Adds the security headers a response does not already set, with the content security
- * policy that fits the request path. An HTML document (and a 304 for one) always gets the policy with a
+ * policy, the same for the app and the public pages. An HTML document (and a 304 for one) always gets the policy with a
  * fresh `script-src` nonce, replacing any other, for the scripts Cloudflare injects into HTML. A response
  * with immutable headers (the assets binding's) is copied; any other is changed in place.
  */
-export function withSecurityHeaders(response: Response, secure: boolean, path: string): Response {
+export function withSecurityHeaders(response: Response, secure: boolean): Response {
   const fixed = secure ? [...SECURITY_HEADERS, HSTS_HEADER] : SECURITY_HEADERS;
-  const policy = contentSecurityPolicyFor(path);
   const nonced = isHtmlResponse(response) || response.status === 304;
   const pairs: readonly (readonly [string, string])[] = [
     ...fixed,
-    [CONTENT_SECURITY_POLICY_HEADER, nonced ? withScriptNonce(policy, generateCspNonce()) : policy],
+    [
+      CONTENT_SECURITY_POLICY_HEADER,
+      nonced
+        ? withScriptNonce(APP_CONTENT_SECURITY_POLICY, generateCspNonce())
+        : APP_CONTENT_SECURITY_POLICY,
+    ],
   ];
   const missing = pairs.filter(
     ([name]) => (nonced && name === CONTENT_SECURITY_POLICY_HEADER) || !response.headers.has(name),

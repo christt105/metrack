@@ -12,6 +12,8 @@ import type {
   UserSettings,
   Videogame,
 } from '@metrack/domain';
+import type { ExportedComment } from '../storage/repositories/ExportedComment.js';
+import type { ExportedReaction } from '../storage/repositories/ExportedReaction.js';
 import type { ExportedFollow } from '../storage/repositories/ExportedFollow.js';
 import type { StoredActivity } from '../storage/repositories/StoredActivity.js';
 import type { PlaytimeDay } from '../storage/repositories/PlaytimeDay.js';
@@ -62,4 +64,8 @@ export interface AccountExport {
   images: ExportedImage[];
   follows: ExportedFollow[];
   activity: StoredActivity[];
+  /** The comments the user wrote, on their own entries or on others'. */
+  comments: ExportedComment[];
+  /** The reactions the user left. */
+  reactions: ExportedReaction[];
 }

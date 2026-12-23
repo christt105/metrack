@@ -63,7 +63,7 @@ versions['site.js'] = versionOf(chunk.code);
 const assets = [
   [
     'SITE_JS',
-    'The one script of the public pages: the profile backdrop, the library filters, the statistics year, the collage and the shared image of the yearly summary.',
+    'The one script of the public pages: the profile backdrop, the library filters, the statistics year, the collage, the comments and the shared image of the yearly summary.',
     chunk.code,
   ],
   [

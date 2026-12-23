@@ -164,30 +164,11 @@ describe('renderAbout', () => {
 });
 
 describe('comments', () => {
-  it('are off unless giscus is set up', () => {
-    expect(renderDetail(library, 'movie', 1)).not.toContain('giscus');
-  });
-
-  it('use the giscus values of the user on item pages', () => {
-    const withComments = buildLibrary(
-      input({
-        movies: [movie({ id: 1, title: 'Dune' })],
-        profile: {
-          ...NO_PROFILE,
-          giscus: {
-            repo: 'ana/site',
-            repoId: 'R_1',
-            category: 'Announcements',
-            categoryId: 'DIC_1',
-          },
-        },
-      }),
-    );
-    const html = renderDetail(withComments, 'movie', 1) as string;
-    expect(html).toContain('<script src="https://giscus.app/client.js"');
-    expect(html).toContain('data-repo="ana/site"');
-    expect(html).toContain('data-category-id="DIC_1"');
-    expect(html).toContain('data-mapping="pathname"');
+  it('leave an empty slot the script fills, whatever has been said', () => {
+    const html = renderDetail(library, 'movie', 1) as string;
+    expect(html).toContain('data-src="/api/public/comments/ana/movie/1"');
+    expect(html).toContain('href="/people/ana/movies/1"');
+    expect(html).not.toContain('giscus');
   });
 });
 

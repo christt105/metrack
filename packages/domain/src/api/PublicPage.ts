@@ -1,9 +1,6 @@
-import type { GiscusConfig } from './GiscusConfig.js';
-
 /**
  * A user's public page: the handle it is served under, whether it is switched on and the texts and image
- * of its header. `avatar` is a stored image reference; `about` is Markdown. Comments appear on item pages
- * only while `giscus` is set.
+ * of its header. `avatar` is a stored image reference; `about` is Markdown.
  */
 export interface PublicPage {
   handle: string | null;
@@ -12,5 +9,4 @@ export interface PublicPage {
   intro: string | null;
   description: string | null;
   about: string | null;
-  giscus: GiscusConfig | null;
 }

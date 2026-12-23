@@ -2,6 +2,7 @@ import type { ActivityRepository } from '../storage/repositories/ActivityReposit
 import type { ImageStore } from '../images/ImageStore.js';
 import type { ApiTokenRepository } from '../storage/repositories/ApiTokenRepository.js';
 import type { BookRepository } from '../storage/repositories/BookRepository.js';
+import type { EntryThreadRepository } from '../storage/repositories/EntryThreadRepository.js';
 import type { EpisodeWatchRepository } from '../storage/repositories/EpisodeWatchRepository.js';
 import type { InviteRepository } from '../storage/repositories/InviteRepository.js';
 import type { MovieRepository } from '../storage/repositories/MovieRepository.js';
@@ -19,6 +20,7 @@ import type { VideogameRepository } from '../storage/repositories/VideogameRepos
 /** What the exporter reads. The personal repositories answer for the user in scope. */
 export interface AccountExporterDeps {
   community: ActivityRepository;
+  entryThreads: EntryThreadRepository;
   users: UserRepository;
   settings: UserSettingsRepository;
   profiles: PublicProfileRepository;
