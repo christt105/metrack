@@ -14,7 +14,7 @@ import type {
   RatingIcon,
   EditableSetting,
 } from '@metrack/domain';
-import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH } from '@metrack/domain';
+import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH, USER_NAME_MAX } from '@metrack/domain';
 import { communityEn } from './communityEn';
 import { wrappedEn } from './wrappedEn';
 import { calendarMessages } from './calendarMessages';
@@ -900,6 +900,16 @@ export const en = {
     close: 'Close',
     loading: 'Looking for images...',
     noImages: 'There are no images for this title. Try another one.',
+  },
+  namePanel: {
+    title: 'Your name',
+    hint: 'How you appear to other people: in Community, on your entries and next to your comments, also the ones you already wrote and the ones on public pages.',
+    label: 'Name',
+    save: 'Save name',
+    saved: 'Name saved.',
+    errors: {
+      invalid_name: `The name must have 1 to ${USER_NAME_MAX} characters.`,
+    } as Record<string, string>,
   },
   languagePanel: {
     title: 'Language',

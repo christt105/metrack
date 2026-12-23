@@ -13,7 +13,7 @@ import type {
   RatingIcon,
   EditableSetting,
 } from '@metrack/domain';
-import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH } from '@metrack/domain';
+import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH, USER_NAME_MAX } from '@metrack/domain';
 import type { Messages } from './Messages';
 import { communityEs } from './communityEs';
 import { wrappedEs } from './wrappedEs';
@@ -907,6 +907,16 @@ export const es: Messages = {
     close: 'Cerrar',
     loading: 'Buscando imágenes...',
     noImages: 'No hay imágenes de este título. Prueba con otro.',
+  },
+  namePanel: {
+    title: 'Tu nombre',
+    hint: 'Cómo te ven los demás: en Comunidad, en tus fichas y junto a tus comentarios, también los que ya has escrito y los de las páginas públicas.',
+    label: 'Nombre',
+    save: 'Guardar nombre',
+    saved: 'Nombre guardado.',
+    errors: {
+      invalid_name: `El nombre debe tener de 1 a ${USER_NAME_MAX} caracteres.`,
+    } as Record<string, string>,
   },
   languagePanel: {
     title: 'Idioma',

@@ -28,6 +28,8 @@ Open Community after Up next to see activity from people you follow. People list
 
 On someone's entry you can leave one of six reactions and write comments in Markdown (images and wikilinks stay as text), whether you follow them or not. Your comments show your name on their public page too. You can edit and delete your own comments, and delete any comment on your own entries. Deleting a title from your library deletes the comments and reactions on it. You can write up to 30 comments an hour.
 
+Everyone can change their name in Settings, under "Your name". The new one replaces the old one everywhere at once, also on comments already written and on public pages, and signing in with Google does not undo it. Names do not have to be unique; the public page address does, and it does not change with the name.
+
 Settings uses one public-page switch for the public library and Community visibility. When you turn it off, your profile and activity disappear from Community and existing follows are kept. Activity is grouped by day and title. Titles pending review stay hidden until published. Metrack records newly entered activity from today and the previous two days in Europe/Madrid and keeps it for up to 60 days. The operator can fill in the last 14 days once from the dates already in each library ([connector.md](connector.md#community-backfill)). Viewing dates one day ahead are recorded and appear once the day starts in Madrid. Your export includes the people you follow, your activity, and the comments and reactions you left. Deleting your account erases them all, along with the comments and reactions others left on your entries.
 
 ## Your data and deleting an account
