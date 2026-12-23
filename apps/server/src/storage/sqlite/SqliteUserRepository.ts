@@ -69,6 +69,10 @@ export class SqliteUserRepository implements UserRepository {
     return row?.onboarded_at !== null;
   }
 
+  async rename(id: number, name: string): Promise<void> {
+    this.db.prepare('UPDATE user SET name = ? WHERE id = ?').run(name, id);
+  }
+
   async completeWelcome(id: number, name: string, at: string): Promise<void> {
     this.db.prepare('UPDATE user SET name = ?, onboarded_at = ? WHERE id = ?').run(name, at, id);
   }

@@ -1,6 +1,9 @@
 import type { ApiOverrides } from './ApiOverrides';
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils';
-import type { NextEpisodeRow } from '@metrack/domain';
+import type { NextEpisodeRow, User } from '@metrack/domain';
+import { Session } from '../src/auth/Session';
+import { sessionKey } from '../src/auth/sessionKey';
+import { fakeApi } from './fakeApi';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import NextView from '../src/views/NextView.vue';
 import { todayIso } from '../src/logic/todayIso';
@@ -35,12 +38,15 @@ const row = (id: number, patch: Partial<NextEpisodeRow> = {}): NextEpisodeRow =>
 async function mountNext(
   rows: NextEpisodeRow[],
   seasons: NonNullable<ApiOverrides['seasons']> = {},
+  settings: NonNullable<ApiOverrides['settings']> = {},
+  user: User | null = null,
 ) {
   const nextEpisodes = vi.fn().mockResolvedValue({ rows });
   const updateSeasonEpisodes = vi.fn().mockResolvedValue({ tracking: { status: 'in_progress' } });
-  const mounted = await mountWithApi(NextView, {
-    seasons: { nextEpisodes, updateSeasonEpisodes, ...seasons },
-  });
+  const overrides = { seasons: { nextEpisodes, updateSeasonEpisodes, ...seasons }, settings };
+  const session = new Session(fakeApi(overrides));
+  session.user.value = user;
+  const mounted = await mountWithApi(NextView, overrides, {}, { [sessionKey as symbol]: session });
   await flushPromises();
   return { ...mounted, nextEpisodes, updateSeasonEpisodes };
 }
@@ -85,6 +91,129 @@ describe('NextView', () => {
     expect(rows[0]!.text()).toContain('S3 · E8');
     expect(rows[1]!.text()).toContain('S3 · E7');
     expect(document.body.textContent).toContain('Episode marked');
+  });
+
+  it('shows one untitled list when only one group has rows', async () => {
+    const { wrapper } = await mountNext([row(1), row(2)]);
+    expect(wrapper.findAll('h2')).toHaveLength(0);
+    expect(wrapper.findAll('[data-section]')).toHaveLength(1);
+  });
+
+  it('shows the four sections in order, with Stalled folded and counted', async () => {
+    const { wrapper } = await mountNext([
+      row(1, { group: 'pinned', pinned: true }),
+      row(2),
+      row(3, { group: 'waiting', availability: 'airs', airsOn: '2030-11-28' }),
+      row(4, { group: 'stale', activityOn: '2025-03-10' }),
+      row(5, { group: 'stale', activityOn: '2025-02-10' }),
+    ]);
+    expect(wrapper.findAll('[data-section]').map((s) => s.attributes('data-section'))).toEqual([
+      'pinned',
+      'active',
+      'waiting',
+      'stale',
+    ]);
+    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual([
+      'Pinned',
+      'Watching',
+      'Waiting for release',
+      'Stalled (2)',
+    ]);
+    const stale = wrapper.find('details[data-section="stale"]');
+    expect((stale.element as HTMLDetailsElement).open).toBe(false);
+    expect(stale.text()).toContain('Last time: March 2025');
+    expect(wrapper.find('[data-series="1"] .pin-mark').exists()).toBe(true);
+    expect(wrapper.find('[data-series="2"] .pin-mark').exists()).toBe(false);
+    expect(wrapper.find('[data-series="2"]').text()).not.toContain('Last time');
+  });
+
+  it('explains the stalled limit with the days of the user setting', async () => {
+    const ownSettings = vi.fn().mockResolvedValue({ settings: { nextStaleAfterDays: 60 } });
+    const { wrapper } = await mountNext([row(1), row(2, { group: 'stale' })], {}, { ownSettings });
+    expect(wrapper.find('details .help').text()).toBe(
+      'No activity for more than 60 days. Mark them or pin them to bring them back up.',
+    );
+  });
+
+  it('remembers the Stalled section open per user', async () => {
+    localStorage.clear();
+    const stale = [row(1), row(2, { group: 'stale' })];
+    const user = { id: 7, name: 'x', role: 'normal' } as User;
+    const second = await mountNext(stale, {}, {}, user);
+    const again = second.wrapper.find('details[data-section="stale"]');
+    (again.element as HTMLDetailsElement).open = true;
+    await again.trigger('toggle');
+    second.wrapper.unmount();
+    const third = await mountNext(stale, {}, {}, user);
+    expect(
+      (third.wrapper.find('details[data-section="stale"]').element as HTMLDetailsElement).open,
+    ).toBe(true);
+    localStorage.clear();
+  });
+
+  it('moves a stalled row to the active section after marking it', async () => {
+    const updated = row(2, { group: 'active', activityOn: '2026-12-22' });
+    const nextEpisodes = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [row(1), row(2, { group: 'stale' })] })
+      .mockResolvedValueOnce({ rows: [updated] });
+    const { wrapper } = await mountNext([], { nextEpisodes });
+    await markButton(wrapper, 2).trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-section="stale"]').exists()).toBe(false);
+    expect(wrapper.findAll('li.next').map((li) => li.attributes('data-series'))).toEqual([
+      '2',
+      '1',
+    ]);
+  });
+
+  it('pins from the row menu, moves the row to Pinned and undoes it', async () => {
+    const pinnedRow = row(2, { group: 'pinned', pinned: true });
+    const nextEpisodes = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [row(1), row(2, { group: 'stale' })] })
+      .mockResolvedValueOnce({ rows: [pinnedRow] })
+      .mockResolvedValueOnce({ rows: [row(2, { group: 'stale' })] });
+    const pinInNext = vi.fn().mockResolvedValue(undefined);
+    const unpinFromNext = vi.fn().mockResolvedValue(undefined);
+    const { wrapper } = await mountNext([], { nextEpisodes, pinInNext, unpinFromNext });
+    await wrapper.find('[data-series="2"] .menu button').trigger('click');
+    const item = wrapper
+      .findAll('[data-series="2"] [role="menuitem"]')
+      .find((i) => i.text() === 'Pin to the top')!;
+    await item.trigger('click');
+    await flushPromises();
+    expect(pinInNext).toHaveBeenCalledWith(2);
+    expect(wrapper.findAll('li.next').map((li) => li.attributes('data-series'))).toEqual([
+      '2',
+      '1',
+    ]);
+    expect(wrapper.find('[data-series="2"] .pin-mark').exists()).toBe(true);
+    expect(document.body.textContent).toContain('Series 2 pinned to the top');
+    (document.body.querySelector('.toast .undo') as HTMLButtonElement).click();
+    await flushPromises();
+    expect(unpinFromNext).toHaveBeenCalledWith(2);
+    expect(wrapper.find('[data-section="stale"]').exists()).toBe(true);
+  });
+
+  it('offers Unpin on a pinned row and calls DELETE', async () => {
+    const nextEpisodes = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [row(1, { group: 'pinned', pinned: true }), row(2)] })
+      .mockResolvedValueOnce({ rows: [row(1)] });
+    const unpinFromNext = vi.fn().mockResolvedValue(undefined);
+    const { wrapper } = await mountNext([], { nextEpisodes, unpinFromNext });
+    await wrapper.find('[data-series="1"] .menu button').trigger('click');
+    const labels = wrapper.findAll('[data-series="1"] [role="menuitem"]').map((i) => i.text());
+    expect(labels).toContain('Unpin');
+    expect(labels).toContain('Remove from Up next');
+    await wrapper
+      .findAll('[data-series="1"] [role="menuitem"]')
+      .find((i) => i.text() === 'Unpin')!
+      .trigger('click');
+    await flushPromises();
+    expect(unpinFromNext).toHaveBeenCalledWith(1);
+    expect(wrapper.find('[data-series="1"] .pin-mark').exists()).toBe(false);
   });
 
   it('marks a row without catalog by number', async () => {
@@ -270,7 +399,11 @@ describe('the row menu', () => {
     await button.trigger('click');
     expect(button.attributes('aria-expanded')).toBe('true');
     const items = wrapper.findAll('[role="menuitem"]');
-    expect(items.map((item) => item.text())).toEqual(['Start over', 'Remove from Up next']);
+    expect(items.map((item) => item.text())).toEqual([
+      'Start over',
+      'Pin to the top',
+      'Remove from Up next',
+    ]);
     await wrapper.find('.menu').trigger('keydown', { key: 'Escape' });
     expect(wrapper.find('[role="menu"]').exists()).toBe(false);
   });
@@ -296,6 +429,7 @@ describe('the row menu', () => {
     ]);
     await trigger(wrapper, 1).trigger('click');
     expect(wrapper.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
+      'Pin to the top',
       'Remove from Up next',
     ]);
   });

@@ -1,3 +1,4 @@
+import { USER_NAME_MAX } from '@metrack/domain';
 import type { GoogleLoginConfig } from '../../config/GoogleLoginConfig.js';
 import type { FetchFn } from '../../http/FetchFn.js';
 import type { InviteRepository } from '../../storage/repositories/InviteRepository.js';
@@ -160,15 +161,14 @@ export class GoogleSignIn {
 }
 
 const INVITE_CODE = /^[A-Za-z0-9_-]{1,100}$/;
-const NAME_MAX = 80;
 
 function validInviteCode(code: string | undefined): string {
   return code !== undefined && INVITE_CODE.test(code) ? code : '';
 }
 
 function displayName(claimed: unknown, email: string): string {
-  const name = typeof claimed === 'string' ? claimed.trim().slice(0, NAME_MAX) : '';
-  return name === '' ? email.split('@')[0]!.slice(0, NAME_MAX) : name;
+  const name = typeof claimed === 'string' ? claimed.trim().slice(0, USER_NAME_MAX) : '';
+  return name === '' ? email.split('@')[0]!.slice(0, USER_NAME_MAX) : name;
 }
 
 function failed(reason: string): GoogleSignInOutcome {

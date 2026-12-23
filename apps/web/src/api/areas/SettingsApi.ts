@@ -29,6 +29,10 @@ export class SettingsApi {
     return this.transport.request('PATCH', '/settings', { reviewAlerts });
   }
 
+  updateNextStaleAfterDays(nextStaleAfterDays: number | null): Promise<UserSettings> {
+    return this.transport.request('PATCH', '/settings', { nextStaleAfterDays });
+  }
+
   updatePublicPage(patch: PublicPagePatch): Promise<PublicPage> {
     return this.transport.request('PATCH', '/settings/public-page', patch);
   }

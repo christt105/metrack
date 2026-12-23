@@ -3,13 +3,13 @@ import type { NextEpisodeRow } from '../api/NextEpisodeRow.js';
 import type { NextEpisodeTarget } from '../api/NextEpisodeTarget.js';
 import type { SeasonEpisodeItem } from '../api/SeasonEpisodeItem.js';
 import { episodeKey } from '../episodeKey.js';
-import { hasAired } from '../hasAired.js';
 import { isDone } from '../isDone.js';
 import type { Season } from '../Season.js';
 import { toSeasonEpisodeItem } from '../toSeasonEpisodeItem.js';
 import { unwatchedAired } from '../unwatchedAired.js';
 import { classifyNextRow } from './classifyNextRow.js';
 import type { NextEpisodeInput } from './NextEpisodeInput.js';
+import { releasedItems } from './releasedItems.js';
 
 function watchedOf(season: Season): number | null {
   if (season.watchedCount + season.skippedCount > 0)
@@ -103,13 +103,14 @@ function buildUngrouped(input: NextEpisodeInput): Ungrouped | null {
       input.filler[key] ?? null,
     );
   });
-  const nextKey = unwatchedAired(items, today, undefined, pick.rewatchStart)[0];
+  const released = releasedItems(items, today);
+  const nextKey = unwatchedAired(released, today, undefined, pick.rewatchStart)[0];
   const pending =
     items.find((item) => item.key === nextKey) ??
     items.find((item) => !item.skipped && !isDone(item, pick.rewatchStart));
   if (pending === undefined) return null;
   const aired = nextKey !== undefined;
-  const premiere = !aired && items.every((item) => !hasAired(item, today));
+  const premiere = !aired && released.length === 0;
   const progress: NextEpisodeProgress = {
     watched: rewatching
       ? items.filter((item) => item.skipped || isDone(item, pick.rewatchStart)).length

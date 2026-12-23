@@ -14,7 +14,7 @@ import type {
   RatingIcon,
   EditableSetting,
 } from '@metrack/domain';
-import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH } from '@metrack/domain';
+import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH, USER_NAME_MAX } from '@metrack/domain';
 import { communityEn } from './communityEn';
 import { wrappedEn } from './wrappedEn';
 import { calendarMessages } from './calendarMessages';
@@ -735,6 +735,24 @@ export const en = {
     hidden: (series: string) => `${series} removed from Up next`,
     seasonCompleted: (season: number) => `Season ${season} completed`,
     still: (series: string) => `Artwork of ${series}`,
+    pin: 'Pin to the top',
+    unpin: 'Unpin',
+    pinned: (series: string) => `${series} pinned to the top`,
+    unpinned: (series: string) => `${series} unpinned`,
+    pinnedMark: 'Pinned',
+    sections: {
+      pinned: 'Pinned',
+      active: 'Watching',
+      waiting: 'Waiting for release',
+      stale: 'Stalled',
+    },
+    staleTitle: (count: number) => `Stalled (${count})`,
+    staleHelp: (days: number | null) =>
+      days === null
+        ? 'No activity for a long time. Mark them or pin them to bring them back up.'
+        : `No activity for more than ${days} days. Mark them or pin them to bring them back up.`,
+    lastSeen: (date: string) =>
+      `Last time: ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
   },
   unlinked: {
     title: 'Titles without a link',
@@ -862,6 +880,13 @@ export const en = {
       invalid_avatar: 'Choose an image you uploaded or one of a title.',
     } as Record<string, string>,
   },
+  nextStalePanel: {
+    title: 'Up next',
+    hint: 'Series with no activity for this long move to the collapsed Stalled section of Up next. Pinned series always stay on top.',
+    label: 'Move to Stalled after',
+    days: (days: number) => `${days} days`,
+    never: 'Never',
+  },
   avatarPicker: {
     open: 'Choose from a movie, series or game',
     title: 'Choose an avatar',
@@ -875,6 +900,16 @@ export const en = {
     close: 'Close',
     loading: 'Looking for images...',
     noImages: 'There are no images for this title. Try another one.',
+  },
+  namePanel: {
+    title: 'Your name',
+    hint: 'How you appear to other people: in Community, on your entries and next to your comments, also the ones you already wrote and the ones on public pages.',
+    label: 'Name',
+    save: 'Save name',
+    saved: 'Name saved.',
+    errors: {
+      invalid_name: `The name must have 1 to ${USER_NAME_MAX} characters.`,
+    } as Record<string, string>,
   },
   languagePanel: {
     title: 'Language',

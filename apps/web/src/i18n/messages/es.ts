@@ -13,7 +13,7 @@ import type {
   RatingIcon,
   EditableSetting,
 } from '@metrack/domain';
-import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH } from '@metrack/domain';
+import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH, USER_NAME_MAX } from '@metrack/domain';
 import type { Messages } from './Messages';
 import { communityEs } from './communityEs';
 import { wrappedEs } from './wrappedEs';
@@ -741,6 +741,24 @@ export const es: Messages = {
     hidden: (series: string) => `${series} quitada de Siguiente`,
     seasonCompleted: (season: number) => `Temporada ${season} completada`,
     still: (series: string) => `Imagen de ${series}`,
+    pin: 'Fijar arriba',
+    unpin: 'Quitar de fijadas',
+    pinned: (series: string) => `${series} fijada arriba`,
+    unpinned: (series: string) => `${series} quitada de fijadas`,
+    pinnedMark: 'Fijada',
+    sections: {
+      pinned: 'Fijadas',
+      active: 'Viendo',
+      waiting: 'Esperando estreno',
+      stale: 'Paradas',
+    },
+    staleTitle: (count: number) => `Paradas (${count})`,
+    staleHelp: (days: number | null) =>
+      days === null
+        ? 'Sin actividad desde hace mucho. Márcalas o fíjalas para subirlas.'
+        : `Sin actividad desde hace más de ${days} días. Márcalas o fíjalas para subirlas.`,
+    lastSeen: (date: string) =>
+      `Última vez: ${new Date(`${date}T00:00:00Z`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
   },
   unlinked: {
     title: 'Títulos sin enlazar',
@@ -869,6 +887,13 @@ export const es: Messages = {
       invalid_avatar: 'Elige una imagen que hayas subido o la de un título.',
     } as Record<string, string>,
   },
+  nextStalePanel: {
+    title: 'Siguiente',
+    hint: 'Las series sin actividad durante este tiempo pasan a Paradas, plegada en Siguiente. Las fijadas siempre se quedan arriba.',
+    label: 'Mover a Paradas tras',
+    days: (days: number) => `${days} días`,
+    never: 'Nunca',
+  },
   avatarPicker: {
     open: 'Elegir de una película, serie o juego',
     title: 'Elegir avatar',
@@ -882,6 +907,16 @@ export const es: Messages = {
     close: 'Cerrar',
     loading: 'Buscando imágenes...',
     noImages: 'No hay imágenes de este título. Prueba con otro.',
+  },
+  namePanel: {
+    title: 'Tu nombre',
+    hint: 'Cómo te ven los demás: en Comunidad, en tus fichas y junto a tus comentarios, también los que ya has escrito y los de las páginas públicas.',
+    label: 'Nombre',
+    save: 'Guardar nombre',
+    saved: 'Nombre guardado.',
+    errors: {
+      invalid_name: `El nombre debe tener de 1 a ${USER_NAME_MAX} caracteres.`,
+    } as Record<string, string>,
   },
   languagePanel: {
     title: 'Idioma',

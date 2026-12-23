@@ -6,6 +6,8 @@ import AccountPanel from '../components/AccountPanel.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import InvitationsPanel from '../components/InvitationsPanel.vue';
 import LanguagePanel from '../components/LanguagePanel.vue';
+import NamePanel from '../components/NamePanel.vue';
+import NextStalePanel from '../components/NextStalePanel.vue';
 import PushPanel from '../components/PushPanel.vue';
 import PublicPagePanel from '../components/PublicPagePanel.vue';
 import SteamPanel from '../components/SteamPanel.vue';
@@ -109,6 +111,8 @@ const groups = computed(() =>
         <div id="profile" class="group">
           <p class="group-title">{{ messages.settings.groups.profile }}</p>
           <LanguagePanel v-if="own" :language="own.settings.language" />
+          <NextStalePanel v-if="own" :days="own.settings.nextStaleAfterDays" />
+          <NamePanel v-if="own" />
           <PublicPagePanel v-if="own" :page="own.publicPage" @saved="refreshOwn" />
           <AccountPanel v-if="own" :handle="own.publicPage.handle" />
         </div>

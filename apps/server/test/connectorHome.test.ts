@@ -217,6 +217,11 @@ describe('findConnectorUser', () => {
     { id: 2, name: 'Ana', jellyfinUser: 'mama' },
   ];
 
+  it('prefers the Jellyfin account over a name someone else chose', () => {
+    const renamed = [{ id: 3, name: 'haku', jellyfinUser: 'luis' }, ...users];
+    expect(findConnectorUser(renamed, 'haku')?.id).toBe(1);
+  });
+
   it('matches by id, name or Jellyfin account, ignoring case', () => {
     expect(findConnectorUser(users, '2')?.id).toBe(2);
     expect(findConnectorUser(users, 'christian')?.id).toBe(1);

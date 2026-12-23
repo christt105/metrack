@@ -34,9 +34,9 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
        metrack copies [--data-dir <dir>]
        metrack retrieve <backupName> [--data-dir <dir>]
        metrack sync [--apply] [--verbose] [--user <id>] [--data-dir <dir>]
-       metrack connector [report|sync --user <id|name|jellyfinUser>] [--verbose] [--data-dir <dir>]
+       metrack connector [report|sync --user <id|jellyfinUser|name>] [--verbose] [--data-dir <dir>]
        metrack connector catch-up
-       metrack connector community-backfill [--user <id|name|jellyfinUser>] [--apply]
+       metrack connector community-backfill [--user <id|jellyfinUser|name>] [--apply]
        metrack connector cloud-backup
        metrack connector cloud-image-cleanup [--apply]
        metrack connector image-variants [--apply]
@@ -61,7 +61,7 @@ const USAGE = `Usage: metrack backups [--data-dir <dir>]
   connector is the home connector (docs/connector.md): it reads Jellyfin and Jellystat like sync, but reads each user's tracking
   from the cloud (METRACK_URL, METRACK_CONNECTOR_TOKEN) and sends only the changes. Alone it runs the long-lived service
   (webhook, queue, periodic pass); connector report prints one user's plan and writes nothing; connector sync computes and
-  applies it once and exits. --user takes an id, a name or a Jellyfin account. connector catch-up drains the cloud's season catalog
+  applies it once and exits. --user takes an id, a Jellyfin account or a name. connector catch-up drains the cloud's season catalog
   and Steam achievements backlogs once, batch by batch, and prints the totals (the service does the same after every full pass).
   connector community-backfill counts the community activity of the last 14 days that was never recorded, for every user or for
   --user, and creates it with --apply; running it again adds nothing.

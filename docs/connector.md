@@ -112,9 +112,11 @@ The Worker's hourly tick warns the owner by Web Push when no connector token has
 ## 6. Command line
 
 ```sh
-docker exec metrack-connector node --disable-warning=ExperimentalWarning apps/server/dist/cli.js connector report --user <id|name|jellyfinUser> --verbose
-docker exec metrack-connector node --disable-warning=ExperimentalWarning apps/server/dist/cli.js connector sync --user <id|name|jellyfinUser>
+docker exec metrack-connector node --disable-warning=ExperimentalWarning apps/server/dist/cli.js connector report --user <id|jellyfinUser|name> --verbose
+docker exec metrack-connector node --disable-warning=ExperimentalWarning apps/server/dist/cli.js connector sync --user <id|jellyfinUser|name>
 ```
+
+Name the user by id or Jellyfin account. Their display name also works, but they can change it in Settings at any time and then the old one matches nobody; it is only looked at when no id or Jellyfin account matches. The service itself follows users by id, so a new name does not affect it.
 
 `metrack connector` with no subcommand is the long-lived service. `connector cloud-backup`, `connector restore-sql` and `connector row-counts` belong to the cloud copy (section 8) and `connector cloud-image-cleanup` to the image cleanup (section 9) and `connector image-variants` to the image variants (section 11). `connector catch-up` drains the cloud's background backlogs once and prints the totals (see [Catch-up](#catch-up)). `connector report` prints the plan for one user and writes nothing, like `metrack sync` does at home. `connector sync` computes and applies the plan for one user once and exits, the same path a webhook takes (re-planning on a 409, then refreshing the created titles and the ones without metadata), and prints the result; `report` also says how many titles have no metadata yet. `--user` takes the user's id, name or Jellyfin account. Both need the same environment variables as the service.
 
@@ -132,7 +134,7 @@ docker exec metrack-connector $CLI community-backfill
 docker exec metrack-connector $CLI community-backfill --apply
 ```
 
-Without `--apply` it writes nothing and prints how many activities each user is missing. `--user` limits it to one user: their id, or the name or Jellyfin account of a user with a Jellyfin account. It is only ever run by hand; neither the service nor the Worker's tick calls it.
+Without `--apply` it writes nothing and prints how many activities each user is missing. `--user` limits it to one user: their id or Jellyfin account (or their name, which they can change). It is only ever run by hand; neither the service nor the Worker's tick calls it.
 
 It asks the cloud for one page per request (`POST /api/connector/maintenance/community-activity`, [api.md](api.md)), at most 22 D1 queries each besides signing in, and stops at the first failed request. Running it again is safe: rows already stored are never changed, activity hidden by a restart stays hidden, and what is complete adds nothing. The feed applies its usual rules when it is read, so titles pending review and people without a public page stay out of it.
 

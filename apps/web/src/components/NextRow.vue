@@ -10,7 +10,7 @@ import SeasonProgress from './SeasonProgress.vue';
 
 const messages = useMessages();
 const props = defineProps<{ row: NextEpisodeRow; busy: boolean }>();
-const emit = defineEmits<{ mark: []; skip: []; hide: []; restart: [] }>();
+const emit = defineEmits<{ mark: []; skip: []; hide: []; restart: []; pin: []; unpin: [] }>();
 
 const imageFailed = ref(false);
 const image = computed(() => {
@@ -32,12 +32,17 @@ const restartable = computed(
 );
 const menuItems = computed<RowMenuItem[]>(() => [
   ...(restartable.value ? [{ id: 'restart', label: messages.next.restart }] : []),
+  props.row.pinned
+    ? { id: 'unpin', label: messages.next.unpin }
+    : { id: 'pin', label: messages.next.pin },
   { id: 'hide', label: messages.next.hide },
 ]);
 
 function onMenu(id: string): void {
   if (id === 'hide') emit('hide');
   if (id === 'restart') emit('restart');
+  if (id === 'pin') emit('pin');
+  if (id === 'unpin') emit('unpin');
 }
 const ready = computed(() => props.row.availability === 'ready');
 const filler = computed(() => props.row.episode.filler);
@@ -85,7 +90,18 @@ const meta = computed(() =>
         />
       </span>
       <span class="text">
-        <span class="series">{{ row.series.title }}</span>
+        <span class="series">
+          <span
+            v-if="row.pinned"
+            class="pin-mark"
+            role="img"
+            :aria-label="messages.next.pinnedMark"
+            :title="messages.next.pinnedMark"
+          >
+            <AppIcon name="pin" :size="16" />
+          </span>
+          <span class="series__title">{{ row.series.title }}</span>
+        </span>
         <span class="episode">
           <span class="episode__title">{{ heading }}</span>
           <span
@@ -101,6 +117,9 @@ const meta = computed(() =>
           </span>
         </span>
         <span v-if="meta" class="meta muted">{{ meta }}</span>
+        <span v-if="row.group === 'stale' && row.activityOn" class="meta muted last-seen">{{
+          messages.next.lastSeen(row.activityOn)
+        }}</span>
         <span v-if="row.labels.length > 0" class="labels">
           <span v-if="row.labels.includes('rewatch')" class="label">{{
             messages.next.rewatch
@@ -203,11 +222,24 @@ const meta = computed(() =>
 }
 
 .series {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
   font-size: var(--t-body, 1rem);
   font-weight: 600;
+}
+
+.series__title {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pin-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--primary);
 }
 
 .episode {

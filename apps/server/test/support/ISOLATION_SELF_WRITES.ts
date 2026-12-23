@@ -21,6 +21,7 @@ export const ISOLATION_SELF_WRITES: Readonly<Record<string, IsolationSelfWrite>>
     payload: { name: 'Friend', handle: 'friend' },
     statuses: [200, 409],
   },
+  'PATCH /api/account': { payload: { name: 'U2 name' }, statuses: [200] },
   'POST /api/account/deletion': { payload: { confirm: 'delete' }, statuses: [200, 201] },
   'DELETE /api/account/deletion': { statuses: [200] },
   'PATCH /api/settings': { payload: { language: 'en' }, statuses: [200] },

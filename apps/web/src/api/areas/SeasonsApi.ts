@@ -23,6 +23,14 @@ export class SeasonsApi {
     return this.transport.request('DELETE', `/series/${seriesId}/next-hidden`);
   }
 
+  pinInNext(seriesId: number): Promise<void> {
+    return this.transport.request('PUT', `/series/${seriesId}/next-pinned`);
+  }
+
+  unpinFromNext(seriesId: number): Promise<void> {
+    return this.transport.request('DELETE', `/series/${seriesId}/next-pinned`);
+  }
+
   seasonEpisodes(seasonId: number): Promise<SeasonEpisodesResponse> {
     return this.transport.request('GET', `/seasons/${seasonId}/episodes`);
   }

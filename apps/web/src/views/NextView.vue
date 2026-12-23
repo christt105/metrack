@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { EpisodeOperation, NextEpisodeRow } from '@metrack/domain';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import WrappedNotice from '../components/WrappedNotice.vue';
-import NextRow from '../components/NextRow.vue';
+import NextSectionBlock from '../components/NextSectionBlock.vue';
 import UndoToast from '../components/UndoToast.vue';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
+import { useSession } from '../composables/useSession';
 import { inverseOperations } from '../logic/inverseOperations';
 import { nextEpisodeKey } from '../logic/nextEpisodeKey';
+import { isStaleOpen, rememberStaleOpen } from '../logic/nextStaleStore';
 import { replaceNextRow } from '../logic/replaceNextRow';
+import { sectionNextRows } from '../logic/sectionNextRows';
 import { todayIso } from '../logic/todayIso';
 
 const TOAST_MS = 7000;
@@ -22,6 +25,10 @@ interface Undoable {
 
 const messages = useMessages();
 const api = useApi();
+const session = useSession();
+const staleDays = ref<number | null>(null);
+const staleOpen = ref(false);
+const sections = computed(() => sectionNextRows(rows.value ?? []));
 const rows = ref<NextEpisodeRow[] | null>(null);
 const loadError = ref<unknown>(null);
 const busy = ref(new Set<number>());
@@ -29,12 +36,29 @@ const error = ref<unknown>(null);
 const toast = ref<Undoable | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+async function loadStaleDays(): Promise<void> {
+  try {
+    staleDays.value = (await api.settings.ownSettings()).settings.nextStaleAfterDays;
+  } catch {
+    staleDays.value = null;
+  }
+}
+
 async function load(): Promise<void> {
+  const userId = session.user.value?.id;
+  staleOpen.value = userId === undefined ? false : isStaleOpen(userId);
+  void loadStaleDays();
   try {
     rows.value = (await api.seasons.nextEpisodes()).rows;
   } catch (cause) {
     loadError.value = cause;
   }
+}
+
+function toggleStale(open: boolean): void {
+  staleOpen.value = open;
+  const userId = session.user.value?.id;
+  if (userId !== undefined) rememberStaleOpen(userId, open);
 }
 
 function dismiss(): void {
@@ -150,6 +174,33 @@ async function hide(row: NextEpisodeRow): Promise<void> {
   }
 }
 
+async function pin(row: NextEpisodeRow, pinned: boolean): Promise<void> {
+  const seriesId = row.series.id;
+  if (busy.value.has(seriesId)) return;
+  setBusy(seriesId, true);
+  error.value = null;
+  try {
+    if (pinned) await api.seasons.pinInNext(seriesId);
+    else await api.seasons.unpinFromNext(seriesId);
+    await refreshRow(seriesId);
+    say({
+      message: pinned
+        ? messages.next.pinned(row.series.title)
+        : messages.next.unpinned(row.series.title),
+      seriesId,
+      revert: async () => {
+        if (pinned) await api.seasons.unpinFromNext(seriesId);
+        else await api.seasons.pinInNext(seriesId);
+        await refreshRow(seriesId);
+      },
+    });
+  } catch (cause) {
+    error.value = cause;
+  } finally {
+    setBusy(seriesId, false);
+  }
+}
+
 async function undo(): Promise<void> {
   const current = toast.value;
   dismiss();
@@ -181,18 +232,24 @@ onBeforeUnmount(() => clearTimeout(timer));
       <p class="muted">{{ messages.next.empty }}</p>
       <RouterLink to="/">{{ messages.next.emptyLink }}</RouterLink>
     </div>
-    <ul v-else-if="rows" class="rows">
-      <NextRow
-        v-for="row in rows"
-        :key="row.series.id"
-        :row="row"
-        :busy="busy.has(row.series.id)"
-        @mark="act(row, 'mark')"
-        @skip="act(row, 'skip')"
-        @restart="restart(row)"
-        @hide="hide(row)"
+    <template v-else-if="rows">
+      <NextSectionBlock
+        v-for="section in sections"
+        :key="section.group"
+        :section="section"
+        :titled="sections.length > 1"
+        :busy="busy"
+        :stale-days="staleDays"
+        :open="staleOpen"
+        @mark="act($event, 'mark')"
+        @skip="act($event, 'skip')"
+        @restart="restart"
+        @hide="hide"
+        @pin="pin($event, true)"
+        @unpin="pin($event, false)"
+        @toggle="toggleStale"
       />
-    </ul>
+    </template>
     <Teleport to="body">
       <UndoToast
         v-if="toast"
@@ -204,19 +261,3 @@ onBeforeUnmount(() => clearTimeout(timer));
     </Teleport>
   </section>
 </template>
-
-<style scoped>
-.rows {
-  display: grid;
-  gap: var(--s-3);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-@media (min-width: 900px) {
-  .rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-</style>
