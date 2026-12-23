@@ -15,6 +15,7 @@ import type { MovieDateRepository } from './MovieDateRepository.js';
 import type { ReleaseDateAlertRepository } from './ReleaseDateAlertRepository.js';
 import type { ReleaseAlertRepository } from './ReleaseAlertRepository.js';
 import type { EntryThreadRepository } from './EntryThreadRepository.js';
+import type { FriendProgressRepository } from './FriendProgressRepository.js';
 import type { EpisodeWatchRepository } from './EpisodeWatchRepository.js';
 import type { SeasonCatalogBackfillRepository } from './SeasonCatalogBackfillRepository.js';
 import type { CatalogRefreshRepository } from './CatalogRefreshRepository.js';
@@ -35,6 +36,7 @@ import type { VideogameRepository } from './VideogameRepository.js';
 export interface Repositories {
   community: ActivityRepository;
   entryThreads: EntryThreadRepository;
+  friendProgress: FriendProgressRepository;
   movies: MovieRepository;
   series: SeriesRepository;
   seasons: SeasonRepository;

@@ -1,3 +1,4 @@
+import { COLLECTION_OF_MEDIA_TYPE } from '@metrack/domain';
 import type { CommunityService } from '../community/CommunityService.js';
 import { isIsoDate } from '../media/isIsoDate.js';
 import { ApiError } from './ApiError.js';
@@ -5,6 +6,7 @@ import type { ApiRoutes } from './ApiRoutes.js';
 import { etagResponse } from './etagResponse.js';
 import { requireUser } from './requireUser.js';
 import { idParams } from './schemas/mediaSchemas.js';
+import { titleOf } from './titleOf.js';
 
 const fromQuery = {
   type: 'object',
@@ -39,6 +41,19 @@ export function registerCommunityRoutes(routes: ApiRoutes, service: CommunitySer
         await service.feed(requireUser(request.user).id, checkedDay(request.query.from)),
         request.headers,
       ),
+  );
+  routes.get<{ Params: { collection: string; id: string } }>(
+    '/api/community/titles/:collection/:id/friends',
+    async (request) => {
+      const { collection, itemId } = titleOf(
+        request.params,
+        (type) => COLLECTION_OF_MEDIA_TYPE[type],
+      );
+      return etagResponse(
+        await service.friends(requireUser(request.user).id, collection, itemId),
+        request.headers,
+      );
+    },
   );
   routes.get<{ Params: { handle: string }; Querystring: { from?: string } }>(
     '/api/community/users/:handle',

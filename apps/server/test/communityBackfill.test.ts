@@ -5,6 +5,7 @@ import type { CommunityBackfillBatch } from '../src/community/CommunityBackfillB
 import type { CommunityBackfillLimits } from '../src/community/CommunityBackfillLimits.js';
 import type { CommunityBackfillRequest } from '../src/community/CommunityBackfillRequest.js';
 import { CommunityService } from '../src/community/CommunityService.js';
+import { FriendProgressService } from '../src/community/FriendProgressService.js';
 import { createCommunityActivityBackfill } from '../src/community/createCommunityActivityBackfill.js';
 import {
   emptyBook,
@@ -183,7 +184,13 @@ describe.each(createBackends())('$name community backfill', { timeout: 20_000 },
 
   it('keeps titles pending review and people without a public page out of the feed', async () => {
     const feed = async () =>
-      (await new CommunityService(repos.community, () => NOW).feed(1)).entries
+      (
+        await new CommunityService(
+          repos.community,
+          new FriendProgressService(repos.friendProgress, () => NOW),
+          () => NOW,
+        ).feed(1)
+      ).entries
         .map(({ title }) => title)
         .sort();
     await repos.community.setFollowing(1, 2, true, NOW.toISOString());

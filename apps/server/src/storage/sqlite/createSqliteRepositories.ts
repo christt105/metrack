@@ -17,6 +17,7 @@ import { SqliteMovieDateRepository } from './SqliteMovieDateRepository.js';
 import { SqliteReleaseDateAlertRepository } from './SqliteReleaseDateAlertRepository.js';
 import { SqliteReleaseAlertRepository } from './SqliteReleaseAlertRepository.js';
 import { SqliteEntryThreadRepository } from './SqliteEntryThreadRepository.js';
+import { SqliteFriendProgressRepository } from './SqliteFriendProgressRepository.js';
 import { SqliteEpisodeWatchRepository } from './SqliteEpisodeWatchRepository.js';
 import { SqliteSteamLibraryRepository } from './SqliteSteamLibraryRepository.js';
 import { SqliteTimeEntryRepository } from './SqliteTimeEntryRepository.js';
@@ -40,6 +41,7 @@ export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Re
   return {
     community: new SqliteActivityRepository(db),
     entryThreads: new SqliteEntryThreadRepository(db),
+    friendProgress: new SqliteFriendProgressRepository(db),
     movies: new SqliteMovieRepository(db, scope),
     series: new SqliteSeriesRepository(db, scope),
     seasons: new SqliteSeasonRepository(db, scope),

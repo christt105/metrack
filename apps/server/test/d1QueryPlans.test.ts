@@ -242,6 +242,17 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
       },
     },
   ]);
+  for (const collection of ['movie', 'videogame', 'book'] as const) {
+    await owner.friendProgress.entries(1, collection, 1);
+  }
+  await owner.friendProgress.series(1, 'series', series.id);
+  await owner.friendProgress.series(1, 'season', season.id);
+  await owner.friendProgress.current(1);
+  await owner.friendProgress.catalogs([season.id]);
+  await owner.friendProgress.watches(
+    [{ userId: 1, seriesId: series.id, seasonId: season.id, dated: true }],
+    { [season.id]: ['1'] },
+  );
   await owner.episodeWatches.get(series.id);
   await owner.episodeWatches.getEntry(series.id);
   await owner.episodeWatches.setUnmatched(series.id, []);
@@ -548,6 +559,21 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^WITH target AS MATERIALIZED/,
     scan: /^SCAN (target|\(subquery-1\))$/,
     why: 'the comments of an entry start from its one owner row and at most six reaction counts, not from a table',
+  },
+  {
+    sql: /^WITH (friend|watching) AS MATERIALIZED/,
+    scan: /^SCAN (friend|watching)$/,
+    why: 'the progress of friends starts from the people or the series already picked, not from a table',
+  },
+  {
+    sql: /^SELECT w\.user_id, w\.series_id, w\.skipped/,
+    scan: /^SCAN (r|json_each)( EXISTS)? VIRTUAL TABLE/,
+    why: 'the watched episodes of friends walk the requests and the keys of one season, not a table',
+  },
+  {
+    sql: /^SELECT s\.season_id, s\.source, \( SELECT json_array/,
+    scan: /^SCAN (e|json_each) VIRTUAL TABLE/,
+    why: 'the slim catalogs walk the seasons asked for and the episodes of each, not a table',
   },
   { sql: /^SELECT \* FROM user ORDER BY id$/, scan: /^SCAN user/, why: 'admin account list' },
   {

@@ -37,7 +37,8 @@ const SERIES_PUBLISHED_SQL = `COALESCE((
   WHERE e.user_id = a.user_id AND c.series_id = sc.id AND ${USER_ORDERING_SQL}
 ), 1) = 1`;
 
-function field(catalog: string, entry: string, column: string): string {
+/** A column of a catalog row as the user of the entry sees it, with their own edits over the catalog. */
+export function field(catalog: string, entry: string, column: string): string {
   return `CASE WHEN json_type(${entry}.overrides, '$.${column}') IS NULL
     THEN ${catalog}.${column} ELSE json_extract(${entry}.overrides, '$.${column}') END`;
 }

@@ -9,10 +9,13 @@ export const ISOLATION_ALLOWLIST: Readonly<Record<string, string>> = {
   'GET /api/invites/:code': 'public invitation preview, the secret code is the credential',
   'POST /api/sync/webhook': 'public Jellyfin webhook, guarded by its own shared secret',
   'GET /api/community/users': 'lists members who chose to show a public page',
-  'GET /api/community/users/:handle': 'shows the recent public activity of a visible member',
+  'GET /api/community/users/:handle':
+    'shows the recent public activity and progress of a visible member',
   'GET /api/community/feed': 'shows public activity from members the caller follows',
   'PUT /api/community/follows/:id': 'creates the caller’s follow of a visible member',
   'DELETE /api/community/follows/:id': 'removes the caller’s follow of a visible member',
+  'GET /api/community/titles/:collection/:id/friends':
+    'shows what followed members’ public pages show of a title, and how far they are in it',
   'GET /api/community/users/:handle/:collection/:id':
     'shows one entry of a visible member, as their public page does',
   'POST /api/community/users/:handle/:collection/:id/comments':
