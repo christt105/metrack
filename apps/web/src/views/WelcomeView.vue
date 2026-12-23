@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { handleProblemKind, normalizeHandle } from '@metrack/domain';
+import { USER_NAME_MAX, handleProblemKind, normalizeHandle } from '@metrack/domain';
 import { useRouter } from 'vue-router';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import { useApi } from '../composables/useApi';
@@ -52,7 +52,14 @@ async function submit(): Promise<void> {
     <form @submit.prevent="submit">
       <label>
         <span class="muted">{{ messages.welcome.name }}</span>
-        <input v-model="name" type="text" name="name" maxlength="80" required autocomplete="name" />
+        <input
+          v-model="name"
+          type="text"
+          name="name"
+          :maxlength="USER_NAME_MAX"
+          required
+          autocomplete="name"
+        />
       </label>
       <label>
         <span class="muted">{{ messages.welcome.handle }}</span>

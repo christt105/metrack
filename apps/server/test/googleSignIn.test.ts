@@ -165,6 +165,14 @@ describe('Google sign-in', () => {
     expect(again.session).toBeDefined();
   });
 
+  it('keeps the name the user chose when they sign in with Google again', async () => {
+    const { callback, users } = await setup();
+    await callback({ name: 'Google Name' });
+    await users.rename(2, 'Chosen');
+    expect((await callback({ name: 'Google Name' })).session).toBeDefined();
+    expect((await users.get(2))?.name).toBe('Chosen');
+  });
+
   it('does not sign in a Google account with no matching user, and creates no user', async () => {
     const { callback, users } = await setup();
     const result = await callback({ sub: 'stranger', email: 'stranger@example.com' });

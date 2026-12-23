@@ -91,6 +91,25 @@ describe.each(createBackends())('$name community entries', (backend) => {
         scope,
         now,
       ),
+      account: {
+        users: repos.users,
+        exporter: new AccountExporter(
+          {
+            ...repos,
+            images: new ImageStore(
+              repos.images,
+              new DiskImageBlobStore(mkdtempSync(join(tmpdir(), 'metrack-comments-'))),
+              fetch,
+              now,
+              { encoder: new SharpImageEncoder(), urlGuard: testUrlGuard },
+            ),
+          },
+          now,
+        ),
+        serverZip: false,
+        deletion: new AccountDeletionService(repos.accounts, repos.users, null, null, logger, now),
+        profiles: repos.profiles,
+      },
       site: {
         profiles: repos.profiles,
         sources: repos,
@@ -376,6 +395,23 @@ describe.each(createBackends())('$name community entries', (backend) => {
       { html: '<p><strong>Mejor</strong></p>', edited: true },
     ]);
     expect(await (await visitor(`/u/ana/movie/${movieId}`)).text()).toBe(page);
+  });
+
+  it('shows the new name of who wrote a comment, in the app and to visitors', async () => {
+    await say(LUIS, 'Antes del cambio');
+    const etag = (await visitor(publicPath())).headers.get('etag')!;
+    const renamed = await request(LUIS, 'PATCH', '/api/account', { name: ' Luisa ' });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({ id: LUIS, name: 'Luisa' });
+    expect((await entryFor(OWNER)).comments).toMatchObject([
+      { body: 'Antes del cambio', author: { name: 'Luisa' } },
+    ]);
+    const changed = await visitor(publicPath(), { 'if-none-match': etag });
+    expect(changed.status).toBe(200);
+    expect((await changed.json()).comments).toMatchObject([{ author: { name: 'Luisa' } }]);
+    await request(ANA, 'PATCH', '/api/account', { name: 'Ana María' });
+    expect((await entryFor(OWNER)).person.name).toBe('Ana María');
+    expect(await versions.current(LUIS)).toBe(1);
   });
 
   it('does not bump the content version of anyone', async () => {

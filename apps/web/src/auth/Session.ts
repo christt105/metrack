@@ -86,6 +86,10 @@ export class Session {
     void this.refreshPublicPage();
   }
 
+  renamed(user: User): void {
+    this.user.value = user;
+  }
+
   setDeletion(deletion: AccountDeletion | null): void {
     this.deletion.value = deletion;
   }

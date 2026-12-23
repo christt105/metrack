@@ -27,6 +27,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.users.googleSubOf(created.id);
   await owner.users.createdAtByUser();
   await owner.users.isWelcomed(created.id);
+  await owner.users.rename(created.id, 'Third');
   await owner.users.completeWelcome(created.id, 'Third', 'now');
   const invite = await owner.invites.create({
     codeHash: 'code',

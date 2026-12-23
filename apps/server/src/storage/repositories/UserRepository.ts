@@ -20,6 +20,8 @@ export interface UserRepository {
   createdAtByUser(): Promise<Map<number, string>>;
   /** False for a user who joined by invitation and has not yet confirmed their name and handle. */
   isWelcomed(id: number): Promise<boolean>;
+  /** Changes the user's display name. */
+  rename(id: number, name: string): Promise<void>;
   /** Stores the name the user confirmed and marks them as welcomed. */
   completeWelcome(id: number, name: string, at: string): Promise<void>;
 }

@@ -79,6 +79,10 @@ export class D1UserRepository implements UserRepository {
     return row?.onboarded_at !== null;
   }
 
+  async rename(id: number, name: string): Promise<void> {
+    await execute(this.db, 'UPDATE user SET name = ? WHERE id = ?', name, id);
+  }
+
   async completeWelcome(id: number, name: string, at: string): Promise<void> {
     await execute(this.db, 'UPDATE user SET name = ?, onboarded_at = ? WHERE id = ?', name, at, id);
   }

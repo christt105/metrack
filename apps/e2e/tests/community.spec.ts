@@ -70,6 +70,14 @@ test('follows a public profile and opens its grouped activity from Community', a
   );
   expect((await page.request.get(publicMovie)).headers()['etag']).toBe(etag);
 
+  const newName = `Nombre nuevo ${info.project.name} ${info.retry + 1}`;
+  await page.goto('/settings');
+  await page.getByLabel('Nombre', { exact: true }).fill(newName);
+  await page.getByRole('button', { name: 'Guardar nombre' }).click();
+  await expect(page.getByText('Nombre guardado.')).toBeVisible();
+  await page.goto(`/people/${PUBLIC_HANDLE}/movies/${id}`);
+  await expect(page.locator('.comment')).toContainText(newName);
+
   const visitor = await browser.newContext({ baseURL });
   const visited = await visitor.newPage();
   const foreign: string[] = [];
@@ -80,6 +88,7 @@ test('follows a public profile and opens its grouped activity from Community', a
   await expect(visited.locator('.comment-body')).toHaveText(
     'Me la apunto <b>ya</b>Gracias https://example.com/dune',
   );
+  await expect(visited.locator('.comment-author')).toHaveText(newName);
   await expect(visited.locator('.comment-body strong')).toHaveText('Gracias');
   await expect(visited.locator('.comment-body a')).toHaveAttribute(
     'rel',
