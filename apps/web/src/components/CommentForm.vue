@@ -46,9 +46,13 @@ async function send(): Promise<void> {
       dir="auto"
       :maxlength="COMMENT_LIMITS.characters"
       :disabled="busy"
-      :aria-describedby="note ? `${id}-note` : undefined"
+      :aria-describedby="`${id}-note`"
     />
-    <p v-if="note" :id="`${id}-note`" class="muted note">{{ note }}</p>
+    <p :id="`${id}-note`" class="muted note">
+      {{
+        note ? `${note} ${messages.community.entry.markdown}` : messages.community.entry.markdown
+      }}
+    </p>
     <ErrorNotice :error="error" />
     <div class="row">
       <button type="submit" class="primary" :disabled="busy || text.trim() === ''">

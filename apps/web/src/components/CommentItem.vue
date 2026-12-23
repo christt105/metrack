@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { EntryComment } from '@metrack/domain';
+import { renderComment } from '@metrack/site/markdown';
 import { useApi } from '../composables/useApi';
 import { useLocale } from '../composables/useLocale';
 import { useMessages } from '../composables/useMessages';
@@ -16,6 +17,7 @@ const locale = useLocale();
 const editing = ref(false);
 const busy = ref(false);
 const error = ref<unknown>(null);
+const html = computed(() => renderComment(props.comment.body));
 const when = computed(() =>
   new Intl.DateTimeFormat(locale.language.value, {
     dateStyle: 'medium',
@@ -65,7 +67,8 @@ async function remove(): Promise<void> {
         @cancel="editing = false"
       />
       <template v-else>
-        <p class="body" dir="auto">{{ comment.body }}</p>
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <div class="body" dir="auto" v-html="html"></div>
         <div v-if="comment.own || comment.removable" class="actions">
           <button
             v-if="comment.own"
@@ -122,10 +125,63 @@ async function remove(): Promise<void> {
 }
 
 .body {
-  margin: 0;
   line-height: 1.6;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
+}
+
+.body > :deep(*) {
+  margin: 0;
+}
+
+.body > :deep(* + *) {
+  margin-top: var(--s-2);
+}
+
+.body :deep(ul),
+.body :deep(ol) {
+  padding-left: 1.4em;
+}
+
+.body :deep(blockquote) {
+  padding: 2px 0 2px var(--s-3);
+  border-left: 3px solid var(--primary);
+}
+
+.body :deep(blockquote > *) {
+  margin: 0;
+}
+
+.body :deep(blockquote > * + *) {
+  margin-top: var(--s-2);
+}
+
+.body :deep(hr) {
+  border: 0;
+  border-top: 1px solid var(--outline);
+}
+
+.body :deep(a) {
+  color: var(--primary);
+}
+
+.body :deep(code) {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-high);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.body :deep(pre) {
+  overflow-x: auto;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-high);
+}
+
+.body :deep(pre code) {
+  padding: 0;
+  background: none;
 }
 
 .actions {

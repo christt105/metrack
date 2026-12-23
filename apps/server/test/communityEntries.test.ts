@@ -180,7 +180,7 @@ describe.each(createBackends())('$name community entries', (backend) => {
     });
   });
 
-  it('comments in plain text, keeping line breaks and never the markup as such', async () => {
+  it('stores a comment as typed, trimmed and with its line breaks', async () => {
     const first = await say(OWNER, '  Hola\r\n<b>tú</b>  ');
     expect(first).toEqual({
       id: expect.any(Number),
@@ -358,7 +358,7 @@ describe.each(createBackends())('$name community entries', (backend) => {
       comments: [
         {
           author: { name: 'Luis', handle: null, avatar: null },
-          body: '<script>alert(1)</script>',
+          html: '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>',
           day: '2026-12-21',
           edited: false,
         },
@@ -369,10 +369,12 @@ describe.each(createBackends())('$name community entries', (backend) => {
     const again = await visitor(publicPath(), { 'if-none-match': etag });
     expect(again.status).toBe(304);
     expect(await again.text()).toBe('');
-    await request(LUIS, 'PATCH', `/api/community/comments/${id}`, { body: 'Mejor' });
+    await request(LUIS, 'PATCH', `/api/community/comments/${id}`, { body: '**Mejor**' });
     const changed = await visitor(publicPath(), { 'if-none-match': etag });
     expect(changed.status).toBe(200);
-    expect((await changed.json()).comments).toMatchObject([{ body: 'Mejor', edited: true }]);
+    expect((await changed.json()).comments).toMatchObject([
+      { html: '<p><strong>Mejor</strong></p>', edited: true },
+    ]);
     expect(await (await visitor(`/u/ana/movie/${movieId}`)).text()).toBe(page);
   });
 

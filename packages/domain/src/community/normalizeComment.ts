@@ -1,7 +1,7 @@
 import { COMMENT_LIMITS } from './COMMENT_LIMITS.js';
 
 /**
- * The plain text to store for a typed comment: trimmed, with `\n` line breaks and no other control characters
+ * The Markdown to store for a typed comment: trimmed, with `\n` line breaks and no other control characters
  * than tabs. Null when nothing is left or it is too long.
  */
 export function normalizeComment(typed: string): string | null {

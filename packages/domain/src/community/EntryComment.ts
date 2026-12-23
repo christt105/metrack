@@ -1,6 +1,6 @@
 import type { CommentAuthor } from './CommentAuthor.js';
 
-/** A comment on someone's entry as a signed-in user sees it. `body` is plain text with line breaks. */
+/** A comment on someone's entry as a signed-in user sees it. `body` is Markdown as it was typed. */
 export interface EntryComment {
   id: number;
   author: CommentAuthor;

@@ -1,3 +1,4 @@
+export { renderComment } from './markdown/renderComment.js';
 export { buildLibrary } from './buildLibrary.js';
 export { entryDetail } from './entryDetail.js';
 export { findEntry, isPublicKind } from './findEntry.js';

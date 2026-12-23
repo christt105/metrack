@@ -24,6 +24,7 @@ export const communityEn = {
     noComments: 'No comments yet.',
     write: 'Write a comment',
     note: (name: string) => `Your comment will show your name on ${name}'s public page.`,
+    markdown: 'Supports Markdown.',
     send: 'Comment',
     edited: 'edited',
     editLabel: 'Edit your comment',
