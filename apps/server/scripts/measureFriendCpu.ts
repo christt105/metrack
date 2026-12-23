@@ -16,6 +16,7 @@ const PROCESSES = 10;
 const AT_ONCE = 2;
 
 async function record(): Promise<Recording[]> {
+  const { statements, probes } = friendProgressSeed(VIEWER);
   const miniflare = localMiniflare({ d1: 'metrack-cpu', r2: true });
   try {
     const raw = (await miniflare.getD1Database('DB')) as unknown as D1Database;
@@ -34,10 +35,9 @@ async function record(): Promise<Recording[]> {
         `INSERT INTO session VALUES ('${id}', ${VIEWER}, '2026-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z')`,
       ),
     ]);
-    const { statements, probes } = friendProgressSeed(VIEWER);
-    for (let i = 0; i < statements.length; i += 200) {
+    for (let i = 0; i < statements.length; i += 50) {
       await raw.batch(
-        statements.slice(i, i + 200).map(({ sql, params }) => raw.prepare(sql).bind(...params)),
+        statements.slice(i, i + 50).map(({ sql, params }) => raw.prepare(sql).bind(...params)),
       );
     }
     const recordings: Recording[] = [];
