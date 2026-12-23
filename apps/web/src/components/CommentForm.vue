@@ -49,7 +49,9 @@ async function send(): Promise<void> {
       :aria-describedby="`${id}-note`"
     />
     <p :id="`${id}-note`" class="muted note">
-      <template v-if="note">{{ note }} </template>{{ messages.community.entry.markdown }}
+      {{
+        note ? `${note} ${messages.community.entry.markdown}` : messages.community.entry.markdown
+      }}
     </p>
     <ErrorNotice :error="error" />
     <div class="row">
