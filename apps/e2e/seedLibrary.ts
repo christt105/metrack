@@ -12,6 +12,7 @@ import { OWNER_ID } from '../server/src/users/OWNER_ID.js';
 import {
   EDIT_MOVIE,
   FOLLOWED_SERIES,
+  FRIEND_SERIES,
   GAME,
   NEXT_EPISODE,
   ORDERED_REVIEW,
@@ -24,8 +25,21 @@ import {
   communityViewer,
 } from './fixtures.js';
 
+const FRIEND_SERIES_TMDB_ID = 987654401;
+const PUBLIC_MOVIE_TMDB_ID = 987654402;
+
 export async function seedLibrary(
-  { movies, series, seasons, videogames, seasonEpisodes, users, profiles, settings }: Repositories,
+  {
+    movies,
+    series,
+    seasons,
+    videogames,
+    seasonEpisodes,
+    episodeWatches,
+    users,
+    profiles,
+    settings,
+  }: Repositories,
   scope: UserScope,
   projects: string[],
 ): Promise<void> {
@@ -45,7 +59,9 @@ export async function seedLibrary(
   await scope.run(OWNER_ID, async () => {
     await movies.create({
       ...emptyMovie(),
+      tmdbId: PUBLIC_MOVIE_TMDB_ID,
       title: PUBLIC_MOVIE,
+      runtime: 100,
       status: 'completed',
       startedAt: '2024-05-04',
       finishedAt: '2024-05-04',
@@ -79,6 +95,37 @@ export async function seedLibrary(
         stillPath: null,
       })),
     });
+
+    const shared = await series.create({
+      ...emptySeries(),
+      tmdbId: FRIEND_SERIES_TMDB_ID,
+      title: FRIEND_SERIES,
+    });
+    const winter = await seasons.create({
+      ...emptySeason(),
+      seriesId: shared.id,
+      status: 'in_progress',
+      startedAt: '2024-05-04',
+      episodeCount: 3,
+      watchedCount: 2,
+    });
+    await seasonEpisodes.put({
+      seasonId: winter.id,
+      source: 'jellyfin',
+      fetchedAt: now,
+      complete: true,
+      episodes: [1, 2, 3].map((number) => ({
+        number,
+        title: `Noche ${number}`,
+        airDate: '2024-05-04',
+        runtime: 40,
+        tmdbId: number,
+        overview: null,
+        stillPath: null,
+      })),
+    });
+    const viewing = { startedAt: '2024-05-04', finishedAt: '2024-05-04' };
+    await episodeWatches.replace(OWNER_ID, shared.id, { '1': [viewing], '2': [viewing] });
   });
 
   for (const project of projects) {
@@ -86,6 +133,19 @@ export async function seedLibrary(
       const user = await users.create({ name: writeUser(project, retry), email: null });
       const viewer = await users.create({ name: communityViewer(project, retry), email: null });
       await settings.save(viewer.id, { ...NO_SETTINGS, jellyfinUser: 'community-viewer' });
+      await scope.run(viewer.id, async () => {
+        await movies.create({
+          ...emptyMovie(),
+          tmdbId: PUBLIC_MOVIE_TMDB_ID,
+          title: PUBLIC_MOVIE,
+          runtime: 100,
+        });
+        await series.create({
+          ...emptySeries(),
+          tmdbId: FRIEND_SERIES_TMDB_ID,
+          title: FRIEND_SERIES,
+        });
+      });
       await scope.run(user.id, async () => {
         await movies.create({ ...emptyMovie(), title: EDIT_MOVIE });
         await videogames.create({ ...emptyVideogame(), title: GAME });

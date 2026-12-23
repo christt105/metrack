@@ -1,5 +1,11 @@
 import { communityDay } from '@metrack/domain';
-import { OWNER_NAME, PUBLIC_HANDLE, communityViewer } from '../fixtures.js';
+import {
+  FRIEND_SERIES,
+  OWNER_NAME,
+  PUBLIC_HANDLE,
+  PUBLIC_MOVIE,
+  communityViewer,
+} from '../fixtures.js';
 import { expect, signIn, test } from './test.js';
 
 test.use({ serviceWorkers: 'allow' });
@@ -103,4 +109,36 @@ test('follows a public profile and opens its grouped activity from Community', a
   await expect(page).toHaveURL(new RegExp(`/people/${PUBLIC_HANDLE}$`));
   await page.getByRole('button', { name: 'Dejar de seguir' }).click();
   await expect(page.getByRole('button', { name: 'Seguir', exact: true })).toBeVisible();
+});
+
+test('shows how far a followed person is in a series and in a movie', async ({ page }, info) => {
+  await signIn(page, communityViewer(info.project.name, info.retry));
+  const open = async (title: string) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: new RegExp(title) }).click();
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  };
+  const friends = page.getByRole('region', { name: 'Amigos' });
+
+  const answered = page.waitForResponse(/\/api\/community\/titles\/series\/\d+\/friends$/);
+  await open(FRIEND_SERIES);
+  expect(await (await answered).json()).toEqual([]);
+  await expect(friends).toHaveCount(0);
+
+  await page.goto(`/people/${PUBLIC_HANDLE}`);
+  const watching = page.getByRole('region', { name: 'Viendo ahora' });
+  await expect(watching.getByRole('link', { name: new RegExp(FRIEND_SERIES) })).toContainText(
+    'va por el 1x02',
+  );
+  await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
+
+  await open(PUBLIC_MOVIE);
+  await expect(friends.getByRole('link')).toContainText(`${OWNER_NAME} la vio`);
+
+  await open(FRIEND_SERIES);
+  await expect(friends.getByRole('link')).toContainText(`${OWNER_NAME} va por el 1x02`);
+  await friends.getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/people/${PUBLIC_HANDLE}/series/\\d+$`));
+  await expect(page.getByRole('heading', { name: FRIEND_SERIES })).toBeVisible();
 });
