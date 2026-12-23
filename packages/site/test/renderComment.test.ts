@@ -96,9 +96,9 @@ describe('renderComment', () => {
     ['underscores', '', '_a '],
     ['strikethrough', '', '~~a'],
     ['code', '', '`a'],
-    ['spaces of a list item', '-', ' '],
-  ])('renders in linear time: %s', (_name, start, mark) => {
-    const body = `${start}${mark.repeat(100_000 / mark.length)}a\u2028x`;
+    ['spaces of a list item', '-', ' ', 'a\u2028x'],
+  ])('renders in linear time: %s', (_name, start, mark, end = '') => {
+    const body = `${start}${mark.repeat(100_000 / mark.length)}${end}`;
     const started = performance.now();
     renderComment(body);
     expect(performance.now() - started).toBeLessThan(3000);
