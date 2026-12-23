@@ -3,6 +3,7 @@ import { EMPTY_PAGE } from './EMPTY_PAGE';
 import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import PublicPagePanel from '../src/components/PublicPagePanel.vue';
+import AvatarPicker from '../src/components/AvatarPicker.vue';
 import { ApiRequestError } from '../src/api/ApiRequestError';
 import type { User } from '@metrack/domain';
 import { Session } from '../src/auth/Session';
@@ -53,6 +54,25 @@ describe('PublicPagePanel', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(updatePublicPage.mock.calls[0]?.[0]).not.toHaveProperty('avatar');
+  });
+
+  it('lets a normal user pick a picture of a title and saves it', async () => {
+    const url = 'https://artworks.thetvdb.com/a.jpg';
+    const updatePublicPage = vi.fn().mockResolvedValue({ ...EMPTY_PAGE, avatar: url });
+    const { wrapper } = await mountWithApi(
+      PublicPagePanel,
+      { settings: { updatePublicPage } },
+      { page: EMPTY_PAGE },
+      { [sessionKey as symbol]: sessionOf('normal') },
+    );
+    expect(wrapper.find('input[name="avatar"]').exists()).toBe(false);
+    await wrapper.find('[data-test="avatar-pick"]').trigger('click');
+    wrapper.findComponent(AvatarPicker).vm.$emit('pick', url);
+    await flushPromises();
+    expect(wrapper.findComponent(AvatarPicker).exists()).toBe(false);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(updatePublicPage.mock.calls[0]?.[0]).toMatchObject({ avatar: url });
   });
 
   it('explains a handle another user has', async () => {
@@ -126,6 +146,6 @@ describe('PublicPagePanel', () => {
       { [sessionKey as symbol]: sessionOf('normal') },
     );
     expect(normal.wrapper.find('input[type="file"]').exists()).toBe(false);
-    expect(normal.wrapper.text()).toContain('neutral avatar');
+    expect(normal.wrapper.text()).toContain('You can choose one from a movie, series or game');
   });
 });

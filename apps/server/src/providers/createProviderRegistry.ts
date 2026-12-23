@@ -1,5 +1,7 @@
 import { MetrackImageProvider } from '../artwork/MetrackImageProvider.js';
 import type { ImageProvider } from '../artwork/ImageProvider.js';
+import type { AvatarProvider } from '../avatars/AvatarProvider.js';
+import { TvdbAvatarProvider } from '../avatars/TvdbAvatarProvider.js';
 import { HardcoverImageProvider } from '../artwork/HardcoverImageProvider.js';
 import { OpenLibraryImageProvider } from '../artwork/OpenLibraryImageProvider.js';
 import { SteamImageProvider } from '../artwork/SteamImageProvider.js';
@@ -35,19 +37,24 @@ export function createProviderRegistry(
     'movies' | 'series' | 'seasons' | 'seasonEpisodes' | 'books' | 'metadataStates'
   >,
   imageStore: ImageStore,
-  gameProviders: { title?: TitleProvider; images?: readonly ImageProvider[] },
+  gameProviders: {
+    title?: TitleProvider;
+    images?: readonly ImageProvider[];
+    avatars?: readonly AvatarProvider[];
+  },
   fakeProvider?: TitleProvider,
 ) {
   const { movies, series, seasons, books, metadataStates } = repositories;
   const metadataCache = new MetadataCache(metadataStates, imageStore);
   const titleProviders = new TitleProviders();
   const imageProviders: ImageProvider[] = [];
+  const avatarProviders: AvatarProvider[] = [];
 
   if (fakeProvider) {
     titleProviders.register(fakeProvider);
     const tmdb = new TmdbClient(fakeTmdbFetch, { apiKey: 'fake', language: 'es-ES' });
     imageProviders.push(new MetrackImageProvider(imageStore));
-    return { metadataCache, titleProviders, imageProviders, tmdb };
+    return { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb };
   }
 
   const tmdb = config.tmdbApiKey
@@ -68,10 +75,15 @@ export function createProviderRegistry(
     imageProviders.push(new TmdbImageProvider(tmdb));
   }
 
-  if (config.tvdb) imageProviders.push(new TvdbImageProvider(new TvdbClient(fetchFn, config.tvdb)));
+  if (config.tvdb) {
+    const tvdb = new TvdbClient(fetchFn, config.tvdb);
+    imageProviders.push(new TvdbImageProvider(tvdb));
+    avatarProviders.push(new TvdbAvatarProvider(tvdb, series));
+  }
 
   imageProviders.push(new SteamImageProvider());
   imageProviders.push(...(gameProviders.images ?? []));
+  avatarProviders.push(...(gameProviders.avatars ?? []));
   if (gameProviders.title) titleProviders.register(gameProviders.title);
 
   const openLibrary = new OpenLibraryClient(fetchFn, config.openLibraryLanguage);
@@ -87,5 +99,5 @@ export function createProviderRegistry(
   }
   imageProviders.push(new MetrackImageProvider(imageStore));
 
-  return { metadataCache, titleProviders, imageProviders, tmdb };
+  return { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb };
 }

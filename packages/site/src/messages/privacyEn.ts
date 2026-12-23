@@ -12,7 +12,7 @@ export const privacyEn = (email: string | null, tmdbLogo: string): string => {
 <ul>
 <li>Your account: a name and, if one was given when the account was created, an email address. If you sign in with Google, the identifier of your Google account is stored too. If you joined through an invitation link, the email address Google verified for your Google account is stored as well, together with the invitation you used, so the owner can tell who each account belongs to; your email address is also used to find your account when you sign in. Google sign-in creates an account only for an invitation link that is still valid.</li>
 <li>What you track: titles with their status, dates, ratings, reviews, notes, tags and the edits you made to them, plus the titles you follow for release alerts and the alerts already sent.</li>
-<li>Your settings: your public page handle and whether the page is on, the language, and the Jellyfin account name and similar fields the owner may have set for you.</li>
+<li>Your settings: your public page handle and whether the page is on, the language, and the Jellyfin account name and similar fields the owner may have set for you. Your avatar is either an image you uploaded or a picture of a movie, series or game you chose from TheTVDB, IGDB or SteamGridDB.</li>
 <li>Your notification devices, if you turn on push notifications: for each browser or device, the address and keys its push service gave metrack to reach it, a short description of the browser, and the dates it was added and last used.</li>
 <li>Your API tokens: name, access level and dates. Only a one-way hash of each token is stored.</li>
 <li>Your sign-in sessions, kept in a cookie that only keeps you signed in. There is no advertising, analytics or tracking.</li>
@@ -29,7 +29,7 @@ export const privacyEn = (email: string | null, tmdbLogo: string): string => {
 <p>The person who operates metrack also runs a small program at home, next to their own Jellyfin and Jellystat servers, to keep your tracking in step with what you played there. It only works for accounts that have a Jellyfin account name set. It reads which titles and episodes you played and when, compares them with your tracking, and sends only the resulting changes (watched status and dates) to metrack. The operator may also keep daily copies of the database and the images at home, see below.</p>
 
 <h2>Why</h2>
-<p>Only to run the tracker for you. Nothing is sold or shared for advertising. When you search for or add a title, its name and identifiers are sent to the data providers listed below. Covers from TMDB, Steam and IGDB are loaded by your browser straight from their servers, which therefore see your IP address.</p>
+<p>Only to run the tracker for you. Nothing is sold or shared for advertising. When you search for or add a title, its name and identifiers are sent to the data providers listed below. Covers from TMDB, Steam and IGDB are loaded by your browser straight from their servers, which therefore see your IP address. So are the pictures offered when you choose an avatar, from TheTVDB, IGDB and SteamGridDB, and an avatar taken from them can be loaded from there by whoever sees it.</p>
 
 <h2>Your data</h2>
 <ul>
@@ -50,7 +50,7 @@ ${contact}
 <li>Game data comes from <a href="https://www.igdb.com/" rel="noopener">IGDB</a>, a Twitch company, using the Twitch API.</li>
 <li>Book data and covers come from <a href="https://openlibrary.org/" rel="noopener">Open Library</a>, a project of the Internet Archive.</li>
 <li>Game artwork comes from <a href="https://www.steamgriddb.com/" rel="noopener">SteamGridDB</a> and its contributors, and from <a href="https://store.steampowered.com/" rel="noopener">Steam</a>; Steam and its logos are trademarks of Valve Corporation.</li>
-<li>Some series artwork comes from <a href="https://thetvdb.com/" rel="noopener">TheTVDB</a>. Metadata provided by TheTVDB; please consider adding missing information or subscribing.</li>
+<li>Some artwork and character images of movies and series come from <a href="https://thetvdb.com/" rel="noopener">TheTVDB</a>. Metadata provided by TheTVDB; please consider adding missing information or subscribing.</li>
 </ul>
 </main>`;
 };

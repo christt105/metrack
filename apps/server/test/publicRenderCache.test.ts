@@ -189,7 +189,7 @@ describe('a public page', () => {
   it('answers 304 to a matching If-None-Match, with a strong ETag of user, version and page', async () => {
     const first = await get('/u/test/');
     const etag = first.headers.get('etag');
-    expect(etag).toBe(renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#es@dev.generic-2'));
+    expect(etag).toBe(renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#es@dev.generic-3'));
     expect(etag).not.toMatch(/^W\//);
     const again = await get('/u/test/', { 'if-none-match': etag ?? '' });
     expect(again.status).toBe(304);
@@ -215,7 +215,7 @@ describe('a public page', () => {
     const expired = await get('/u/test/', { 'if-none-match': etag });
     expect(expired.status).toBe(200);
     expect(expired.headers.get('etag')).toBe(
-      renderEtag(1, 0, RENDERED_AT + 86_400, 'home@http://localhost#es@dev.generic-2'),
+      renderEtag(1, 0, RENDERED_AT + 86_400, 'home@http://localhost#es@dev.generic-3'),
     );
     expect(expired.headers.get('etag')).not.toBe(etag);
     expect(await expired.text()).toContain('Changed behind the cache');
@@ -267,15 +267,15 @@ describe('a public page', () => {
     expect(rebuilt.status).toBe(200);
     expect(await rebuilt.text()).toContain('Changed behind the cache');
     expect(rebuilt.headers.get('etag')).toBe(
-      renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#es@v2.generic-2'),
+      renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#es@v2.generic-3'),
     );
     expect(rebuilt.headers.get('etag')).not.toBe(etag);
     const keys = (
       await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
     ).results.map((row: Record<string, unknown>) => row.cache_key);
     expect(keys).toEqual([
-      'home@http://localhost#es@v2.generic-2',
-      'stats@wrapped2025@http://localhost#es@dev.generic-2',
+      'home@http://localhost#es@v2.generic-3',
+      'stats@wrapped2025@http://localhost#es@dev.generic-3',
     ]);
     const hit = await next.request(`${BASE}/u/test/`, {
       headers: { 'if-none-match': rebuilt.headers.get('etag') ?? '' },
@@ -310,7 +310,7 @@ describe('a public page', () => {
     expect(english.status).toBe(200);
     expect(await english.text()).toContain('<html lang="en"');
     expect(english.headers.get('etag')).toBe(
-      renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#en@dev.generic-2'),
+      renderEtag(1, 0, RENDERED_AT, 'home@http://localhost#en@dev.generic-3'),
     );
     expect(english.headers.get('etag')).not.toBe(spanish.headers.get('etag'));
     expect(await stored()).toBe(1);

@@ -1,6 +1,7 @@
 import { HttpTransport } from './HttpTransport';
 import { recodeToWebp } from '../logic/recodeToWebp';
 import { AuthApi } from './areas/AuthApi';
+import { AvatarsApi } from './areas/AvatarsApi';
 import { LibraryApi } from './areas/LibraryApi';
 import { SeasonsApi } from './areas/SeasonsApi';
 import { ImagesApi } from './areas/ImagesApi';
@@ -20,6 +21,7 @@ import { TimeEntriesApi } from './areas/TimeEntriesApi';
  */
 export class ApiClient {
   readonly auth: AuthApi;
+  readonly avatars: AvatarsApi;
   readonly library: LibraryApi;
   readonly seasons: SeasonsApi;
   readonly images: ImagesApi;
@@ -41,6 +43,7 @@ export class ApiClient {
   ) {
     const transport = new HttpTransport(fetchFn, onUnauthenticated, onReachable);
     this.auth = new AuthApi(transport);
+    this.avatars = new AvatarsApi(transport);
     this.library = new LibraryApi(transport);
     this.seasons = new SeasonsApi(transport);
     this.images = new ImagesApi(transport, recode);

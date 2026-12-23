@@ -5,6 +5,7 @@ import { ApiRequestError } from '../api/ApiRequestError';
 import { sessionKey } from '../auth/sessionKey';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
+import AvatarPicker from './AvatarPicker.vue';
 import ErrorNotice from './ErrorNotice.vue';
 
 const messages = useMessages();
@@ -25,6 +26,7 @@ const intro = ref(props.page.intro ?? '');
 const description = ref(props.page.description ?? '');
 const about = ref(props.page.about ?? '');
 const busy = ref(false);
+const picking = ref(false);
 const saved = ref(false);
 const error = ref<unknown>(null);
 
@@ -58,6 +60,11 @@ async function upload(event: Event): Promise<void> {
   } catch (cause) {
     error.value = cause;
   }
+}
+
+function pick(url: string): void {
+  avatar.value = url;
+  picking.value = false;
 }
 
 async function save(): Promise<void> {
@@ -106,11 +113,15 @@ async function save(): Promise<void> {
             <input type="file" name="avatar" accept="image/*" @change="upload" />
           </label>
           <span v-else class="muted hint">{{ messages.publicPage.avatarDefault }}</span>
+          <button type="button" class="small" data-test="avatar-pick" @click="picking = true">
+            {{ messages.avatarPicker.open }}
+          </button>
           <button v-if="avatar" type="button" class="small" @click="avatar = null">
             {{ messages.publicPage.avatarRemove }}
           </button>
         </div>
       </div>
+      <AvatarPicker v-if="picking" @pick="pick" @close="picking = false" />
       <label>
         <span class="muted">{{ messages.publicPage.intro }}</span>
         <input v-model="intro" type="text" name="intro" :maxlength="PUBLIC_PAGE_LIMITS.intro" />
@@ -174,10 +185,12 @@ async function save(): Promise<void> {
 }
 
 .avatar {
+  flex: none;
   width: 64px;
   height: 64px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: top;
 }
 
 .avatar-actions {
