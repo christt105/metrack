@@ -17,6 +17,10 @@ export function writeUser(project: string, retry: number): string {
   return `Prueba de edición ${project} ${retry + 1}`;
 }
 
+export function friendViewer(project: string, retry: number): string {
+  return `Amistad de prueba ${project} ${retry + 1}`;
+}
+
 export function communityViewer(project: string, retry: number): string {
   return `Persona de prueba ${project} ${retry + 1}`;
 }

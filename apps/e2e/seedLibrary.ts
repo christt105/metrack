@@ -23,6 +23,7 @@ import {
   PUBLIC_REVIEW,
   writeUser,
   communityViewer,
+  friendViewer,
 } from './fixtures.js';
 
 const FRIEND_SERIES_TMDB_ID = 987654401;
@@ -124,8 +125,16 @@ export async function seedLibrary(
         stillPath: null,
       })),
     });
-    const viewing = { startedAt: '2024-05-04', finishedAt: '2024-05-04' };
-    await episodeWatches.replace(OWNER_ID, shared.id, { '1': [viewing], '2': [viewing] });
+    const day = now.slice(0, 10);
+    const viewing = { startedAt: day, finishedAt: day };
+    await episodeWatches.replace(
+      OWNER_ID,
+      shared.id,
+      { '1': [viewing], '2': [viewing] },
+      [],
+      undefined,
+      now,
+    );
   });
 
   for (const project of projects) {
@@ -133,7 +142,8 @@ export async function seedLibrary(
       const user = await users.create({ name: writeUser(project, retry), email: null });
       const viewer = await users.create({ name: communityViewer(project, retry), email: null });
       await settings.save(viewer.id, { ...NO_SETTINGS, jellyfinUser: 'community-viewer' });
-      await scope.run(viewer.id, async () => {
+      const follower = await users.create({ name: friendViewer(project, retry), email: null });
+      await scope.run(follower.id, async () => {
         await movies.create({
           ...emptyMovie(),
           tmdbId: PUBLIC_MOVIE_TMDB_ID,

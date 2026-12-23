@@ -5,6 +5,7 @@ import {
   PUBLIC_HANDLE,
   PUBLIC_MOVIE,
   communityViewer,
+  friendViewer,
 } from '../fixtures.js';
 import { expect, signIn, test } from './test.js';
 
@@ -121,7 +122,7 @@ test('follows a public profile and opens its grouped activity from Community', a
 });
 
 test('shows how far a followed person is in a series and in a movie', async ({ page }, info) => {
-  await signIn(page, communityViewer(info.project.name, info.retry));
+  await signIn(page, friendViewer(info.project.name, info.retry));
   const open = async (title: string) => {
     await page.goto('/');
     await page.getByRole('link', { name: new RegExp(title) }).click();
