@@ -11,6 +11,7 @@ import { createD1Repositories } from '../src/storage/d1/createD1Repositories.js'
 import { D1Harness } from './support/D1Harness.js';
 import { PausingD1 } from './support/PausingD1.js';
 import { CommunityService } from '../src/community/CommunityService.js';
+import { FriendProgressService } from '../src/community/FriendProgressService.js';
 import { DiskImageBlobStore } from '../src/images/DiskImageBlobStore.js';
 import { ImageStore } from '../src/images/ImageStore.js';
 import { SharpImageEncoder } from '../src/images/SharpImageEncoder.js';
@@ -98,7 +99,11 @@ describe.each(createBackends())('$name community', (backend) => {
       migrationRunner: { currentVersion: async () => 54 },
       authenticator: new SessionCookieAuthenticator(sessions),
       contentVersions: versions,
-      community: new CommunityService(repos.community, now),
+      community: new CommunityService(
+        repos.community,
+        new FriendProgressService(repos.friendProgress, now),
+        now,
+      ),
     });
   });
 

@@ -3,6 +3,7 @@ import { registerPreviewConnectorRoutes } from '../site/registerPreviewConnector
 import type { Hono } from 'hono';
 import { CommunityEntryService } from '../community/CommunityEntryService.js';
 import { CommunityService } from '../community/CommunityService.js';
+import { FriendProgressService } from '../community/FriendProgressService.js';
 import { AccountExporter } from '../account/AccountExporter.js';
 import { WatchlistService } from '../alerts/WatchlistService.js';
 import type { ApiEnv } from '../api/ApiEnv.js';
@@ -119,7 +120,11 @@ export function createWorkerApp(
       previewImages,
     },
     contentVersions,
-    community: new CommunityService(repositories.community, now),
+    community: new CommunityService(
+      repositories.community,
+      new FriendProgressService(repositories.friendProgress, now),
+      now,
+    ),
     communityEntries: new CommunityEntryService(
       repositories.entryThreads,
       siteSources,

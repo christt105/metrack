@@ -3,6 +3,7 @@ import { computed, watch } from 'vue';
 import CommunityActivityList from '../components/CommunityActivityList.vue';
 import CommunityAvatar from '../components/CommunityAvatar.vue';
 import CommunityFollowButton from '../components/CommunityFollowButton.vue';
+import CommunityWatchingList from '../components/CommunityWatchingList.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import { useApi } from '../composables/useApi';
 import { useLoader } from '../composables/useLoader';
@@ -40,6 +41,11 @@ watch(() => props.handle, reload);
           @changed="profile.person.following = $event"
         />
       </header>
+      <CommunityWatchingList
+        v-if="profile.watching.length > 0"
+        :handle="profile.person.handle"
+        :watching="profile.watching"
+      />
       <CommunityActivityList
         :key="profile.person.id"
         :feed="profile.feed"

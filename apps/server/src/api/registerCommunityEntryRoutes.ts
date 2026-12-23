@@ -1,19 +1,18 @@
 import {
   COLLECTION_OF_MEDIA_TYPE,
-  MEDIA_TYPES,
   REACTION_EMOJIS,
   type MediaType,
   type ReactionEmoji,
 } from '@metrack/domain';
 import type { CommunityEntryService } from '../community/CommunityEntryService.js';
 import type { EntryAddress } from '../storage/repositories/EntryAddress.js';
-import { ApiError } from './ApiError.js';
 import type { ApiRoutes } from './ApiRoutes.js';
 import { etagResponse } from './etagResponse.js';
 import { jsonResponse } from './jsonResponse.js';
 import { noContent } from './noContent.js';
 import { requireUser } from './requireUser.js';
 import { idParams } from './schemas/mediaSchemas.js';
+import { titleOf } from './titleOf.js';
 
 interface EntryParams {
   handle: string;
@@ -38,15 +37,10 @@ const reactionBody = {
   additionalProperties: false,
 };
 
-function addressOf(
-  { handle, collection, id }: EntryParams,
-  nameOf: (type: MediaType) => string,
-): EntryAddress {
-  const type = MEDIA_TYPES.find((candidate) => nameOf(candidate) === collection);
-  const itemId = /^[1-9]\d*$/.test(id) ? Number(id) : 0;
-  if (!type || !Number.isSafeInteger(itemId) || itemId === 0) throw ApiError.notFound();
-  return { handle, collection: type, itemId };
-}
+const addressOf = (params: EntryParams, nameOf: (type: MediaType) => string): EntryAddress => ({
+  handle: params.handle,
+  ...titleOf(params, nameOf),
+});
 
 const entryAddress = (params: EntryParams): EntryAddress =>
   addressOf(params, (type) => COLLECTION_OF_MEDIA_TYPE[type]);

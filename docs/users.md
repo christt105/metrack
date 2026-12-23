@@ -26,6 +26,8 @@ The first time the server starts with this table, user 1's settings are stored f
 
 Open Community after Up next to see activity from people you follow. People lists other members of the instance with a public page, shows who follows you and lets you follow or unfollow them without approval. A person's profile shows their recent activity and links to their public library. Feed entries open that person's entry inside metrack, with their review.
 
+The profile also shows Watching now, with up to ten series the person is in the middle of and the episode they are on. On the page of a movie, series, season, game or book of your library, Friends lists the people you follow who have it: how far they are in a series (watching, up to date, all watched, on hold or dropped), or their status and rating for the rest. Numbers follow the episode order that person uses. Only published entries count: a season pending review shows nothing until its owner publishes it.
+
 On someone's entry you can leave one of six reactions and write comments in Markdown (images and wikilinks stay as text), whether you follow them or not. Your comments show your name on their public page too. You can edit and delete your own comments, and delete any comment on your own entries. Deleting a title from your library deletes the comments and reactions on it. You can write up to 30 comments an hour.
 
 Everyone can change their name in Settings, under "Your name". The new one replaces the old one everywhere at once, also on comments already written and on public pages, and signing in with Google does not undo it. Names do not have to be unique; the public page address does, and it does not change with the name.

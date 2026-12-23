@@ -2,6 +2,9 @@ import type { ActivityCollection } from '@metrack/domain';
 import { VISIBLE_PERSON_SQL } from './communitySql.js';
 import { USER_ORDERING_SQL } from './seasonOrderingSql.js';
 
+/** Condition over a season `c` and someone's entry `e` of it: their public page shows the season. */
+export const PUBLISHED_SEASON_SQL = `e.pending_review = 0 AND ${USER_ORDERING_SQL}`;
+
 const entryOf = (collection: string): string => `SELECT 1 FROM ${collection}_entry e
     WHERE e.user_id = u.id AND e.${collection}_id = ? AND e.pending_review = 0`;
 
@@ -11,24 +14,30 @@ const PUBLISHED: Readonly<Record<ActivityCollection, string>> = {
   videogame: entryOf('videogame'),
   book: entryOf('book'),
   season: `SELECT 1 FROM season c JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
-    WHERE c.id = ? AND e.pending_review = 0 AND ${USER_ORDERING_SQL}`,
+    WHERE c.id = ? AND ${PUBLISHED_SEASON_SQL}`,
   series: `SELECT 1 FROM series_entry se WHERE se.user_id = u.id AND se.series_id = ? AND COALESCE((
-      SELECT MAX(1 - e.pending_review) FROM season c JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
+      SELECT MAX(1 - e.pending_review) FROM season c CROSS JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
       WHERE c.series_id = se.series_id AND ${USER_ORDERING_SQL}
     ), 1) = 1`,
 };
 
+const OWNER: Readonly<Record<'handle' | 'id' | 'follower', string>> = {
+  handle: 'u.handle = ? COLLATE NOCASE',
+  id: 'u.id = ?',
+  follower: 'u.id IN (SELECT followee_id FROM follow WHERE follower_id = ?)',
+};
+
 /**
  * Selects columns of the owner of an entry while others may see it: their public page is on, no account deletion
- * is pending and the page shows the item. Binds the handle or id of the owner and the item id, after the
- * parameters of the columns.
+ * is pending and the page shows the item. By `follower` it selects every such owner the follower follows. Binds the
+ * handle or id of the owner, or the id of the follower, and the item id, after the parameters of the columns.
  */
 export function visibleOwnerSql(
   collection: ActivityCollection,
-  by: 'handle' | 'id',
+  by: keyof typeof OWNER,
   columns = 'u.id',
 ): string {
   return `SELECT ${columns} FROM user u JOIN user_setting settings ON settings.user_id = u.id
-  WHERE ${by === 'handle' ? 'u.handle = ? COLLATE NOCASE' : 'u.id = ?'} AND ${VISIBLE_PERSON_SQL}
+  WHERE ${OWNER[by]} AND ${VISIBLE_PERSON_SQL}
     AND EXISTS (${PUBLISHED[collection]})`;
 }

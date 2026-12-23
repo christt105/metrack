@@ -6,6 +6,7 @@ import type {
   CommunityProfile,
   EntryComment,
   ReactionEmoji,
+  TitleFriend,
 } from '@metrack/domain';
 import type { HttpTransport } from '../HttpTransport';
 
@@ -28,6 +29,11 @@ export class CommunityApi {
       'GET',
       `/community/users/${encodeURIComponent(handle)}${from ? `?from=${encodeURIComponent(from)}` : ''}`,
     );
+  }
+
+  /** The people the caller follows who have a title, with how far they are or what they made of it. */
+  titleFriends(collection: Collection, id: number): Promise<TitleFriend[]> {
+    return this.transport.request('GET', `/community/titles/${collection}/${id}/friends`);
   }
 
   follow(userId: number, following: boolean): Promise<void> {

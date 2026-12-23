@@ -7,6 +7,7 @@ export const PUBLIC_MOVIE = 'El mapa de la lluvia';
 export const PUBLIC_REVIEW = 'Un viaje entrañable por el valle.';
 export const EDIT_MOVIE = 'El jardín de cristal';
 export const FOLLOWED_SERIES = 'Puerto secreto';
+export const FRIEND_SERIES = 'Faro de invierno';
 export const NEXT_EPISODE = 'La brújula';
 export const GAME = 'Islas de tinta';
 export const ORDERED_SERIES = 'Caminos del bosque';
@@ -14,6 +15,10 @@ export const ORDERED_REVIEW = 'Una temporada redonda.';
 
 export function writeUser(project: string, retry: number): string {
   return `Prueba de edición ${project} ${retry + 1}`;
+}
+
+export function friendViewer(project: string, retry: number): string {
+  return `Amistad de prueba ${project} ${retry + 1}`;
 }
 
 export function communityViewer(project: string, retry: number): string {

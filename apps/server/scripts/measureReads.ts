@@ -8,6 +8,7 @@ import type { D1PreparedStatement } from '../src/storage/d1/D1PreparedStatement.
 import type { D1Result } from '../src/storage/d1/D1Result.js';
 import { createWorkerApp } from '../src/worker/createWorkerApp.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
+import { friendProgressSeed } from './friendProgressSeed.js';
 import { localMiniflare } from '../test/support/localMiniflare.js';
 
 const FREE_READS_PER_DAY = 5_000_000;
@@ -37,6 +38,10 @@ const DEFAULT_PROFILE: Record<string, number> = {
   'owner GET /api/account': 5,
   'owner GET /api/settings': 10,
   'GET /api/community/feed': 10,
+  'GET community friends series': 20,
+  'GET community friends season': 20,
+  'GET community friends movie': 20,
+  'GET community profile': 10,
   'GET community movie': 10,
   'GET community series': 3,
   'GET community season': 5,
@@ -267,6 +272,15 @@ async function main(): Promise<void> {
       ]),
     ]);
 
+    const friendProgress = friendProgressSeed(USER_ID);
+    for (let i = 0; i < friendProgress.statements.length; i += 200) {
+      await raw.batch(
+        friendProgress.statements
+          .slice(i, i + 200)
+          .map(({ sql, params }) => raw.prepare(sql).bind(...params)),
+      );
+    }
+
     const meter: Counters = { read: 0, written: 0, queries: 0 };
     const app = createWorkerApp({
       DB: meterOf(raw, meter),
@@ -315,6 +329,13 @@ async function main(): Promise<void> {
         name: `GET community ${collection}`,
         method: 'GET',
         path: `/api/community/users/bulk/${COLLECTION_OF_MEDIA_TYPE[collection]}/${id}`,
+        owner: true,
+        session: true,
+      })),
+      ...friendProgress.probes.map(({ name, path }): Probe => ({
+        name,
+        method: 'GET',
+        path,
         owner: true,
         session: true,
       })),
@@ -470,14 +491,14 @@ async function main(): Promise<void> {
     await sampleDense('10,000 in one day');
 
     console.log(
-      `${'route'.padEnd(26)} ${pad('cold q', 5)} ${pad('cold r/w', 12)} ${pad('ms', 6)} | ${pad('warm q', 6)} ${pad('warm r/w', 12)} ${pad('ms', 6)} | ${pad('304 q', 5)} ${pad('304 r/w', 10)} ${pad('ms', 6)}  status`,
+      `${'route'.padEnd(34)} ${pad('cold q', 5)} ${pad('cold r/w', 12)} ${pad('ms', 6)} | ${pad('warm q', 6)} ${pad('warm r/w', 12)} ${pad('ms', 6)} | ${pad('304 q', 5)} ${pad('304 r/w', 10)} ${pad('ms', 6)}  status`,
     );
     for (const [name, { cold, warm, revalidated }] of results) {
       const cell = (s?: Sample): string => (s ? `${s.read}/${s.written}` : '-');
       const count = (s?: Sample): string => (s ? String(s.queries) : '-');
       const ms = (s?: Sample): string => (s ? s.ms.toFixed(1) : '-');
       console.log(
-        `${name.padEnd(26)} ${pad(count(cold), 5)} ${pad(cell(cold), 12)} ${pad(ms(cold), 6)} | ${pad(count(warm), 6)} ${pad(cell(warm), 12)} ${pad(ms(warm), 6)} | ${pad(count(revalidated), 5)} ${pad(cell(revalidated), 10)} ${pad(ms(revalidated), 6)}  ${cold.status}/${warm.status}${revalidated ? `/${revalidated.status}` : ''}`,
+        `${name.padEnd(34)} ${pad(count(cold), 5)} ${pad(cell(cold), 12)} ${pad(ms(cold), 6)} | ${pad(count(warm), 6)} ${pad(cell(warm), 12)} ${pad(ms(warm), 6)} | ${pad(count(revalidated), 5)} ${pad(cell(revalidated), 10)} ${pad(ms(revalidated), 6)}  ${cold.status}/${warm.status}${revalidated ? `/${revalidated.status}` : ''}`,
       );
     }
 

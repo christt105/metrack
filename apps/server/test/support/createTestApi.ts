@@ -1,6 +1,8 @@
 import { CommunityEntryService } from '../../src/community/CommunityEntryService.js';
 import { SqliteEntryThreadRepository } from '../../src/storage/sqlite/SqliteEntryThreadRepository.js';
 import { CommunityService } from '../../src/community/CommunityService.js';
+import { FriendProgressService } from '../../src/community/FriendProgressService.js';
+import { SqliteFriendProgressRepository } from '../../src/storage/sqlite/SqliteFriendProgressRepository.js';
 import { SqliteActivityRepository } from '../../src/storage/sqlite/SqliteActivityRepository.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -232,7 +234,11 @@ export async function createTestApi(
     edit,
     ...(options.contentVersions ? { contentVersions: options.contentVersions } : {}),
     watch: { watchlist: new WatchlistService(edit.editor, movies, series, seasons), alerts },
-    community: new CommunityService(community, () => clock.now),
+    community: new CommunityService(
+      community,
+      new FriendProgressService(new SqliteFriendProgressRepository(db), () => clock.now),
+      () => clock.now,
+    ),
     communityEntries: new CommunityEntryService(
       entryThreads,
       siteSources,

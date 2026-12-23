@@ -1,4 +1,4 @@
-import type { ActivityCollection, ReactionEmoji } from '@metrack/domain';
+import type { ActivityCollection, MediaStatus, ReactionEmoji } from '@metrack/domain';
 
 export const communityEn = {
   people: 'People',
@@ -14,6 +14,42 @@ export const communityEn = {
   older: 'Load older activity',
   today: 'Today',
   yesterday: 'Yesterday',
+  watchingNow: 'Watching now',
+  friends: 'Friends',
+  progress: {
+    watching: (episode: string) => `is on ${episode}`,
+    started: (season: number) => `has started season ${season}`,
+    rewatching: (episode: string) => `is watching it again, on ${episode}`,
+    startedAgain: (season: number) => `has started season ${season} again`,
+    caughtUp: 'is up to date',
+    finished: 'has watched it all',
+    paused: (episode: string | null) => `has it on hold${episode ? ` at ${episode}` : ''}`,
+    dropped: (episode: string | null) => `dropped it${episode ? ` at ${episode}` : ''}`,
+  },
+  titleStatus: (kind: 'movie' | 'videogame' | 'book', status: MediaStatus) =>
+    ({
+      movie: {
+        planned: 'has it on their list',
+        in_progress: 'is watching it',
+        paused: 'has it on hold',
+        dropped: 'dropped it',
+        completed: 'watched it',
+      },
+      videogame: {
+        planned: 'has it on their list',
+        in_progress: 'is playing it',
+        paused: 'has it on hold',
+        dropped: 'dropped it',
+        completed: 'finished it',
+      },
+      book: {
+        planned: 'has it on their list',
+        in_progress: 'is reading it',
+        paused: 'has it on hold',
+        dropped: 'dropped it',
+        completed: 'read it',
+      },
+    })[kind][status],
   entry: {
     review: 'Review',
     related: { seasons: 'Seasons', series: 'Series', dlcs: 'DLC', baseGame: 'Base game' },

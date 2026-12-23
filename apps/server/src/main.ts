@@ -15,6 +15,7 @@ import { pruneCommunityActivity } from './community/pruneCommunityActivity.js';
 import { createCommunityActivityBackfill } from './community/createCommunityActivityBackfill.js';
 import { CommunityEntryService } from './community/CommunityEntryService.js';
 import { CommunityService } from './community/CommunityService.js';
+import { FriendProgressService } from './community/FriendProgressService.js';
 import { createEditServices } from './api/createEditServices.js';
 import { IgdbAvatarProvider } from './avatars/IgdbAvatarProvider.js';
 import { SteamGridDbAvatarProvider } from './avatars/SteamGridDbAvatarProvider.js';
@@ -419,7 +420,10 @@ const app = buildApp({
   syncQueues,
   connector,
   contentVersions,
-  community: new CommunityService(repositories.community),
+  community: new CommunityService(
+    repositories.community,
+    new FriendProgressService(repositories.friendProgress),
+  ),
   communityEntries: new CommunityEntryService(
     repositories.entryThreads,
     siteSources,

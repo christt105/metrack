@@ -3,19 +3,23 @@ import {
   communityDay,
   groupActivity,
   shiftDay,
+  type ActivityCollection,
   type CommunityFeed,
   type CommunityPerson,
   type CommunityProfile,
+  type TitleFriend,
 } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
 import { ACTIVITY_DENSE_LIMIT, ACTIVITY_PAGE_LIMIT } from '../storage/mapping/communitySql.js';
 import type { ActivityRepository } from '../storage/repositories/ActivityRepository.js';
+import type { FriendProgressService } from './FriendProgressService.js';
 
 const PAGE_DAYS = 14;
 
 export class CommunityService {
   constructor(
     private readonly repository: ActivityRepository,
+    private readonly progress: FriendProgressService,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -31,10 +35,18 @@ export class CommunityService {
     }
   }
 
+  friends(viewer: number, collection: ActivityCollection, itemId: number): Promise<TitleFriend[]> {
+    return this.progress.friends(viewer, collection, itemId);
+  }
+
   async profile(viewer: number, handle: string, from?: string): Promise<CommunityProfile> {
     const person = await this.repository.person(viewer, handle);
     if (!person) throw ApiError.notFound();
-    return { person, feed: await this.feed(viewer, from, person.id) };
+    return {
+      person,
+      watching: from === undefined ? await this.progress.watching(person.id) : [],
+      feed: await this.feed(viewer, from, person.id),
+    };
   }
 
   async feed(viewer: number, from?: string, userId: number | null = null): Promise<CommunityFeed> {
