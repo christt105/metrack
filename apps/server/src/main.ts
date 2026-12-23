@@ -16,6 +16,8 @@ import { createCommunityActivityBackfill } from './community/createCommunityActi
 import { CommunityEntryService } from './community/CommunityEntryService.js';
 import { CommunityService } from './community/CommunityService.js';
 import { createEditServices } from './api/createEditServices.js';
+import { IgdbAvatarProvider } from './avatars/IgdbAvatarProvider.js';
+import { SteamGridDbAvatarProvider } from './avatars/SteamGridDbAvatarProvider.js';
 import { IgdbImageProvider } from './artwork/IgdbImageProvider.js';
 import { SteamGridDbImageProvider } from './artwork/SteamGridDbImageProvider.js';
 import { loadConfig } from './config/loadConfig.js';
@@ -136,20 +138,27 @@ const igdb = config.igdb && {
 const igdbGames =
   igdb &&
   new IgdbGameProvider(igdb.client, videogames, imageStore, steamGridDb, repositories.gameArtwork);
-const { metadataCache, titleProviders, imageProviders, tmdb } = createProviderRegistry(
-  config,
-  fetchForServer,
-  repositories,
-  imageStore,
-  {
-    title: igdbGames,
-    images: [
-      ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
-      ...(igdb ? [new IgdbImageProvider(igdb.client)] : []),
-    ],
-  },
-  fakeProviders ? new FakeMovieProvider(movies) : undefined,
-);
+const { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb } =
+  createProviderRegistry(
+    config,
+    fetchForServer,
+    repositories,
+    imageStore,
+    {
+      title: igdbGames,
+      images: [
+        ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
+        ...(igdb ? [new IgdbImageProvider(igdb.client)] : []),
+      ],
+      avatars: [
+        ...(igdb ? [new IgdbAvatarProvider(igdb.client)] : []),
+        ...(steamGridDb
+          ? [new SteamGridDbAvatarProvider(steamGridDb, videogames, igdb?.client ?? null)]
+          : []),
+      ],
+    },
+    fakeProviders ? new FakeMovieProvider(movies) : undefined,
+  );
 let releaseScheduler: ReleaseWatchScheduler | undefined;
 if (tmdb && config.alerts.enabled && jobs.canNotify) {
   const source = new TmdbReleaseSource(tmdb);
@@ -221,6 +230,7 @@ const edit = createEditServices({
   steamLibrary: repositories.steamLibrary,
   titleProviders,
   imageProviders,
+  avatarProviders,
   fetchFn: fetchForServer,
 });
 

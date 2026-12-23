@@ -15,6 +15,7 @@ import { snapshotIsolationWorld } from './support/snapshotIsolationWorld.js';
 type Kind = 'allowlisted' | 'admin' | 'selfWrite' | 'byId' | 'list';
 
 const LIST_QUERIES: Readonly<Record<string, string>> = {
+  '/api/avatar-candidates': '?type=movie&id=1',
   '/api/search': '?type=movie&q=U1%20secret',
 };
 

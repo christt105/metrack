@@ -11,12 +11,14 @@ import {
   type SelfSettingsPatch,
   type User,
   WEB_EDITABLE_SETTINGS,
+  isAvatarImageUrl,
   type OwnSettings,
   type UserSettings,
   type UserSettingsPatch,
   type UserWithSettings,
 } from '@metrack/domain';
 import { isImageHash } from '../images/imageRef.js';
+import { ImageRejectedError } from '../images/ImageRejectedError.js';
 import type { ImageStore } from '../images/ImageStore.js';
 import type { PublicProfileRepository } from '../storage/repositories/PublicProfileRepository.js';
 import type { UserRepository } from '../storage/repositories/UserRepository.js';
@@ -83,6 +85,19 @@ function limitedText(
   return text === '' ? null : text;
 }
 
+async function providerAvatar(url: string, images: ImageStore): Promise<string> {
+  try {
+    return await images.reference(url);
+  } catch (error) {
+    if (error instanceof ImageRejectedError) throw error;
+    throw new ApiError(
+      502,
+      'image_download_failed',
+      error instanceof Error ? error.message : 'Image download failed',
+    );
+  }
+}
+
 const patchBody = {
   type: 'object',
   properties: Object.fromEntries(
@@ -96,7 +111,8 @@ const patchBody = {
  * credentials (Jellyfin) or its disk at something, so only the owner changes them: `GET /api/users`
  * lists everyone with their settings and `PATCH /api/users/{id}/settings` changes the web-editable ones of any user.
  * `PUT /api/users/{id}/role` makes a user trusted or normal; user 1 is always the owner. Every user sets their own
- * public page (handle, on/off, avatar, texts and comments) with `PATCH /api/settings/public-page`.
+ * public page (handle, on/off, avatar, texts and comments) with `PATCH /api/settings/public-page`; the avatar is a
+ * stored image or a picture of a provider of `GET /api/avatar-candidates`.
  */
 export function registerSettingsRoutes(
   routes: ApiRoutes,
@@ -157,12 +173,19 @@ export function registerSettingsRoutes(
       let avatar = current.avatar;
       if (body.avatar !== undefined) {
         avatar = body.avatar === null || body.avatar === '' ? null : body.avatar;
-        const hash = avatar === null ? null : (OWN_IMAGE.exec(avatar)?.[1] ?? null);
         if (avatar !== null && avatar !== current.avatar) {
-          const user = requireUser(request.user);
-          const image = hash !== null && isImageHash(hash) ? await images?.get(hash) : undefined;
-          if (!image || !(await images?.canRead(image.hash, user))) {
-            throw ApiError.badRequest('invalid_avatar', 'Choose an image you uploaded');
+          if (images && isAvatarImageUrl(avatar)) {
+            avatar = await providerAvatar(avatar, images);
+          } else {
+            const user = requireUser(request.user);
+            const hash = OWN_IMAGE.exec(avatar)?.[1];
+            const image = hash && isImageHash(hash) ? await images?.get(hash) : undefined;
+            if (!image || !(await images?.canRead(image.hash, user))) {
+              throw ApiError.badRequest(
+                'invalid_avatar',
+                'Choose an image you uploaded or one of a title',
+              );
+            }
           }
         }
       }

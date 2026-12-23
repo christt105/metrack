@@ -1,3 +1,4 @@
+import type { AvatarProvider } from '../avatars/AvatarProvider.js';
 import type { ImageProvider } from '../artwork/ImageProvider.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { ImageStore } from '../images/ImageStore.js';
@@ -35,6 +36,7 @@ export interface EditServicesDeps {
   steamLibrary: SteamLibraryRepository;
   titleProviders: TitleProviders;
   imageProviders: readonly ImageProvider[];
+  avatarProviders?: readonly AvatarProvider[];
   /** Used to read AnimeFillerList for the filler preview. */
   fetchFn: FetchFn;
   now?: () => Date;

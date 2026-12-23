@@ -25,6 +25,17 @@ export class SteamGridDbClient {
     return response.data ?? [];
   }
 
+  /** The static PNG icons of a game, without adult or humorous ones. */
+  async icons(gameId: number): Promise<SteamGridDbImage[]> {
+    const response = await getJson<{ data?: SteamGridDbImage[] }>(
+      this.fetchFn,
+      `${BASE}/icons/game/${gameId}`,
+      { types: 'static', mimes: 'image/png', nsfw: 'false', humor: 'false' },
+      { Authorization: `Bearer ${this.token}` },
+    );
+    return response.data ?? [];
+  }
+
   /** The SteamGridDB game id of a Steam app, or null when SteamGridDB does not know it. */
   async gameIdForSteamApp(appId: string): Promise<number | null> {
     const response = await getJson<{ data?: { id?: number } }>(

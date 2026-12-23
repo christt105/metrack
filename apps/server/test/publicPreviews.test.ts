@@ -91,7 +91,7 @@ describe('account sharing on the Worker', () => {
       expect(html).toContain(`<meta property="og:url" content="${canonical}">`);
       expect(html).toContain(`<link rel="canonical" href="${canonical}">`);
       expect(html).toContain(
-        `<meta property="og:image" content="${CANONICAL}${CARD}?v=generic-2">`,
+        `<meta property="og:image" content="${CANONICAL}${CARD}?v=generic-3">`,
       );
       expect(html).toContain('<meta property="og:image:width" content="1200">');
       expect(html).toContain('<meta property="og:image:height" content="630">');
@@ -137,7 +137,7 @@ describe('account sharing on the Worker', () => {
     expect(job.replaces).toBeNull();
 
     const pendingPage = await request(PAGE);
-    expect(await pendingPage.text()).toContain(`${CARD}?v=generic-2`);
+    expect(await pendingPage.text()).toContain(`${CARD}?v=generic-3`);
     const pendingPageTag = pendingPage.headers.get('etag')!;
 
     const font = new PreviewRenderer();
@@ -202,7 +202,7 @@ describe('account sharing on the Worker', () => {
     const home = await (await request(PAGE)).text();
     expect(home).toContain('<meta property="og:title" content="@test · Media Tracker">');
     expect(home).toContain("@test's movies, series and games on Media Tracker.");
-    expect(home).toContain(`${CARD}?v=generic-2`);
+    expect(home).toContain(`${CARD}?v=generic-3`);
     expect(
       (await request(CARD, { headers: { 'if-none-match': etag } })).headers.get('cache-control'),
     ).toBe('no-store');

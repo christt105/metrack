@@ -1,5 +1,6 @@
 import type { FetchFn } from '../../http/FetchFn.js';
 import { HttpError } from '../../http/HttpError.js';
+import type { IgdbCharacter } from './IgdbCharacter.js';
 import type { IgdbClientOptions } from './IgdbClientOptions.js';
 import type { IgdbExternalGame } from './IgdbExternalGame.js';
 import type { IgdbGame } from './IgdbGame.js';
@@ -7,6 +8,7 @@ import type { IgdbGameImages } from './IgdbGameImages.js';
 
 const GAMES_URL = 'https://api.igdb.com/v4/games';
 const EXTERNAL_GAMES_URL = 'https://api.igdb.com/v4/external_games';
+const CHARACTERS_URL = 'https://api.igdb.com/v4/characters';
 const AUTH_URL = 'https://id.twitch.tv/oauth2/token';
 const SEARCH_FIELDS = 'fields name, first_release_date, summary, cover.url;';
 const GAME_FIELDS =
@@ -53,6 +55,14 @@ export class IgdbClient {
   async images(id: number): Promise<IgdbGameImages | null> {
     const [game] = await this.post<IgdbGameImages>(GAMES_URL, `${IMAGE_FIELDS} where id = ${id};`);
     return game ?? null;
+  }
+
+  /** The characters of a game that have a portrait. */
+  characters(gameId: number): Promise<IgdbCharacter[]> {
+    return this.post<IgdbCharacter>(
+      CHARACTERS_URL,
+      `fields name, mug_shot.url; where games = (${gameId}) & mug_shot != null; limit 500;`,
+    );
   }
 
   /** The IGDB game id of each given Steam app id that IGDB knows; at most 500 app ids per call. */
