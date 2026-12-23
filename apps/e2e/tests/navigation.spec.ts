@@ -14,6 +14,7 @@ test('finds a followed series and opens it from Siguiendo', async ({ page }) => 
 test('shows the next unwatched episode and opens its season', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'Siguiente', exact: true }).click();
+  await page.getByRole('heading', { name: /^Paradas \(1\)$/ }).click();
   const season = page.getByRole('link', { name: `Abrir la temporada de ${FOLLOWED_SERIES}` });
   await expect(season).toContainText(NEXT_EPISODE);
   await season.click();

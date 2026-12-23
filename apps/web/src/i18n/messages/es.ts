@@ -741,6 +741,24 @@ export const es: Messages = {
     hidden: (series: string) => `${series} quitada de Siguiente`,
     seasonCompleted: (season: number) => `Temporada ${season} completada`,
     still: (series: string) => `Imagen de ${series}`,
+    pin: 'Fijar arriba',
+    unpin: 'Quitar de fijadas',
+    pinned: (series: string) => `${series} fijada arriba`,
+    unpinned: (series: string) => `${series} quitada de fijadas`,
+    pinnedMark: 'Fijada',
+    sections: {
+      pinned: 'Fijadas',
+      active: 'Viendo',
+      waiting: 'Esperando estreno',
+      stale: 'Paradas',
+    },
+    staleTitle: (count: number) => `Paradas (${count})`,
+    staleHelp: (days: number | null) =>
+      days === null
+        ? 'Sin actividad desde hace mucho. Márcalas o fíjalas para subirlas.'
+        : `Sin actividad desde hace más de ${days} días. Márcalas o fíjalas para subirlas.`,
+    lastSeen: (date: string) =>
+      `Última vez: ${new Date(`${date}T00:00:00Z`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
   },
   unlinked: {
     title: 'Títulos sin enlazar',
@@ -868,6 +886,13 @@ export const es: Messages = {
       invalid_public_page: 'Uno de los textos es demasiado largo.',
       invalid_avatar: 'Elige una imagen que hayas subido o la de un título.',
     } as Record<string, string>,
+  },
+  nextStalePanel: {
+    title: 'Siguiente',
+    hint: 'Las series sin actividad durante este tiempo pasan a Paradas, plegada en Siguiente. Las fijadas siempre se quedan arriba.',
+    label: 'Mover a Paradas tras',
+    days: (days: number) => `${days} días`,
+    never: 'Nunca',
   },
   avatarPicker: {
     open: 'Elegir de una película, serie o juego',
