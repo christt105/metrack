@@ -138,7 +138,6 @@ describe('WrappedView', () => {
       intro: null,
       description: null,
       about: null,
-      giscus: null,
     };
     const { wrapper } = await mountWrapped(wrappedSummary(), { year: '2026' }, [2026], page);
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -161,7 +160,6 @@ describe('WrappedView', () => {
       intro: null,
       description: null,
       about: null,
-      giscus: null,
     };
     const { wrapper } = await mountWrapped(wrappedSummary(), { year: '2026' }, [2026], page);
     for (let step = 0; step < 30; step++) press('ArrowRight');

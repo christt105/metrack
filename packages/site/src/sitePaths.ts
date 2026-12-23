@@ -38,6 +38,11 @@ export function entryPath(handle: string, kind: PublicKind, id: number): string 
   return `/u/${handle}/${kind}/${id}`;
 }
 
+/** Where an item page loads its comments and reactions from. */
+export function commentsPath(handle: string, kind: PublicKind, id: number): string {
+  return `/api/public/comments/${handle}/${kind}/${id}`;
+}
+
 export function imagePath(handle: string, hash: string): string {
   return `/u/${handle}/images/${hash}`;
 }

@@ -7,5 +7,4 @@ export const EMPTY_PAGE: PublicPage = {
   intro: null,
   description: null,
   about: null,
-  giscus: null,
 };

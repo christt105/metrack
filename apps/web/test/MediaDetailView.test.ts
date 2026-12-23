@@ -306,7 +306,6 @@ describe('MediaDetailView', () => {
       intro: null,
       description: null,
       about: null,
-      giscus: null,
     });
 
     async function mountShared(

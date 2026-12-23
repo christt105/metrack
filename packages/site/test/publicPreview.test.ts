@@ -6,7 +6,7 @@ it('selects published artwork in activity order and counts a series only once', 
   const avatar = `/api/images/${HASH_A}`;
   const library = buildLibrary(
     input({
-      profile: { avatar, intro: 'Ana', about: null, description: null, giscus: null },
+      profile: { avatar, intro: 'Ana', about: null, description: null },
       movies: [
         movie({
           id: 1,

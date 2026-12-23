@@ -1,4 +1,4 @@
-import type { ActivityCollection } from '@metrack/domain';
+import type { ActivityCollection, ReactionEmoji } from '@metrack/domain';
 
 export const communityEn = {
   people: 'People',
@@ -14,6 +14,30 @@ export const communityEn = {
   older: 'Load older activity',
   today: 'Today',
   yesterday: 'Yesterday',
+  entry: {
+    review: 'Review',
+    related: { seasons: 'Seasons', series: 'Series', dlcs: 'DLC', baseGame: 'Base game' },
+    finishedOn: (day: string) => `Finished on ${day}`,
+    againOn: (days: string) => `Again on ${days}`,
+    reactions: 'Reactions',
+    comments: 'Comments',
+    noComments: 'No comments yet.',
+    write: 'Write a comment',
+    note: (name: string) => `Your comment will show your name on ${name}'s public page.`,
+    send: 'Comment',
+    edited: 'edited',
+    editLabel: 'Edit your comment',
+    deleteConfirm: 'Delete this comment?',
+  },
+  reactionLabels: {
+    heart: 'Love it',
+    laugh: 'Funny',
+    fire: 'On fire',
+    wow: 'Wow',
+    sad: 'Sad',
+    clap: 'Bravo',
+  } satisfies Record<ReactionEmoji, string>,
+  commentLimit: 'You have written too many comments in the last hour. Try again later.',
   range: (first: string, last: string) => `${first} to ${last}`,
   episodes: (count: number, season: number) =>
     `${count} ${count === 1 ? 'episode' : 'episodes'} of S${season}`,

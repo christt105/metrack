@@ -90,6 +90,19 @@ export const en: SiteMessages = {
     synopsis: 'Synopsis',
     banner: 'Banner',
   },
+  comments: {
+    title: 'Comments',
+    edited: 'edited',
+    write: 'Comment in metrack',
+    reactions: {
+      heart: 'Love',
+      laugh: 'Haha',
+      fire: 'Fire',
+      wow: 'Wow',
+      sad: 'Sad',
+      clap: 'Applause',
+    },
+  },
   feed: {
     title: (handle: string): string => `Completed · @${handle}`,
     description: (handle: string): string => `Items completed by @${handle}`,

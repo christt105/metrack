@@ -1,4 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
+import CommunityEntryView from '../views/CommunityEntryView.vue';
 import CommunityProfileView from '../views/CommunityProfileView.vue';
 import CommunityView from '../views/CommunityView.vue';
 import PeopleView from '../views/PeopleView.vue';
@@ -38,6 +39,16 @@ export const routes: RouteRecordRaw[] = [
     name: 'community-profile',
     component: CommunityProfileView,
     props: true,
+  },
+  {
+    path: '/people/:handle/:collection(movies|series|seasons|games|books)/:id(\\d+)',
+    name: 'community-entry',
+    component: CommunityEntryView,
+    props: (route) => ({
+      handle: route.params.handle,
+      collection: route.params.collection,
+      id: Number(route.params.id),
+    }),
   },
   { path: '/search', name: 'search', component: SearchView },
   { path: '/watchlist', name: 'watchlist', component: WatchlistView },

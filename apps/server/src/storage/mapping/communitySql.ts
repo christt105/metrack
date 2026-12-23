@@ -4,7 +4,7 @@ export const ACTIVITY_PAGE_LIMIT = 120;
 export const ACTIVITY_DENSE_LIMIT = 1200;
 export const ACTIVITY_PRUNE_LIMIT = 500;
 
-const VISIBLE =
+export const VISIBLE_PERSON_SQL =
   'settings.public_page = 1 AND u.handle IS NOT NULL AND u.deletion_requested_at IS NULL';
 
 export const PEOPLE_SQL = `SELECT u.id, u.name, u.handle, settings.public_avatar AS avatar,
@@ -12,14 +12,14 @@ export const PEOPLE_SQL = `SELECT u.id, u.name, u.handle, settings.public_avatar
   FROM user u JOIN user_setting settings ON settings.user_id = u.id
   LEFT JOIN follow outgoing ON outgoing.follower_id = ? AND outgoing.followee_id = u.id
   LEFT JOIN follow incoming ON incoming.follower_id = u.id AND incoming.followee_id = ?
-  WHERE ${VISIBLE}`;
+  WHERE ${VISIBLE_PERSON_SQL}`;
 
 export const VISIBLE_TARGET_SQL = `SELECT u.id FROM user u JOIN user_setting settings ON settings.user_id = u.id
-  WHERE u.id = ? AND u.id <> ? AND ${VISIBLE}`;
+  WHERE u.id = ? AND u.id <> ? AND ${VISIBLE_PERSON_SQL}`;
 
 export const FOLLOW_SQL = `INSERT INTO follow (follower_id, followee_id, created_at)
   SELECT ?, u.id, ? FROM user u JOIN user_setting settings ON settings.user_id = u.id
-  WHERE u.id = ? AND u.id <> ? AND ${VISIBLE}
+  WHERE u.id = ? AND u.id <> ? AND ${VISIBLE_PERSON_SQL}
   ON CONFLICT (follower_id, followee_id) DO NOTHING`;
 
 export const UNFOLLOW_SQL = `DELETE FROM follow WHERE follower_id = ? AND followee_id IN (${VISIBLE_TARGET_SQL})`;
@@ -72,7 +72,7 @@ export function activityRowsSql(profile: boolean): string {
     LEFT JOIN series_entry se ON se.user_id = a.user_id AND se.series_id =
       CASE a.collection WHEN 'series' THEN a.item_id WHEN 'season' THEN sn.series_id END
     LEFT JOIN series sc ON sc.id = se.series_id
-    WHERE ${profile ? 'a.user_id = ?' : 'f.follower_id = ?'} AND ${VISIBLE}
+    WHERE ${profile ? 'a.user_id = ?' : 'f.follower_id = ?'} AND ${VISIBLE_PERSON_SQL}
       AND a.suppressed = 0 AND a.day BETWEEN ? AND ?
       AND CASE a.collection
         WHEN 'movie' THEN me.pending_review = 0

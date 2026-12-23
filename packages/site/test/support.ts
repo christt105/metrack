@@ -142,7 +142,6 @@ export const NO_PROFILE: SiteProfile = {
   intro: null,
   description: null,
   about: null,
-  giscus: null,
 };
 
 export function input(overrides: Partial<SiteInput> = {}): SiteInput {

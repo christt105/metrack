@@ -105,6 +105,8 @@ export class AccountExporter {
       images,
       follows: await deps.community.follows(userId),
       activity: await deps.community.activity(userId),
+      comments: await deps.entryThreads.commentsBy(userId),
+      reactions: await deps.entryThreads.reactionsBy(userId),
     };
   }
 }

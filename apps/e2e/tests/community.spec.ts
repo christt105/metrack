@@ -6,6 +6,8 @@ test.use({ serviceWorkers: 'allow' });
 
 test('follows a public profile and opens its grouped activity from Community', async ({
   page,
+  browser,
+  baseURL,
 }, info) => {
   const title = `Película para Comunidad ${info.project.name} ${info.retry + 1}`;
   await signIn(page);
@@ -51,7 +53,44 @@ test('follows a public profile and opens its grouped activity from Community', a
   await expect(entry).toHaveCount(1);
   await expect(entry).toBeInViewport();
   await entry.click();
+  await expect(page).toHaveURL(new RegExp(`/people/${PUBLIC_HANDLE}/movies/${id}$`));
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByText('Muy buena.', { exact: true })).toBeVisible();
+
+  const publicMovie = `/u/${PUBLIC_HANDLE}/movie/${id}`;
+  const etag = (await page.request.get(publicMovie)).headers()['etag'];
+  const comment = 'Me la apunto <b>ya</b>\nGracias';
+  await page.getByLabel('Escribe un comentario').fill(comment);
+  await page.getByRole('button', { name: 'Comentar', exact: true }).click();
+  await expect(page.getByText('Me la apunto <b>ya</b>')).toBeVisible();
+  await page.getByRole('button', { name: 'Me encanta' }).click();
+  await expect(page.getByRole('button', { name: 'Me encanta' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect((await page.request.get(publicMovie)).headers()['etag']).toBe(etag);
+
+  const visitor = await browser.newContext({ baseURL });
+  const visited = await visitor.newPage();
+  const foreign: string[] = [];
+  visited.on('request', (request) => {
+    if (new URL(request.url()).origin !== baseURL) foreign.push(request.url());
+  });
+  await visited.goto(publicMovie);
+  await expect(visited.locator('.comment-body')).toHaveText('Me la apunto <b>ya</b> Gracias');
+  await expect(visited.locator('[data-reaction="heart"]')).toContainText('1');
+  await expect(visited.locator('[data-reaction="fire"]')).toBeHidden();
+  await expect(visited.getByRole('link', { name: 'Comentar en metrack' })).toHaveAttribute(
+    'href',
+    `/people/${PUBLIC_HANDLE}/movies/${id}`,
+  );
+  expect(foreign).toEqual([]);
+  await visitor.close();
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(page.getByText('Todavía no hay comentarios.')).toBeVisible();
+
   await page.goto(`/u/${PUBLIC_HANDLE}/`);
   await page.getByRole('link', { name: 'Seguir en metrack' }).click();
   await expect(page).toHaveURL(new RegExp(`/people/${PUBLIC_HANDLE}$`));

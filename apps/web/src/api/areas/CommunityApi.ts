@@ -1,4 +1,12 @@
-import type { CommunityFeed, CommunityPerson, CommunityProfile } from '@metrack/domain';
+import type {
+  Collection,
+  CommunityEntry,
+  CommunityFeed,
+  CommunityPerson,
+  CommunityProfile,
+  EntryComment,
+  ReactionEmoji,
+} from '@metrack/domain';
 import type { HttpTransport } from '../HttpTransport';
 
 export class CommunityApi {
@@ -25,4 +33,39 @@ export class CommunityApi {
   follow(userId: number, following: boolean): Promise<void> {
     return this.transport.request(following ? 'PUT' : 'DELETE', `/community/follows/${userId}`);
   }
+
+  entry(handle: string, collection: Collection, id: number): Promise<CommunityEntry> {
+    return this.transport.request('GET', entryPath(handle, collection, id));
+  }
+
+  comment(handle: string, collection: Collection, id: number, body: string): Promise<EntryComment> {
+    return this.transport.request('POST', `${entryPath(handle, collection, id)}/comments`, {
+      body,
+    });
+  }
+
+  editComment(id: number, body: string): Promise<EntryComment> {
+    return this.transport.request('PATCH', `/community/comments/${id}`, { body });
+  }
+
+  deleteComment(id: number): Promise<void> {
+    return this.transport.request('DELETE', `/community/comments/${id}`);
+  }
+
+  /** Leaves the caller's only reaction to an entry, or takes it away with null. */
+  react(
+    handle: string,
+    collection: Collection,
+    id: number,
+    emoji: ReactionEmoji | null,
+  ): Promise<void> {
+    const path = `${entryPath(handle, collection, id)}/reaction`;
+    return emoji === null
+      ? this.transport.request('DELETE', path)
+      : this.transport.request('PUT', path, { emoji });
+  }
+}
+
+function entryPath(handle: string, collection: Collection, id: number): string {
+  return `/community/users/${encodeURIComponent(handle)}/${collection}/${id}`;
 }

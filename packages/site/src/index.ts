@@ -1,4 +1,5 @@
 export { buildLibrary } from './buildLibrary.js';
+export { entryDetail } from './entryDetail.js';
 export { findEntry, isPublicKind } from './findEntry.js';
 export { reviewLinkNames } from './reviewLinkNames.js';
 export { FEED_LIMIT, renderFeed } from './renderFeed.js';
@@ -21,6 +22,7 @@ export {
   aboutPath,
   assetPath,
   collagePath,
+  commentsPath,
   entryPath,
   feedPath,
   homePath,
