@@ -72,7 +72,7 @@ test('follows a public profile and opens its grouped activity from Community', a
 
   const newName = `Nombre nuevo ${info.project.name} ${info.retry + 1}`;
   await page.goto('/settings');
-  await page.getByLabel('Nombre', { exact: true }).fill(newName);
+  await page.locator('[data-test="name"]').getByLabel('Nombre').fill(newName);
   await page.getByRole('button', { name: 'Guardar nombre' }).click();
   await expect(page.getByText('Nombre guardado.')).toBeVisible();
   await page.goto(`/people/${PUBLIC_HANDLE}/movies/${id}`);

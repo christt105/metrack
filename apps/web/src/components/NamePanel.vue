@@ -68,6 +68,7 @@ async function save(): Promise<void> {
 form {
   display: grid;
   gap: 10px;
+  margin-bottom: 12px;
 }
 
 label {
