@@ -1,6 +1,7 @@
 import { R2PreviewImages } from '../site/R2PreviewImages.js';
 import { registerPreviewConnectorRoutes } from '../site/registerPreviewConnectorRoutes.js';
 import type { Hono } from 'hono';
+import { CommunityEntryService } from '../community/CommunityEntryService.js';
 import { CommunityService } from '../community/CommunityService.js';
 import { AccountExporter } from '../account/AccountExporter.js';
 import { WatchlistService } from '../alerts/WatchlistService.js';
@@ -119,6 +120,13 @@ export function createWorkerApp(
     },
     contentVersions,
     community: new CommunityService(repositories.community, now),
+    communityEntries: new CommunityEntryService(
+      repositories.entryThreads,
+      siteSources,
+      repositories.profiles,
+      scope,
+      now,
+    ),
     wrapped: new WrappedService(
       siteSources,
       scope,

@@ -1,4 +1,4 @@
-import type { PerViewingMedium } from '@metrack/domain';
+import type { PerViewingMedium, ReactionEmoji } from '@metrack/domain';
 import type { ThemeType } from '../themeType.js';
 import type { WrappedMessages } from './WrappedMessages.js';
 
@@ -73,6 +73,12 @@ export interface SiteMessages {
     baseGame: string;
     synopsis: string;
     banner: string;
+  };
+  comments: {
+    title: string;
+    edited: string;
+    write: string;
+    reactions: Record<ReactionEmoji, string>;
   };
   feed: {
     title: (handle: string) => string;

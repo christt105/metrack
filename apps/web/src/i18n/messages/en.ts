@@ -849,13 +849,6 @@ export const en = {
     description: 'Description',
     about: 'About page',
     aboutHint: 'Markdown. The "About" page and its menu entry appear only while this has text.',
-    comments: 'Comments (giscus)',
-    commentsHint:
-      'Comments appear on item pages only when all four values are set. Get them from giscus.app for a public repository with Discussions enabled.',
-    giscusRepo: 'Repository (owner/name)',
-    giscusRepoId: 'Repository id',
-    giscusCategory: 'Category',
-    giscusCategoryId: 'Category id',
     save: 'Save',
     saved: 'Saved.',
     open: 'Open the page',
@@ -867,8 +860,6 @@ export const en = {
       handle_required: 'Choose a handle before turning the page on.',
       invalid_public_page: 'One of the texts is too long.',
       invalid_avatar: 'Choose an image you uploaded or one of a title.',
-      invalid_giscus:
-        'Comments need the repository as owner/name and the repository id, category and category id.',
     } as Record<string, string>,
   },
   avatarPicker: {

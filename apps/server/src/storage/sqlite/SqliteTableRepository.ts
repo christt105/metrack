@@ -1,5 +1,6 @@
 import type { ActivityRecording } from '../../community/ActivityRecording.js';
 import { activityWrites } from '../mapping/activityWrites.js';
+import { entryFeedbackDeletes } from '../mapping/entryThreadSql.js';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
@@ -226,6 +227,7 @@ export class SqliteTableRepository<T extends { id: number }> implements MediaEnt
       this.db
         .prepare('DELETE FROM activity WHERE user_id = ? AND collection = ? AND item_id = ?')
         .run(userId, this.table, id);
+      for (const sql of entryFeedbackDeletes(this.table)) this.db.prepare(sql).run(userId, id);
       for (const sql of this.spec.relatedDeletes) this.db.prepare(sql).run(userId, id);
       const left = this.db
         .prepare(`SELECT 1 FROM ${this.entryTable} WHERE ${this.key} = ? LIMIT 1`)

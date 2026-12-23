@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AvatarService } from '../src/avatars/AvatarService.js';
 import { APP_CONTENT_SECURITY_POLICY } from '../src/api/appContentSecurityPolicy.js';
-import { PUBLIC_CONTENT_SECURITY_POLICY } from '../src/api/publicContentSecurityPolicy.js';
 import type { User } from '@metrack/domain';
 import type { Authenticator } from '../src/auth/Authenticator.js';
 import { WebpValidatingEncoder } from '../src/images/WebpValidatingEncoder.js';
@@ -168,12 +167,12 @@ describe('the avatar candidates route', () => {
 
 describe('where a provider avatar is drawn', () => {
   it.each(['artworks.thetvdb.com', 'images.igdb.com', 'steamgriddb.com'])(
-    'is allowed by the app and public content security policies: %s',
+    'is allowed by the content security policy of the app and the public pages: %s',
     (host) => {
-      for (const policy of [APP_CONTENT_SECURITY_POLICY, PUBLIC_CONTENT_SECURITY_POLICY]) {
-        const images = policy.split('; ').find((directive) => directive.startsWith('img-src'));
-        expect(images).toContain(host);
-      }
+      const images = APP_CONTENT_SECURITY_POLICY.split('; ').find((directive) =>
+        directive.startsWith('img-src'),
+      );
+      expect(images).toContain(host);
     },
   );
 

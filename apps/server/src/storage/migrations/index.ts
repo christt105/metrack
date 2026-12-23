@@ -56,6 +56,7 @@ import { nextPinnedMigration } from './0054-next-pinned.js';
 import { communityMigration } from './0055-community.js';
 import { activityRetentionMigration } from './0056-activity-retention.js';
 import { episodeWatchStateMigration } from './0057-episode-watch-state.js';
+import { commentsMigration } from './0058-comments.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -115,4 +116,5 @@ export const migrations: readonly Migration[] = [
   communityMigration,
   activityRetentionMigration,
   episodeWatchStateMigration,
+  commentsMigration,
 ];

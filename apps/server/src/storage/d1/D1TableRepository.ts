@@ -1,5 +1,6 @@
 import type { ActivityRecording } from '../../community/ActivityRecording.js';
 import { activityWrites } from '../mapping/activityWrites.js';
+import { entryFeedbackDeletes } from '../mapping/entryThreadSql.js';
 import type { UserScope } from '../../users/UserScope.js';
 import type { MediaEntityRepository } from '../repositories/MediaEntityRepository.js';
 import type { CatalogUpdateOptions } from '../repositories/CatalogUpdateOptions.js';
@@ -259,6 +260,7 @@ export class D1TableRepository<T extends { id: number }> implements MediaEntityR
         'DELETE FROM activity WHERE user_id = ? AND collection = ? AND item_id = ?',
         [userId, this.table, id],
       ),
+      ...entryFeedbackDeletes(this.table).map((sql) => statement(this.db, sql, [userId, id])),
       ...this.spec.relatedDeletes.map((sql) => statement(this.db, sql, [userId, id])),
       statement(
         this.db,

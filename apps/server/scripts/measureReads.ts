@@ -1,4 +1,4 @@
-import { communityDay } from '@metrack/domain';
+import { COLLECTION_OF_MEDIA_TYPE, communityDay } from '@metrack/domain';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -25,6 +25,7 @@ const DEFAULT_PROFILE: Record<string, number> = {
   'public index.json': 5,
   'public feed.xml': 10,
   'public image': 600,
+  'public comments': 40,
   'owner GET /api/media': 30,
   'owner GET media status': 5,
   'owner GET media recent': 5,
@@ -36,6 +37,11 @@ const DEFAULT_PROFILE: Record<string, number> = {
   'owner GET /api/account': 5,
   'owner GET /api/settings': 10,
   'GET /api/community/feed': 10,
+  'GET community movie': 10,
+  'GET community series': 3,
+  'GET community season': 5,
+  'POST community comment': 3,
+  'PUT community reaction': 5,
   'owner PATCH title': 15,
 };
 
@@ -105,7 +111,7 @@ function statements(file: string): string[] {
 
 interface Probe {
   name: string;
-  method: 'GET' | 'PATCH';
+  method: 'GET' | 'PATCH' | 'POST' | 'PUT';
   path: string;
   owner: boolean;
   session?: boolean;
@@ -232,6 +238,35 @@ async function main(): Promise<void> {
         .bind(feedDay),
     ]);
 
+    const commented = [
+      ['movie', 1001],
+      ['series', seriesId],
+      ['season', seasonId],
+    ] as const;
+    await raw.batch([
+      raw.prepare(
+        `INSERT INTO comment (owner_id, collection, item_id, author_id, body, created_at)
+          SELECT user_id, 'movie', movie_id, 100 + movie_id % 10, 'Elsewhere', '2026-01-01T00:00:00.000Z'
+          FROM movie_entry WHERE movie_id <> 1001`,
+      ),
+      ...commented.flatMap(([collection, itemId]) => [
+        raw
+          .prepare(
+            `INSERT INTO comment (owner_id, collection, item_id, author_id, body, created_at)
+            SELECT ?, ?, ?, a.id, 'Comment ' || b.id, '2026-02-01T00:00:00.000Z'
+            FROM user a JOIN user b ON b.id IN (100, 101) WHERE a.id BETWEEN 100 AND 109`,
+          )
+          .bind(USER_ID, collection, itemId),
+        raw
+          .prepare(
+            `INSERT INTO reaction (owner_id, collection, item_id, author_id, emoji, created_at)
+            SELECT ?, ?, ?, id, CASE WHEN id % 2 THEN 'heart' ELSE 'clap' END, '2026-02-01T00:00:00.000Z'
+            FROM user WHERE id BETWEEN 100 AND 109`,
+          )
+          .bind(USER_ID, collection, itemId),
+      ]),
+    ]);
+
     const meter: Counters = { read: 0, written: 0, queries: 0 };
     const app = createWorkerApp({
       DB: meterOf(raw, meter),
@@ -270,6 +305,35 @@ async function main(): Promise<void> {
       { name: 'public index.json', method: 'GET', path: '/u/bulk/index.json', owner: false },
       { name: 'public feed.xml', method: 'GET', path: '/u/bulk/feed.xml', owner: false },
       { name: 'public image', method: 'GET', path: `/u/bulk/images/${hash}`, owner: false },
+      {
+        name: 'public comments',
+        method: 'GET',
+        path: '/api/public/comments/bulk/movie/1001',
+        owner: false,
+      },
+      ...commented.map(([collection, id]): Probe => ({
+        name: `GET community ${collection}`,
+        method: 'GET',
+        path: `/api/community/users/bulk/${COLLECTION_OF_MEDIA_TYPE[collection]}/${id}`,
+        owner: true,
+        session: true,
+      })),
+      {
+        name: 'POST community comment',
+        method: 'POST',
+        path: '/api/community/users/bulk/movies/1003/comments',
+        owner: true,
+        session: true,
+        body: { body: 'Measured' },
+      },
+      {
+        name: 'PUT community reaction',
+        method: 'PUT',
+        path: '/api/community/users/bulk/movies/1003/reaction',
+        owner: true,
+        session: true,
+        body: { emoji: 'fire' },
+      },
       {
         name: 'GET /api/community/feed',
         method: 'GET',

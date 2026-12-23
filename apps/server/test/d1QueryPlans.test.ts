@@ -63,7 +63,6 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     intro: null,
     description: null,
     about: null,
-    giscus: null,
   };
   await owner.profiles.save(created.id, page);
   await owner.profiles.get(created.id);
@@ -100,6 +99,34 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     }
   }
   await owner.community.prune('2026-01-01');
+  for (const collection of ['movie', 'season', 'videogame', 'book', 'series'] as const) {
+    const entry = { handle: 'third', collection, itemId: 1 };
+    await owner.entryThreads.thread(1, entry);
+    await owner.entryThreads.isVisible(entry);
+    await owner.entryThreads.addComment(1, entry, 'Hi', 'b', 'a');
+    await owner.entryThreads.setReaction(1, entry, 'heart', 'now');
+    await owner.entryThreads.clearReaction(1, entry);
+    const stored = {
+      authorId: 1,
+      ownerId: created.id,
+      collection,
+      itemId: 1,
+      comment: {
+        id: 1,
+        author: { name: 'Owner', handle: null, avatar: null },
+        body: 'Hi',
+        createdAt: 'b',
+        editedAt: null,
+        own: true,
+        removable: true,
+      },
+    };
+    await owner.entryThreads.editComment(stored, 'Hello', 'c');
+    await owner.entryThreads.deleteComment(1, stored);
+  }
+  await owner.entryThreads.comment(1, 1);
+  await owner.entryThreads.commentsBy(1);
+  await owner.entryThreads.reactionsBy(1);
   await owner.sessions.create({ id: 's', userId: 1, createdAt: 'a', expiresAt: 'b' });
   await owner.sessions.get('s');
   await owner.sessions.deleteExpired('c');
@@ -516,6 +543,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT u\.id, u\.name, u\.handle, settings\.public_avatar AS avatar, .* ORDER BY u\.name COLLATE NOCASE, u\.id$/,
     scan: /^SCAN u USING INDEX user_handle$/,
     why: 'the community people list walks the handle index for profiles that can be shown',
+  },
+  {
+    sql: /^WITH target AS MATERIALIZED/,
+    scan: /^SCAN (target|\(subquery-1\))$/,
+    why: 'the comments of an entry start from its one owner row and at most six reaction counts, not from a table',
   },
   { sql: /^SELECT \* FROM user ORDER BY id$/, scan: /^SCAN user/, why: 'admin account list' },
   {

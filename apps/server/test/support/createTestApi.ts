@@ -1,3 +1,5 @@
+import { CommunityEntryService } from '../../src/community/CommunityEntryService.js';
+import { SqliteEntryThreadRepository } from '../../src/storage/sqlite/SqliteEntryThreadRepository.js';
 import { CommunityService } from '../../src/community/CommunityService.js';
 import { SqliteActivityRepository } from '../../src/storage/sqlite/SqliteActivityRepository.js';
 import { mkdtempSync } from 'node:fs';
@@ -197,6 +199,18 @@ export async function createTestApi(
   const tokens = new ApiTokenService(new SqliteApiTokenRepository(db), users);
   const clock = { now: NOW };
   const community = new SqliteActivityRepository(db);
+  const entryThreads = new SqliteEntryThreadRepository(db);
+  const siteSources = {
+    movies,
+    series,
+    seasons,
+    videogames,
+    books,
+    seasonEpisodes,
+    episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
+    steamLibrary: new SqliteSteamLibraryRepository(db),
+    timeEntries: new SqliteTimeEntryRepository(db, scope),
+  };
   const deletion = new AccountDeletionService(
     new SqliteAccountRepository(db),
     users,
@@ -219,11 +233,19 @@ export async function createTestApi(
     ...(options.contentVersions ? { contentVersions: options.contentVersions } : {}),
     watch: { watchlist: new WatchlistService(edit.editor, movies, series, seasons), alerts },
     community: new CommunityService(community, () => clock.now),
+    communityEntries: new CommunityEntryService(
+      entryThreads,
+      siteSources,
+      profiles,
+      scope,
+      () => clock.now,
+    ),
     account: {
       serverZip: true,
       exporter: new AccountExporter(
         {
           community,
+          entryThreads,
           users,
           settings,
           profiles,
@@ -253,17 +275,7 @@ export async function createTestApi(
     settings: { users, settings, profiles },
     site: {
       profiles,
-      sources: {
-        movies,
-        series,
-        seasons,
-        videogames,
-        books,
-        seasonEpisodes,
-        episodeWatches: new SqliteEpisodeWatchRepository(db, scope),
-        steamLibrary: new SqliteSteamLibraryRepository(db),
-        timeEntries: new SqliteTimeEntryRepository(db, scope),
-      },
+      sources: siteSources,
       publicUrl: options.publicUrl ?? null,
       trustForwardedHeaders: options.trustForwardedHeaders ?? true,
       contactEmail: 'privacy@example.test',

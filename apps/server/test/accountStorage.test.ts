@@ -99,7 +99,6 @@ describe.each(backends)('$name: accounts and settings', (backend) => {
       intro: 'Hi',
       description: null,
       about: null,
-      giscus: { repo: 'a/b', repoId: 'R', category: 'C', categoryId: 'CI' },
     };
     await repos.profiles.save(1, page);
     expect(await repos.profiles.get(1)).toEqual({ ...page, handle: 'owner' });
@@ -112,8 +111,8 @@ describe.each(backends)('$name: accounts and settings', (backend) => {
     await expect(repos.profiles.save(2, { ...page, handle: 'owner' })).rejects.toBeInstanceOf(
       HandleTakenError,
     );
-    await repos.profiles.save(1, { ...page, enabled: false, giscus: null });
-    expect(await repos.profiles.get(1)).toMatchObject({ enabled: false, giscus: null });
+    await repos.profiles.save(1, { ...page, enabled: false });
+    expect(await repos.profiles.get(1)).toMatchObject({ enabled: false });
   });
 
   it('stores sessions and drops the expired ones', async () => {
@@ -299,7 +298,6 @@ describe.each(backends)('$name: hand-added catalog rows and images', (backend) =
       intro: null,
       description: null,
       about: null,
-      giscus: null,
     };
     await repos.profiles.save(1, page);
     expect(await repos.images.orphans()).toEqual(['bb']);
@@ -319,7 +317,6 @@ describe.each(backends)('$name: hand-added catalog rows and images', (backend) =
       intro: null,
       description: null,
       about: null,
-      giscus: null,
     };
     await repos.profiles.save(1, page);
     expect(await repos.images.orphans()).toEqual(['bb']);
@@ -339,7 +336,6 @@ describe.each(backends)('$name: hand-added catalog rows and images', (backend) =
       intro: null,
       description: null,
       about: `![me](${imageRef('aa')})`,
-      giscus: null,
     });
     expect(await repos.images.orphans()).toEqual([]);
   });

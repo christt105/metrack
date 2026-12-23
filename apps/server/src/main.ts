@@ -13,6 +13,7 @@ import { seedOwnerSettings } from './users/seedOwnerSettings.js';
 import { UserJobContext } from './users/UserJobContext.js';
 import { pruneCommunityActivity } from './community/pruneCommunityActivity.js';
 import { createCommunityActivityBackfill } from './community/createCommunityActivityBackfill.js';
+import { CommunityEntryService } from './community/CommunityEntryService.js';
 import { CommunityService } from './community/CommunityService.js';
 import { createEditServices } from './api/createEditServices.js';
 import { IgdbAvatarProvider } from './avatars/IgdbAvatarProvider.js';
@@ -419,6 +420,12 @@ const app = buildApp({
   connector,
   contentVersions,
   community: new CommunityService(repositories.community),
+  communityEntries: new CommunityEntryService(
+    repositories.entryThreads,
+    siteSources,
+    repositories.profiles,
+    scope,
+  ),
   account: {
     exporter: new AccountExporter({ ...repositories, images: imageStore }),
     serverZip: true,

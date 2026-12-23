@@ -1,8 +1,8 @@
 import type { CommunityService } from '../community/CommunityService.js';
 import { isIsoDate } from '../media/isIsoDate.js';
-import { matchesEtag } from '../site/matchesEtag.js';
 import { ApiError } from './ApiError.js';
 import type { ApiRoutes } from './ApiRoutes.js';
+import { etagResponse } from './etagResponse.js';
 import { requireUser } from './requireUser.js';
 import { idParams } from './schemas/mediaSchemas.js';
 
@@ -16,19 +16,6 @@ function checkedDay(from: string | undefined): string | undefined {
   if (from !== undefined && !isIsoDate(from))
     throw ApiError.badRequest('invalid_date', 'Invalid from date');
   return from;
-}
-
-async function feedResponse(data: unknown, requestHeaders: Headers): Promise<Response> {
-  const body = JSON.stringify(data);
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
-  const tag = `"${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}"`;
-  const headers = {
-    ETag: `W/${tag}`,
-    'Content-Type': 'application/json',
-  };
-  return matchesEtag(requestHeaders.get('if-none-match'), tag)
-    ? new Response(null, { status: 304, headers })
-    : new Response(body, { headers });
 }
 
 export function registerCommunityRoutes(routes: ApiRoutes, service: CommunityService): void {
@@ -48,7 +35,7 @@ export function registerCommunityRoutes(routes: ApiRoutes, service: CommunitySer
     '/api/community/feed',
     { schema: { querystring: fromQuery } },
     async (request) =>
-      feedResponse(
+      etagResponse(
         await service.feed(requireUser(request.user).id, checkedDay(request.query.from)),
         request.headers,
       ),
@@ -57,7 +44,7 @@ export function registerCommunityRoutes(routes: ApiRoutes, service: CommunitySer
     '/api/community/users/:handle',
     { schema: { querystring: fromQuery } },
     async (request) =>
-      feedResponse(
+      etagResponse(
         await service.profile(
           requireUser(request.user).id,
           request.params.handle,

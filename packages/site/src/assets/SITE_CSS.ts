@@ -1116,18 +1116,60 @@ select {
   }
 }
 
-.comments {
-  min-height: 150px;
+.comments[hidden],
+.comments [hidden] {
+  display: none;
 }
 
-.giscus,
-.giscus-frame {
-  width: 100%;
+.comments .reactions,
+.comment-list {
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  list-style: none;
 }
 
-.giscus-frame {
-  border: none;
-  color-scheme: normal;
+.comment-list {
+  display: grid;
+  gap: var(--s-5);
+  max-width: 70ch;
+}
+
+.comment {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: var(--s-3);
+}
+
+.comment-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+  background: var(--surface-high);
+}
+
+.comment-text p {
+  margin: 0;
+}
+
+.comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-2);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.comment-author {
+  color: var(--on-surface);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.comment-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* Prose */

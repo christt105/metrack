@@ -25,10 +25,6 @@ const avatar = ref(props.page.avatar);
 const intro = ref(props.page.intro ?? '');
 const description = ref(props.page.description ?? '');
 const about = ref(props.page.about ?? '');
-const repo = ref(props.page.giscus?.repo ?? '');
-const repoId = ref(props.page.giscus?.repoId ?? '');
-const category = ref(props.page.giscus?.category ?? '');
-const categoryId = ref(props.page.giscus?.categoryId ?? '');
 const busy = ref(false);
 const picking = ref(false);
 const saved = ref(false);
@@ -43,10 +39,6 @@ watch(
     intro.value = page.intro ?? '';
     description.value = page.description ?? '';
     about.value = page.about ?? '';
-    repo.value = page.giscus?.repo ?? '';
-    repoId.value = page.giscus?.repoId ?? '';
-    category.value = page.giscus?.category ?? '';
-    categoryId.value = page.giscus?.categoryId ?? '';
   },
 );
 
@@ -79,7 +71,6 @@ async function save(): Promise<void> {
   busy.value = true;
   saved.value = false;
   error.value = null;
-  const giscusValues = [repo, repoId, category, categoryId].map((value) => value.value.trim());
   try {
     const page = await api.settings.updatePublicPage({
       handle: handle.value.trim(),
@@ -88,14 +79,6 @@ async function save(): Promise<void> {
       intro: intro.value.trim(),
       description: description.value.trim(),
       about: about.value.trim(),
-      giscus: giscusValues.every((value) => value === '')
-        ? null
-        : {
-            repo: giscusValues[0] as string,
-            repoId: giscusValues[1] as string,
-            category: giscusValues[2] as string,
-            categoryId: giscusValues[3] as string,
-          },
     });
     saved.value = true;
     emit('saved', page);
@@ -157,26 +140,6 @@ async function save(): Promise<void> {
         <textarea v-model="about" name="about" rows="8" :maxlength="PUBLIC_PAGE_LIMITS.about" />
         <span class="muted hint">{{ messages.publicPage.aboutHint }}</span>
       </label>
-      <fieldset>
-        <legend class="muted">{{ messages.publicPage.comments }}</legend>
-        <span class="muted hint">{{ messages.publicPage.commentsHint }}</span>
-        <label>
-          <span class="muted">{{ messages.publicPage.giscusRepo }}</span>
-          <input v-model="repo" type="text" name="giscus-repo" autocomplete="off" />
-        </label>
-        <label>
-          <span class="muted">{{ messages.publicPage.giscusRepoId }}</span>
-          <input v-model="repoId" type="text" name="giscus-repo-id" autocomplete="off" />
-        </label>
-        <label>
-          <span class="muted">{{ messages.publicPage.giscusCategory }}</span>
-          <input v-model="category" type="text" name="giscus-category" autocomplete="off" />
-        </label>
-        <label>
-          <span class="muted">{{ messages.publicPage.giscusCategoryId }}</span>
-          <input v-model="categoryId" type="text" name="giscus-category-id" autocomplete="off" />
-        </label>
-      </fieldset>
       <button type="submit" :disabled="busy">{{ messages.publicPage.save }}</button>
     </form>
     <p v-if="saved" class="notice success" role="status">{{ messages.publicPage.saved }}</p>
@@ -235,13 +198,6 @@ async function save(): Promise<void> {
   flex-direction: column;
   gap: 4px;
   font-size: 0.8rem;
-}
-
-.public-page fieldset {
-  display: grid;
-  gap: 8px;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
-  border-radius: 6px;
 }
 
 .hint {
