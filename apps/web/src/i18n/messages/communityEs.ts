@@ -14,6 +14,42 @@ export const communityEs: typeof communityEn = {
   older: 'Cargar actividad anterior',
   today: 'Hoy',
   yesterday: 'Ayer',
+  watchingNow: 'Viendo ahora',
+  friends: 'Amigos',
+  progress: {
+    watching: (episode) => `va por el ${episode}`,
+    started: (season) => `ha empezado la temporada ${season}`,
+    rewatching: (episode) => `la está viendo otra vez, va por el ${episode}`,
+    startedAgain: (season) => `ha vuelto a empezar la temporada ${season}`,
+    caughtUp: 'está al día',
+    finished: 'la ha visto entera',
+    paused: (episode) => `la tiene en pausa${episode ? ` en el ${episode}` : ''}`,
+    dropped: (episode) => `la dejó${episode ? ` en el ${episode}` : ''}`,
+  },
+  titleStatus: (kind, status) =>
+    ({
+      movie: {
+        planned: 'la tiene pendiente',
+        in_progress: 'la está viendo',
+        paused: 'la tiene en pausa',
+        dropped: 'la dejó',
+        completed: 'la vio',
+      },
+      videogame: {
+        planned: 'lo tiene pendiente',
+        in_progress: 'lo está jugando',
+        paused: 'lo tiene en pausa',
+        dropped: 'lo dejó',
+        completed: 'lo terminó',
+      },
+      book: {
+        planned: 'lo tiene pendiente',
+        in_progress: 'lo está leyendo',
+        paused: 'lo tiene en pausa',
+        dropped: 'lo dejó',
+        completed: 'lo leyó',
+      },
+    })[kind][status],
   entry: {
     review: 'Reseña',
     related: { seasons: 'Temporadas', series: 'Serie', dlcs: 'DLC', baseGame: 'Juego base' },

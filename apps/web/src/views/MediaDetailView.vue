@@ -25,6 +25,7 @@ import ReviewPanel from '../components/ReviewPanel.vue';
 import SeasonEpisodes from '../components/SeasonEpisodes.vue';
 import SeasonOwnHistory from '../components/SeasonOwnHistory.vue';
 import SteamAchievements from '../components/SteamAchievements.vue';
+import TitleFriends from '../components/TitleFriends.vue';
 import TimeSpentSection from '../components/TimeSpentSection.vue';
 import SkipFiller from '../components/SkipFiller.vue';
 import RestartSeries from '../components/RestartSeries.vue';
@@ -256,6 +257,8 @@ watch(
         <ReviewPanel :collection="collection" :detail="detail" @saved="onSaved" />
       </template>
     </DetailHero>
+
+    <TitleFriends :id="id" :key="`${collection}-${id}`" :collection="collection" />
 
     <TimeSpentSection
       v-if="timeCollection"
