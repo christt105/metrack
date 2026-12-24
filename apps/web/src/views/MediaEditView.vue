@@ -8,6 +8,7 @@ import AppIcon from '../components/AppIcon.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import FieldInput from '../components/FieldInput.vue';
 import FieldRow from '../components/FieldRow.vue';
+import FinishDateDialog from '../components/FinishDateDialog.vue';
 import ReviewEditor from '../components/ReviewEditor.vue';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
@@ -18,10 +19,13 @@ import type { FieldSchema, FieldSection } from '../logic/FieldSchema';
 import { fieldSchemas, isTracked } from '../logic/fieldSchemas';
 import { buildPatch, DraftError, toDraft } from '../logic/formDraft';
 import type { Draft } from '../logic/formDraft';
+import { needsFinishDate } from '../logic/needsFinishDate';
 import { openableLink } from '../logic/openableLink';
+import { proposedFinishDate } from '../logic/proposedFinishDate';
 import { reviewDraftKey } from '../logic/review/reviewDraftKey';
 import { saveForAll } from '../logic/saveForAll';
 import { statusOptions } from '../logic/statusOptions';
+import { todayIso } from '../logic/todayIso';
 
 const messages = useMessages();
 const props = defineProps<{ collection: Collection; id: number }>();
@@ -42,6 +46,7 @@ const invalid = ref<{ key: string; reason: string } | null>(null);
 const leaving = ref(false);
 const datesDerived = ref(false);
 const uploading = ref(false);
+const undatedPatch = ref<Record<string, unknown> | null>(null);
 let ticket = 0;
 
 const schemas = computed(() => fieldSchemas[props.collection]);
@@ -159,6 +164,7 @@ async function load(): Promise<void> {
     detail.value = result;
     error.value = null;
     datesDerived.value = false;
+    undatedPatch.value = null;
     reset(result);
     void focusRequested();
     if (props.collection === 'seasons') {
@@ -200,6 +206,29 @@ async function save(): Promise<void> {
   if (tracked.value && status.value !== currentStatus.value) patch.status = status.value;
   if ('pendingReview' in current && pendingReview.value !== current.pendingReview)
     patch.pendingReview = pendingReview.value;
+  if (
+    'finishedAt' in current &&
+    needsFinishDate(current, patch.status) &&
+    !('finishedAt' in patch)
+  ) {
+    undatedPatch.value = patch;
+    return;
+  }
+  await commit(patch);
+}
+
+const startedAtOf = (patch: Record<string, unknown>): string | null =>
+  ('startedAt' in patch
+    ? patch.startedAt
+    : (detail.value as { startedAt?: string | null }).startedAt) as string | null;
+
+async function onFinishDate(finishedAt: string | null): Promise<void> {
+  const patch = undatedPatch.value;
+  undatedPatch.value = null;
+  if (patch) await commit({ ...patch, finishedAt });
+}
+
+async function commit(patch: Record<string, unknown>): Promise<void> {
   saving.value = true;
   let patched = false;
   try {
@@ -340,6 +369,13 @@ watch(() => [props.collection, props.id], load, { immediate: true });
       </template>
       <ErrorNotice :error="error" :collection="collection" />
     </form>
+    <FinishDateDialog
+      v-if="undatedPatch"
+      :proposal="proposedFinishDate(collection, detail, todayIso())"
+      :started-at="startedAtOf(undatedPatch)"
+      @confirm="onFinishDate"
+      @cancel="undatedPatch = null"
+    />
     <div class="bar" role="region" :aria-label="messages.edit.barLabel">
       <div class="bar__inner">
         <span class="bar__count" role="status" :class="{ active: dirty }">{{ summary }}</span>

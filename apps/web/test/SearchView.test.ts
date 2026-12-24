@@ -147,7 +147,49 @@ describe('SearchView', () => {
       return mounted;
     }
 
-    it('adds a movie as watched today with one tap and stays on the page', async () => {
+    async function answer(selector: string): Promise<void> {
+      document.querySelector<HTMLButtonElement>(`.finish-dialog ${selector}`)!.click();
+      await flushPromises();
+    }
+
+    async function complete(card: { find: (s: string) => { trigger: (e: string) => unknown } }) {
+      await card.find('[data-test="add-completed"]').trigger('click');
+      await flushPromises();
+    }
+
+    const oneMovie = () => ({
+      library: {
+        search: vi.fn().mockResolvedValue({ results: [result('9', 'Heat')] }),
+        addTitle: vi.fn().mockResolvedValue({ type: 'movie', id: 12 }),
+      },
+    });
+
+    it('asks for the date before adding a completed title, and can leave it undated', async () => {
+      const api = oneMovie();
+      const { wrapper } = await searchFor(api);
+      await complete(wrapper);
+      expect(api.library.addTitle).not.toHaveBeenCalled();
+      await answer('[data-test="finish-undated"]');
+      expect(api.library.addTitle).toHaveBeenCalledWith({
+        type: 'movie',
+        externalId: '9',
+        status: 'completed',
+        finishedAt: null,
+      });
+      wrapper.unmount();
+    });
+
+    it('adds nothing when the question is cancelled', async () => {
+      const api = oneMovie();
+      const { wrapper } = await searchFor(api);
+      await complete(wrapper);
+      await answer('[data-test="finish-cancel"]');
+      expect(api.library.addTitle).not.toHaveBeenCalled();
+      expect(document.querySelector('.finish-dialog')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('adds a movie on the proposed day and stays on the page', async () => {
       const api = {
         library: {
           search: vi.fn().mockResolvedValue({ results: [result('9', 'Heat')] }),
@@ -155,8 +197,8 @@ describe('SearchView', () => {
         },
       };
       const { wrapper, router } = await searchFor(api);
-      await wrapper.find('[data-test="add-completed"]').trigger('click');
-      await flushPromises();
+      await complete(wrapper);
+      await answer('button[type="submit"]');
       expect(api.library.addTitle).toHaveBeenCalledTimes(1);
       expect(api.library.addTitle).toHaveBeenCalledWith({
         type: 'movie',
@@ -209,8 +251,8 @@ describe('SearchView', () => {
       };
       const { wrapper, router } = await searchFor(api);
       for (const card of wrapper.findAll('article')) {
-        await card.find('[data-test="add-completed"]').trigger('click');
-        await flushPromises();
+        await complete(card);
+        await answer('button[type="submit"]');
       }
       expect(api.library.addTitle).toHaveBeenCalledTimes(3);
       expect(wrapper.findAll('[data-test="added"]')).toHaveLength(3);

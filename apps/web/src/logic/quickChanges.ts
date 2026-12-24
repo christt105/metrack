@@ -26,9 +26,14 @@ function snapshot(current: QuickTracking): Record<string, unknown> {
   };
 }
 
-/** Moves to another status. */
-export function statusChange(current: QuickTracking, next: MediaStatus): QuickChange {
-  return { patch: { status: next }, undo: snapshot(current) };
+/** Moves to another status. `finishedAt` is the chosen finish date, or null to leave it undated. */
+export function statusChange(
+  current: QuickTracking,
+  next: MediaStatus,
+  finishedAt?: string | null,
+): QuickChange {
+  const date = finishedAt === undefined ? {} : { finishedAt };
+  return { patch: { status: next, ...date }, undo: snapshot(current) };
 }
 
 /** Sets the rating, or clears it with null. */

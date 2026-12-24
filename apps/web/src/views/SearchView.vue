@@ -5,6 +5,7 @@ import type { SearchResult, SearchScope, StartingStatus } from '@metrack/domain'
 import { ApiRequestError } from '../api/ApiRequestError';
 import { sessionKey } from '../auth/sessionKey';
 import ErrorNotice from '../components/ErrorNotice.vue';
+import FinishDateDialog from '../components/FinishDateDialog.vue';
 import ManualAddForm from '../components/ManualAddForm.vue';
 import SearchResultCard from '../components/SearchResultCard.vue';
 import { useApi } from '../composables/useApi';
@@ -23,6 +24,7 @@ const results = ref<SearchResult[] | null>(null);
 const searching = ref(false);
 const busy = ref<ReadonlySet<string>>(new Set());
 const added = ref<ReadonlySet<string>>(new Set());
+const completing = ref<SearchResult | null>(null);
 const error = ref<unknown>(null);
 const input = ref<HTMLInputElement | null>(null);
 
@@ -96,18 +98,32 @@ function mark(set: ReadonlySet<string>, key: string, on: boolean): ReadonlySet<s
   return next;
 }
 
-async function add(result: SearchResult, status: StartingStatus): Promise<void> {
+function choose(result: SearchResult, status: StartingStatus): void {
+  if (status === 'completed') completing.value = result;
+  else void add(result, status);
+}
+
+function onFinishDate(finishedAt: string | null): void {
+  const result = completing.value;
+  completing.value = null;
+  if (result) void add(result, 'completed', finishedAt);
+}
+
+async function add(
+  result: SearchResult,
+  status: StartingStatus,
+  finishedAt: string | null = null,
+): Promise<void> {
   const key = keyOf(result);
   busy.value = mark(busy.value, key, true);
   error.value = null;
-  const today = todayIso();
   try {
     const ref = await api.library.addTitle({
       type: result.type,
       externalId: result.externalId,
       status,
-      ...(status === 'in_progress' ? { startedAt: today } : {}),
-      ...(status === 'completed' ? { finishedAt: today } : {}),
+      ...(status === 'in_progress' ? { startedAt: todayIso() } : {}),
+      ...(status === 'completed' ? { finishedAt } : {}),
     });
     result.existingId = ref.id;
     added.value = mark(added.value, key, true);
@@ -198,9 +214,16 @@ onBeforeUnmount(() => {
         :result="result"
         :busy="busy.has(keyOf(result))"
         :added="added.has(keyOf(result))"
-        @add="(status) => add(result, status)"
+        @add="(status) => choose(result, status)"
       />
     </div>
+    <FinishDateDialog
+      v-if="completing"
+      :proposal="{ date: todayIso(), fromAchievements: false }"
+      :started-at="null"
+      @confirm="onFinishDate"
+      @cancel="completing = null"
+    />
     <ManualAddForm v-if="manualCollection" :key="manualCollection" :collection="manualCollection" />
   </section>
 </template>

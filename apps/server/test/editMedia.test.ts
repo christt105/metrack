@@ -210,6 +210,12 @@ describe('editing', () => {
     expect((await api.movies.get(id))?.status).toBe('completed');
   });
 
+  it('completes without a finish date when it is sent as null', async () => {
+    const id = await createMovie({ status: 'in_progress' });
+    const done = await patch(`/api/movies/${id}`, { status: 'completed', finishedAt: null });
+    expect(done.json()).toMatchObject({ status: 'completed', finishedAt: null, rewatches: [] });
+  });
+
   it('lets dates sent with a status win over the automatic ones', async () => {
     const id = await createMovie();
     const response = await patch(`/api/movies/${id}`, {

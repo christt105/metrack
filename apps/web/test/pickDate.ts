@@ -6,7 +6,7 @@ export async function pickDate(
   date: string,
 ): Promise<void> {
   await field.trigger('click');
-  const dialog = document.querySelector('dialog[open]');
+  const dialog = document.querySelector('.date-dialog[open]');
   if (!dialog) throw new Error('Calendar is closed');
   const findDay = () => dialog.querySelector<HTMLButtonElement>(`[data-date="${date}"]`);
   const month = date.slice(0, 7);

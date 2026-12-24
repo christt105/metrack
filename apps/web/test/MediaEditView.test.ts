@@ -286,6 +286,61 @@ describe('MediaEditView', () => {
     expect(gone.defaultPrevented).toBe(false);
   });
 
+  describe('completing without a finish date', () => {
+    const unfinished = {
+      ...movie,
+      status: 'in_progress',
+      finishedAt: null,
+    } as unknown as AnyDetail;
+
+    async function completeInForm(date?: string) {
+      const patch = vi.fn().mockResolvedValue(unfinished);
+      const { wrapper } = await open({
+        library: { getDetail: vi.fn().mockResolvedValue(unfinished), patch },
+      });
+      await wrapper.find('#field-status').setValue('completed');
+      if (date) await pickDate(wrapper.find('#field-finishedAt'), date);
+      await wrapper.find('#edit-form').trigger('submit');
+      await flushPromises();
+      return patch;
+    }
+
+    const press = async (selector: string) => {
+      document.querySelector<HTMLButtonElement>(`.finish-dialog ${selector}`)!.click();
+      await flushPromises();
+    };
+
+    it('asks for the date on save and sends the chosen answer', async () => {
+      const patch = await completeInForm();
+      expect(patch).not.toHaveBeenCalled();
+      await press('[data-test="finish-undated"]');
+      expect(patch).toHaveBeenCalledWith(
+        'movies',
+        4,
+        { status: 'completed', finishedAt: null },
+        {},
+      );
+    });
+
+    it('keeps the form unsaved when the question is cancelled', async () => {
+      const patch = await completeInForm();
+      await press('[data-test="finish-cancel"]');
+      expect(patch).not.toHaveBeenCalled();
+      expect(document.querySelector('.finish-dialog')).toBeNull();
+    });
+
+    it('does not ask when the form already has a date', async () => {
+      const patch = await completeInForm('2026-02-03');
+      expect(document.querySelector('.finish-dialog')).toBeNull();
+      expect(patch).toHaveBeenCalledWith(
+        'movies',
+        4,
+        { status: 'completed', finishedAt: '2026-02-03' },
+        {},
+      );
+    });
+  });
+
   describe('season dates', () => {
     const season = {
       id: 30,
