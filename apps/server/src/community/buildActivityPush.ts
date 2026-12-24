@@ -1,44 +1,46 @@
-import { communityEntryPath, type ActivityRow } from '@metrack/domain';
-import type { DueActivity } from '../storage/repositories/DueActivity.js';
+import { communityEntryPath } from '@metrack/domain';
+import type { ActivityNews } from './ActivityNews.js';
 import { COMMUNITY_PUSH_TEXTS } from './COMMUNITY_PUSH_TEXTS.js';
 import type { CommunityPush } from './CommunityPush.js';
-import { describeActivity, titleKeyOf } from './describeActivity.js';
-
-const MAX_NAMES = 2;
+import { describeActivity } from './describeActivity.js';
 
 /**
  * One notification for everything due: what the person did, or who has news when there are several people. It opens
  * the entry when it is about a single title, and the feed otherwise.
  */
-export function buildActivityPush({ language, rows }: DueActivity): CommunityPush {
+export function buildActivityPush({
+  language,
+  people,
+  personCount,
+  rows,
+  titleCount,
+}: ActivityNews): CommunityPush {
   const texts = COMMUNITY_PUSH_TEXTS[language];
-  const people = [...new Map(rows.map(({ person }) => [person.id, person])).values()];
-  const names = people.slice(0, MAX_NAMES).map(({ name }) => name);
-  if (people.length > MAX_NAMES) names.push(texts.morePeople(people.length - MAX_NAMES));
+  const names = people.map(({ name }) => name);
+  if (personCount > people.length) names.push(texts.morePeople(personCount - people.length));
   const title = texts.news(texts.list(names));
   const [person] = people;
-  if (person === undefined || people.length > 1) {
+  if (person === undefined || personCount > 1) {
     return {
       title,
       body: texts.severalPeople,
-      url: '/community',
-      tag: 'community',
-      image: null,
+      options: { url: '/community', tag: 'community' },
     };
   }
-  const [first] = rows;
-  const single = first && new Set(rows.map(titleKeyOf)).size === 1 ? first : undefined;
+  const single = titleCount === 1 ? rows[0] : undefined;
   return {
     title,
-    body: describeActivity(rows, texts),
-    url: single ? pathOf(single) : '/community',
-    tag: `community-${person.id}`,
-    image: single?.cover ?? null,
+    body: describeActivity(person.name, rows, titleCount, texts),
+    options: {
+      url: single
+        ? communityEntryPath(
+            person.handle,
+            single.seriesId === null ? single.collection : 'series',
+            single.seriesId ?? single.itemId,
+          )
+        : '/community',
+      tag: `community-${person.id}`,
+      ...(single?.cover ? { imageUrl: single.cover } : {}),
+    },
   };
-}
-
-function pathOf({ person, seriesId, collection, itemId }: ActivityRow): string {
-  return seriesId === null
-    ? communityEntryPath(person.handle, collection, itemId)
-    : communityEntryPath(person.handle, 'series', seriesId);
 }

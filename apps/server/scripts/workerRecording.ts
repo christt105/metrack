@@ -27,7 +27,14 @@ export function databaseOf(
       first: async () => ((await all()).results[0] ?? null) as never,
     };
   };
-  return { prepare: (sql: string) => statementOf(db?.prepare(sql)) } as unknown as D1Database;
+  return {
+    prepare: (sql: string) => statementOf(db?.prepare(sql)),
+    batch: async (statements: D1PreparedStatement[]) => {
+      const results: D1Result[] = [];
+      for (const statement of statements) results.push(await statement.all());
+      return results;
+    },
+  } as unknown as D1Database;
 }
 
 /** Sends requests through the Worker's own handler, which builds the app once and keeps it, as an isolate does. */

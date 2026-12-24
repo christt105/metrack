@@ -5,6 +5,7 @@ import { WebhookSecret } from '../api/WebhookSecret.js';
 import type { Config } from '../config/Config.js';
 import type { Logger } from '../notify/Logger.js';
 import { LogNotifier } from '../notify/LogNotifier.js';
+import type { VapidConfig } from '../push/VapidConfig.js';
 import { WebPushSender } from '../push/WebPushSender.js';
 import { TimerScheduler } from '../jobs/TimerScheduler.js';
 import type { SyncSources } from '../sync/SyncSources.js';
@@ -29,6 +30,7 @@ import { ConnectorQueue } from './ConnectorQueue.js';
 import { ConnectorReleaseAlerts } from './ConnectorReleaseAlerts.js';
 import { OperatorDeviceStore } from './OperatorDeviceStore.js';
 import { OperatorPushNotifier } from './OperatorPushNotifier.js';
+import { publicPushFetch } from './publicPushFetch.js';
 import { refreshOperatorDevices } from './refreshOperatorDevices.js';
 import { ConnectorStateStore } from './ConnectorStateStore.js';
 import { createConnectorApp } from './createConnectorApp.js';
@@ -40,7 +42,8 @@ import { UserSync } from './UserSync.js';
  * Starts the connector: the webhook endpoint, the queue of pending syncs and the periodic pass over every user.
  * Returns a function that stops the HTTP server and the alert timers; the timers do not keep the process alive.
  * `env` supplies the Cloudflare usage alert settings. Operator alerts go as Web Push straight from here to the owner's
- * devices, which the cloud lists and the connector caches; without `app.vapid` they are only logged.
+ * devices, which the cloud lists and the connector caches; without `app.vapid` they are only logged, and the community
+ * notifications are off.
  */
 export function runConnector(
   config: ConnectorConfig,
@@ -126,7 +129,7 @@ export function runConnector(
     if (config.cloudImageCleanup) logger.info('cloud image cleanup on: after each cloud backup');
     if (config.cloudImageVariants) logger.info('cloud image variants on: after each cloud backup');
   }
-  const alertScheduler = startReleaseAlerts(config, cloud, tmdb, logger);
+  const alertScheduler = startReleaseAlerts(config, cloud, tmdb, app.vapid, logger);
   const usageScheduler = createCloudflareUsageScheduler(
     env,
     app.vapid && notifier,
@@ -168,6 +171,7 @@ function startReleaseAlerts(
   config: ConnectorConfig,
   cloud: CloudClient,
   tmdb: TmdbClient | undefined,
+  vapid: VapidConfig | undefined,
   logger: Logger,
 ): ReleaseWatchScheduler | undefined {
   const alerts = config.releaseAlerts;
@@ -177,14 +181,16 @@ function startReleaseAlerts(
     return undefined;
   }
   const releases = new ConnectorReleaseAlerts(cloud, new TmdbReleaseSource(tmdb), alerts, logger);
-  const community = new CommunityPushLoop(cloud, logger);
+  const community =
+    vapid &&
+    new CommunityPushLoop(cloud, new WebPushSender(vapid, logger, publicPushFetch()), logger);
   const scheduler = new ReleaseWatchScheduler(
     {
       tick: async () => {
         try {
           await releases.tick();
         } finally {
-          await community.tick();
+          await community?.tick();
         }
       },
     },
@@ -192,7 +198,12 @@ function startReleaseAlerts(
   );
   scheduler.start(alerts.tickMs);
   logger.info(
-    `release alerts on: from ${alerts.notifyFromHour}:00 Madrid time, delivered through the cloud as Web Push, with the community notifications on the same tick`,
+    `release alerts on: from ${alerts.notifyFromHour}:00 Madrid time, delivered through the cloud as Web Push`,
+  );
+  logger.info(
+    community
+      ? 'community notifications on: sent from here on every release alerts tick'
+      : 'community notifications are off: the VAPID_* settings are not set',
   );
   return scheduler;
 }

@@ -12,7 +12,7 @@ describe('CommunityPushScheduler', () => {
     let release = () => {};
     let failing = false;
     const job = {
-      runCatchUp: async (limit: number) => {
+      run: async (_now: Date, limit: number) => {
         limits.push(limit);
         if (failing) throw new Error('disk full');
         await new Promise<void>((resolve) => (release = resolve));

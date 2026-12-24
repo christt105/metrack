@@ -12,6 +12,6 @@ export const ISOLATION_ADMIN_ONLY: Readonly<Record<string, unknown>> = {
   'POST /api/connector/maintenance/season-catalog-refresh': undefined,
   'POST /api/connector/maintenance/steam-achievements': undefined,
   'POST /api/connector/maintenance/steam-library': undefined,
-  'POST /api/connector/maintenance/community-push': undefined,
+  'POST /api/connector/maintenance/community-push': { claim: false, vapidPublicKey: 'k' },
   'POST /api/connector/maintenance/community-activity': { dryRun: true },
 };

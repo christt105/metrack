@@ -1,8 +1,8 @@
-import type { ActivityRow, Language } from '@metrack/domain';
+import type { Language } from '@metrack/domain';
 import { imageSrc } from '@metrack/site';
+import type { DueActivityRow } from '../repositories/DueActivityRow.js';
 import type { EntryTitle } from '../repositories/EntryTitle.js';
 import type { FeedbackItem } from '../repositories/FeedbackItem.js';
-import { activityFromRow } from './communityRows.js';
 import type { Row } from './Row.js';
 import { num, text } from './rowMapping.js';
 
@@ -36,9 +36,16 @@ export function entryTitleFromRow(row: Row, handle: string): EntryTitle {
   };
 }
 
-export function pushActivityFromRow(row: Row): ActivityRow {
+export function pushActivityFromRow(row: Row): DueActivityRow {
   return {
-    ...activityFromRow(row),
+    kind: row.kind as DueActivityRow['kind'],
+    collection: row.collection as DueActivityRow['collection'],
+    itemId: Number(row.item_id),
+    seriesId: num(row.series_id),
+    seasonNumber: num(row.season_number),
+    title: String(row.title),
     cover: imageSrc(text(row.cover), String(row.handle), 'cover'),
+    episodeCount: Number(row.episode_count),
+    episodes: JSON.parse(String(row.episodes)) as number[],
   };
 }

@@ -11,6 +11,8 @@ import { SessionService } from './auth/SessionService.js';
 import { AsyncUserScope } from './users/AsyncUserScope.js';
 import { seedOwnerSettings } from './users/seedOwnerSettings.js';
 import { UserJobContext } from './users/UserJobContext.js';
+import { CommunityNewsClaimer } from './community/CommunityNewsClaimer.js';
+import { CommunityPushDesk } from './community/CommunityPushDesk.js';
 import { CommunityPushJob } from './community/CommunityPushJob.js';
 import { CommunityPushScheduler } from './community/CommunityPushScheduler.js';
 import { pruneCommunityActivity } from './community/pruneCommunityActivity.js';
@@ -124,8 +126,11 @@ const reviewReminderScheduler = new ReviewReminderScheduler(
   new ReviewReminderJob(repositories.reviewReminders, reviewAlerts),
   logger,
 );
-const communityPush =
-  pushSender && new CommunityPushJob(repositories.communityPush, pushNotifierFor);
+const communityNews = new CommunityNewsClaimer(repositories.communityPush);
+const communityPush = pushSender && new CommunityPushJob(communityNews, pushNotifierFor);
+const communityPushDesk =
+  pushSender &&
+  new CommunityPushDesk(communityNews, repositories.pushSubscriptions, scope, pushSender.publicKey);
 const communityPushScheduler = communityPush && new CommunityPushScheduler(communityPush, logger);
 
 const imageStore = createImageStore(
@@ -391,7 +396,7 @@ const connector = new ConnectorService({
     ...(catalogRefresh ? { catalogRefresh } : {}),
     ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
     ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
-    ...(communityPush ? { communityPush } : {}),
+    ...(communityPushDesk ? { communityPush: communityPushDesk } : {}),
     communityActivity: createCommunityActivityBackfill(repositories, scope),
   },
   reviewAlerts,

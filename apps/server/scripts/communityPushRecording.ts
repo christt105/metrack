@@ -11,7 +11,6 @@ export const MEASURED_AT = '2026-12-21T12:00:00.000Z';
 export interface CommunityPushRecording {
   name: string;
   answers: string[];
-  pushes: number;
 }
 
 /** Everything a new process needs to replay the calls. */
@@ -35,7 +34,14 @@ export function communityPushIsolate(db: D1Database, vapid: VapidConfig): () => 
     app ??= createWorkerApp(env, now, createWorkerServices(env, now));
     const response = await app.request(
       'http://localhost/api/connector/maintenance/community-push',
-      { method: 'POST', headers: { authorization: `Bearer ${CONNECTOR_SECRET}` } },
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${CONNECTOR_SECRET}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ claim: true, vapidPublicKey: vapid.publicKey }),
+      },
     );
     const body = await response.text();
     if (response.status !== 200) throw new Error(`answered ${response.status}: ${body}`);

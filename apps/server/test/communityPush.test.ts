@@ -2,6 +2,8 @@ import type { ActivityCollection } from '@metrack/domain';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { AccountDeletionService } from '../src/account/AccountDeletionService.js';
 import { ActivityRecorder } from '../src/community/ActivityRecorder.js';
+import { buildCommunityPush } from '../src/community/buildCommunityPush.js';
+import { CommunityNewsClaimer } from '../src/community/CommunityNewsClaimer.js';
 import { CommunityPushJob } from '../src/community/CommunityPushJob.js';
 import { emptyMovie, emptySeason, emptySeries } from '../src/media/emptyEntities.js';
 import { SeasonEpisodesService } from '../src/seasons/SeasonEpisodesService.js';
@@ -9,6 +11,7 @@ import type { Repositories } from '../src/storage/repositories/Repositories.js';
 import { AsyncUserScope } from '../src/users/AsyncUserScope.js';
 import { NO_SETTINGS } from '../src/users/NO_SETTINGS.js';
 import { createBackends } from './support/backends.js';
+import { REFERENCE_ACTIVITY_SQL, referenceActivityPush } from './support/referenceActivityPush.js';
 import type { StorageHarness } from './support/StorageHarness.js';
 
 const MINUTE = 60_000;
@@ -29,6 +32,7 @@ describe.each(createBackends())('$name community notifications', { timeout: 30_0
   const scope = new AsyncUserScope();
   let db: StorageHarness;
   let repos: Repositories;
+  let claimer: CommunityNewsClaimer;
   let job: CommunityPushJob;
   let sent: Sent[];
   let clock: number;
@@ -152,17 +156,14 @@ describe.each(createBackends())('$name community notifications', { timeout: 30_0
     await publish(LUIS, 'luis');
     await publish(EVA, 'eva');
     await device(OWNER);
-    job = new CommunityPushJob(
-      repos.communityPush,
-      (to) => ({
-        deliver: async (title, body, options) => {
-          const { url, tag, imageUrl } = options ?? {};
-          sent.push({ to, title, body, url, tag, ...(imageUrl ? { imageUrl } : {}) });
-          return { devices: 1, delivered: 0 };
-        },
-      }),
-      now,
-    );
+    claimer = new CommunityNewsClaimer(repos.communityPush);
+    job = new CommunityPushJob(claimer, (to) => ({
+      deliver: async (title, body, options) => {
+        const { url, tag, imageUrl } = options ?? {};
+        sent.push({ to, title, body, url, tag, ...(imageUrl ? { imageUrl } : {}) });
+        return { devices: 1, delivered: 0 };
+      },
+    }));
   });
 
   afterAll(() => backend.dispose());
@@ -462,5 +463,238 @@ describe.each(createBackends())('$name community notifications', { timeout: 30_0
       1,
     );
     expect(await db.query('SELECT * FROM follow')).toEqual([]);
+  });
+
+  /** Both callers read what is due before either of them claims it. */
+  async function overlap(callers = 2) {
+    let waiting = callers;
+    let open = () => {};
+    const everyone = new Promise<void>((resolve) => (open = resolve));
+    const together = async <T>(due: T): Promise<T> => {
+      waiting -= 1;
+      if (waiting === 0) open();
+      await everyone;
+      return due;
+    };
+    const { communityPush } = repos;
+    const racing = new CommunityNewsClaimer({
+      nextFeedback: async (oldest) => {
+        const due = await communityPush.nextFeedback(oldest);
+        return due && together(due);
+      },
+      nextActivity: async (limits) => {
+        const due = await communityPush.nextActivity(limits);
+        return due && together(due);
+      },
+      title: (item) => communityPush.title(item),
+      claimFeedback: (due, time) => communityPush.claimFeedback(due, time),
+      claimActivity: (due, time) => communityPush.claimActivity(due, time),
+    });
+    return Promise.all(Array.from({ length: callers }, () => racing.claim(now())));
+  }
+
+  const lost = { claimed: null, more: true };
+
+  it('hands the same comments, reactions and activity to only one of two overlapping calls', async () => {
+    await device(ANA);
+    await follow(OWNER, ANA);
+    at(MINUTE);
+    const dune = await addMovie(OWNER, 'Dune');
+    await finishMovie(ANA, 'Heat');
+    await comment(ANA, 'owner', dune, 'First');
+    await run();
+    at(HOUR);
+    await comment(LUIS, 'owner', dune, 'Second');
+    await react(LUIS, 'owner', dune);
+
+    const feedback = await overlap();
+    expect(feedback.filter(({ claimed }) => claimed)).toMatchObject([
+      { claimed: { userId: OWNER, news: { comments: 1, reactions: 1, threads: 0 } }, more: true },
+    ]);
+    expect(feedback).toContainEqual(lost);
+
+    const thread = await overlap();
+    expect(thread.filter(({ claimed }) => claimed)).toMatchObject([
+      { claimed: { userId: ANA, news: { comments: 0, reactions: 0, threads: 1 } } },
+    ]);
+    expect(thread).toContainEqual(lost);
+
+    const activity = await overlap(3);
+    expect(activity.filter(({ claimed }) => claimed)).toMatchObject([
+      { claimed: { userId: OWNER, news: { kind: 'activity', personCount: 1 } } },
+    ]);
+    expect(activity.filter(({ claimed }) => !claimed)).toEqual([lost, lost]);
+    expect(await claimer.claim(now())).toEqual({ claimed: null, more: false });
+  });
+
+  it('hands over only the part of the comments that another call did not take', async () => {
+    const dune = await addMovie(OWNER, 'Dune');
+    await comment(ANA, 'owner', dune, 'One');
+    const { communityPush } = repos;
+    const early = (await communityPush.nextFeedback('2000'))!;
+    await comment(LUIS, 'owner', dune, 'Two');
+    const late = (await communityPush.nextFeedback('2000'))!;
+    expect((await communityPush.claimFeedback(early, iso())).map(({ body }) => body)).toEqual([
+      'One',
+    ]);
+    expect((await communityPush.claimFeedback(late, iso())).map(({ body }) => body)).toEqual([
+      'Two',
+    ]);
+    expect(await communityPush.claimFeedback(late, iso())).toEqual([]);
+  });
+
+  it('leaves the marks of the people alone when it loses the activity', async () => {
+    await follow(OWNER, ANA);
+    at(MINUTE);
+    await finishMovie(ANA, 'Heat');
+    at(HOUR);
+    const limits = { oldest: '2000', settled: iso(), personBefore: iso(), userBefore: iso() };
+    const due = (await repos.communityPush.nextActivity({ ...limits, today: '2999-01-01' }))!;
+    expect(await repos.communityPush.claimActivity(due, iso())).toBe(true);
+    const marks = await db.query('SELECT follower_id, followee_id, notified_at FROM follow');
+    expect(marks).toMatchObject([{ notified_at: iso() }]);
+    clock += MINUTE;
+    expect(await repos.communityPush.claimActivity(due, iso())).toBe(false);
+    expect(await db.query('SELECT follower_id, followee_id, notified_at FROM follow')).toEqual(
+      marks,
+    );
+  });
+
+  it('marks before it sends, so a notification that fails is never sent again', async () => {
+    await follow(OWNER, ANA);
+    at(MINUTE);
+    const dune = await addMovie(OWNER, 'Dune');
+    await finishMovie(ANA, 'Heat');
+    await comment(ANA, 'owner', dune);
+    at(HOUR);
+    const marked: unknown[] = [];
+    const dying = new CommunityPushJob(claimer, () => ({
+      deliver: async () => {
+        const [row] = await db.query(
+          `SELECT (SELECT notified_at FROM comment) AS comment, (SELECT notified_at FROM follow) AS follow`,
+        );
+        marked.push(row);
+        throw new Error('killed');
+      },
+    }));
+    await expect(dying.run(now(), 1)).rejects.toThrow('killed');
+    await expect(dying.run(now(), 1)).rejects.toThrow('killed');
+    expect(marked).toEqual([
+      { comment: iso(), follow: null },
+      { comment: iso(), follow: iso() },
+    ]);
+    expect(await run()).toEqual([]);
+  });
+
+  it('says the same about activity as the full rows would', async () => {
+    const people = [ANA, LUIS, EVA];
+    await repos.settings.save(OWNER, { ...NO_SETTINGS, language: 'en' });
+    for (const id of people) await follow(OWNER, id);
+    const titles = new Map<number, [ActivityCollection, number][]>();
+    for (const id of people) {
+      const owned: [ActivityCollection, number][] = [];
+      for (const name of ['A', 'B', 'C']) owned.push(['movie', await addMovie(id, name)]);
+      for (const name of ['S', 'T']) {
+        const { seriesId, seasonId } = await addSeason(id, name);
+        const second = await scope.run(id, () =>
+          repos.seasons.create({ ...emptySeason(), seriesId, number: 2, status: 'in_progress' }),
+        );
+        owned.push(['series', seriesId], ['season', seasonId], ['season', second.id]);
+      }
+      titles.set(id, owned);
+    }
+    let seed = 7;
+    const random = (below: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % below;
+    };
+    const marks = 'UPDATE user_setting SET community_notified_at = NULL';
+    const insert = (
+      user: number,
+      kind: string,
+      [collection, id]: [ActivityCollection, number],
+      day: string,
+      minutes: number,
+      episodes: number[],
+    ) =>
+      db.run(
+        `INSERT INTO activity (user_id, kind, collection, item_id, day, updated_at, episode_count, episodes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        user,
+        kind,
+        collection,
+        id,
+        day,
+        new Date(START - minutes * MINUTE).toISOString(),
+        episodes.length,
+        JSON.stringify(episodes),
+      );
+    const compare = async () => {
+      const time = (ms: number) => new Date(START - ms).toISOString();
+      const expected = referenceActivityPush(
+        await db.query(
+          REFERENCE_ACTIVITY_SQL,
+          time(48 * HOUR),
+          time(20 * MINUTE),
+          time(3 * HOUR),
+          time(30 * MINUTE),
+          '2026-12-21',
+        ),
+      );
+      at(0);
+      const { claimed } = await claimer.claim(now());
+      const { title, body, options } = buildCommunityPush(claimed!.news);
+      const { imageUrl = null, ...rest } = options;
+      const told = await db.query(
+        'SELECT followee_id FROM follow WHERE notified_at IS NOT NULL ORDER BY followee_id',
+      );
+      expect({
+        title,
+        body,
+        ...rest,
+        image: imageUrl,
+        people: told.map((row) => Number(row.followee_id)),
+      }).toEqual(expected);
+      return body;
+    };
+    const bodies = new Set<string>();
+    for (let round = 0; round < 40; round += 1) {
+      await db.run('DELETE FROM activity');
+      await db.run(marks);
+      await db.run("UPDATE follow SET notified_at = NULL, created_at = '2026-01-01'");
+      const active = people.slice(0, round % 4 === 3 ? 3 : round % 8 === 1 ? 2 : 1);
+      for (let count = 1 + random(9); count > 0; count -= 1) {
+        const user = active[random(active.length)]!;
+        const title = titles.get(user)![random(9)]!;
+        const kind =
+          title[0] === 'season'
+            ? ['episodes', 'episodes', 'finished', 'reviewed'][random(4)]!
+            : ['finished', 'reviewed'][random(2)]!;
+        const start = 1 + random(4);
+        const episodes =
+          kind === 'episodes'
+            ? Array.from({ length: 1 + random(3) }, (_, index) => start + index * (1 + random(2)))
+            : [];
+        await insert(user, kind, title, `2026-12-${20 + random(2)}`, 21 + 5 * random(6), episodes);
+      }
+      bodies.add(await compare());
+    }
+    expect(bodies.size).toBeGreaterThan(15);
+
+    await db.run('DELETE FROM activity');
+    await db.run(marks);
+    await db.run('UPDATE follow SET notified_at = NULL');
+    await db.run(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 230)
+       INSERT INTO movie (id, title) SELECT 5000 + i, 'Many ' || i FROM n`,
+    );
+    await db.run(
+      `INSERT INTO movie_entry (user_id, movie_id, status) SELECT ${ANA}, id, 'completed' FROM movie WHERE id > 5000`,
+    );
+    await db.run(
+      `INSERT INTO activity (user_id, kind, collection, item_id, day, updated_at)
+       SELECT ${ANA}, 'finished', 'movie', id, '2026-12-21', '${new Date(START - HOUR).toISOString()}' FROM movie WHERE id > 5000`,
+    );
+    expect(await compare()).toBe('Ana watched Many 230, watched Many 229, and 198 more titles');
   });
 });
