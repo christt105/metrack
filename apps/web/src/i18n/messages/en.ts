@@ -1038,6 +1038,11 @@ export const en = {
     reviewAlerts: 'Notify me when something is left to review',
     reviewAlertsHint:
       'When a sync leaves a title pending review, or two hours after you mark one if it is still pending.',
+    communityAlerts: 'Activity from people I follow',
+    communityAlertsHint:
+      'Grouped, and every half hour at most. In People you can silence someone with their bell.',
+    commentAlerts: 'Comments and reactions on my entries',
+    commentAlertsHint: 'Also new comments on entries where you already commented.',
   },
   account: {
     title: 'Your data and account',

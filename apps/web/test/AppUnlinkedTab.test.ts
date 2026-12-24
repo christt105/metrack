@@ -29,6 +29,8 @@ async function mountApp(jellyfinUser: string | null) {
           jellyfinUser,
           steamId: null,
           reviewAlerts: true,
+          communityAlerts: true,
+          commentAlerts: true,
           nextStaleAfterDays: 90,
           mirrorDir: null,
           mirrorLinkPrefix: null,

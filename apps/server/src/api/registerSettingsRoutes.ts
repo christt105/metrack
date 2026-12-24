@@ -50,6 +50,8 @@ const selfSettingsBody = {
     language: { type: ['string', 'null'], enum: [...LANGUAGES, null] },
     steamId: { type: ['string', 'null'], maxLength: 200 },
     reviewAlerts: { type: 'boolean' },
+    communityAlerts: { type: 'boolean' },
+    commentAlerts: { type: 'boolean' },
     nextStaleAfterDays: { type: ['integer', 'null'], enum: [...NEXT_STALE_AFTER_DAYS, null] },
   },
   minProperties: 1,
@@ -144,9 +146,12 @@ export function registerSettingsRoutes(
     async (request): Promise<UserSettings> => {
       const userId = request.user?.id ?? 0;
       const { language, steamId, reviewAlerts, nextStaleAfterDays } = request.body;
+      const { communityAlerts, commentAlerts } = request.body;
       const next = { ...(await settingsOf(userId)) };
       if (language !== undefined) next.language = language;
       if (reviewAlerts !== undefined) next.reviewAlerts = reviewAlerts;
+      if (communityAlerts !== undefined) next.communityAlerts = communityAlerts;
+      if (commentAlerts !== undefined) next.commentAlerts = commentAlerts;
       if (nextStaleAfterDays !== undefined) next.nextStaleAfterDays = nextStaleAfterDays;
       if (steamId !== undefined) {
         const typed = steamId?.trim() ?? '';

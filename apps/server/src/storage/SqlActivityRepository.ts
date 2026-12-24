@@ -54,10 +54,13 @@ export abstract class SqlActivityRepository implements ActivityRepository {
     userId: number,
     following: boolean,
     createdAt: string,
+    notify?: boolean,
   ): Promise<boolean> {
     if ((await this.read(VISIBLE_TARGET_SQL, userId, viewer)).length === 0) return false;
-    if (following) await this.write(FOLLOW_SQL, viewer, createdAt, userId, viewer);
-    else await this.write(UNFOLLOW_SQL, viewer, userId, viewer);
+    if (following) {
+      const alerts = notify === undefined ? null : Number(notify);
+      await this.write(FOLLOW_SQL, viewer, createdAt, userId, alerts);
+    } else await this.write(UNFOLLOW_SQL, viewer, userId, viewer);
     return true;
   }
 

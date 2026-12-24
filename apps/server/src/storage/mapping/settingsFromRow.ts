@@ -14,6 +14,8 @@ export function settingsFromRow(row: Row): UserSettings {
     language: language(row.language),
     steamId: text(row.steam_id),
     reviewAlerts: row.review_alerts === undefined || Number(row.review_alerts) !== 0,
+    communityAlerts: row.community_alerts === undefined || Number(row.community_alerts) !== 0,
+    commentAlerts: row.comment_alerts === undefined || Number(row.comment_alerts) !== 0,
     nextStaleAfterDays:
       row.next_stale_after_days === undefined || row.next_stale_after_days === null
         ? DEFAULT_NEXT_STALE_AFTER_DAYS

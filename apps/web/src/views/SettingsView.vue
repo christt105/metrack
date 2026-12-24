@@ -124,7 +124,7 @@ const groups = computed(() =>
             <SettingsList v-if="own" :settings="own.settings" />
           </div>
           <ErrorNotice :error="ownError" />
-          <PushPanel v-if="own" :review-alerts="own.settings.reviewAlerts" />
+          <PushPanel v-if="own" :alerts="own.settings" />
           <SteamPanel
             v-if="own"
             :steam-id="own.settings.steamId"

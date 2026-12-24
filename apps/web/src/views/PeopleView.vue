@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import CommunityAvatar from '../components/CommunityAvatar.vue';
-import CommunityFollowButton from '../components/CommunityFollowButton.vue';
+import CommunityFollowActions from '../components/CommunityFollowActions.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import { useApi } from '../composables/useApi';
 import { useLoader } from '../composables/useLoader';
@@ -28,7 +28,7 @@ const { data, loading, error } = useLoader(() => api.community.people());
             <span v-if="person.followsYou" class="muted">{{ messages.community.followsYou }}</span>
           </span>
         </RouterLink>
-        <CommunityFollowButton :person="person" @changed="person.following = $event" />
+        <CommunityFollowActions :person="person" @changed="Object.assign(person, $event)" />
       </li>
     </ul>
   </section>

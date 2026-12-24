@@ -19,7 +19,7 @@ const BACK_BODY = 'El conector de casa vuelve a hablar con la nube.';
  * Warns the owner by Web Push when no `connector` token has been used for `CONNECTOR_SILENCE_THRESHOLD_MS`, once
  * per outage, and tells them when it is back. The warning is remembered only after a device accepted it, so a
  * tick that cannot deliver tries again on the next one. Costs one D1 query when nothing changes. Without a
- * connector token it does nothing. It never rejects.
+ * connector token it does nothing. It never rejects, and resolves to whether a warning stands.
  */
 export class ConnectorSilenceWatch {
   constructor(
@@ -29,12 +29,12 @@ export class ConnectorSilenceWatch {
     private readonly logger: Logger,
   ) {}
 
-  async run(now: Date): Promise<void> {
+  async run(now: Date): Promise<boolean> {
     try {
       const { lastSeenAt, alertedAt } = await this.repository.state(this.userId);
       if (lastSeenAt === null) {
         if (alertedAt !== null) await this.repository.clearAlerted(this.userId);
-        return;
+        return false;
       }
       const silent = now.getTime() - Date.parse(lastSeenAt) >= CONNECTOR_SILENCE_THRESHOLD_MS;
       if (silent && alertedAt === null) {
@@ -44,15 +44,19 @@ export class ConnectorSilenceWatch {
         });
         if (delivered) await this.repository.markAlerted(this.userId, now.toISOString());
         this.logger.info(`connector silent since ${lastSeenAt}: warning delivered=${delivered}`);
-      } else if (!silent && alertedAt !== null) {
+        return delivered;
+      }
+      if (!silent && alertedAt !== null) {
         await this.repository.clearAlerted(this.userId);
         await this.notifier.notify(BACK_TITLE, BACK_BODY, { url: '/', tag: 'connector-silence' });
         this.logger.info('connector back: recovery notice sent');
       }
+      return silent;
     } catch (error) {
       this.logger.error(
         `connector silence check failed: ${error instanceof Error ? error.message : String(error)}`,
       );
+      return false;
     }
   }
 }

@@ -217,14 +217,17 @@ describe('PushPanel', () => {
 
   it('turns the review notifications off and on, and keeps the box as stored when saving fails', async () => {
     const fake = fakeBrowser({});
-    const updateReviewAlerts = vi
+    const updateAlerts = vi
       .fn()
       .mockResolvedValueOnce({ reviewAlerts: false })
       .mockRejectedValueOnce(new Error('offline'));
     const { wrapper } = await mountWithApi(
       PushPanel,
-      { ...api(), settings: { updateReviewAlerts } },
-      { browser: fake.browser, reviewAlerts: true },
+      { ...api(), settings: { updateAlerts } },
+      {
+        browser: fake.browser,
+        alerts: { reviewAlerts: true, communityAlerts: true, commentAlerts: true },
+      },
     );
     await flushPromises();
     const box = wrapper.get('[data-test="review-alerts"]');
@@ -232,15 +235,37 @@ describe('PushPanel', () => {
     expect(wrapper.text()).toContain('left to review');
     await box.setValue(false);
     await flushPromises();
-    expect(updateReviewAlerts).toHaveBeenCalledWith(false);
+    expect(updateAlerts).toHaveBeenCalledWith({ reviewAlerts: false });
     expect((box.element as HTMLInputElement).checked).toBe(false);
     await box.setValue(true);
     await flushPromises();
-    expect(updateReviewAlerts).toHaveBeenLastCalledWith(true);
+    expect(updateAlerts).toHaveBeenLastCalledWith({ reviewAlerts: true });
     expect((box.element as HTMLInputElement).checked).toBe(false);
   });
 
-  it('hides the review switch while the server cannot send notifications', async () => {
+  it.each([
+    ['community-alerts', 'communityAlerts', 'Activity from people I follow'],
+    ['comment-alerts', 'commentAlerts', 'Comments and reactions on my entries'],
+  ] as const)('saves the %s switch on its own', async (test, key, label) => {
+    const alerts = { reviewAlerts: true, communityAlerts: false, commentAlerts: false };
+    const updateAlerts = vi.fn().mockResolvedValue({ ...alerts, [key]: true });
+    const { wrapper } = await mountWithApi(
+      PushPanel,
+      { ...api(), settings: { updateAlerts } },
+      { browser: fakeBrowser({}).browser, alerts },
+    );
+    await flushPromises();
+    const box = wrapper.get<HTMLInputElement>(`[data-test="${test}"]`);
+    expect(box.element.checked).toBe(false);
+    expect(wrapper.text()).toContain(label);
+    await box.setValue(true);
+    await flushPromises();
+    expect(updateAlerts).toHaveBeenCalledExactlyOnceWith({ [key]: true });
+    expect(box.element.checked).toBe(true);
+    expect(wrapper.findAll<HTMLInputElement>('.alert input:checked')).toHaveLength(2);
+  });
+
+  it('hides the switches while the server cannot send notifications', async () => {
     const fake = fakeBrowser({});
     const { wrapper } = await mountWithApi(
       PushPanel,
@@ -248,6 +273,6 @@ describe('PushPanel', () => {
       { browser: fake.browser },
     );
     await flushPromises();
-    expect(wrapper.find('[data-test="review-alerts"]').exists()).toBe(false);
+    expect(wrapper.find('.alert').exists()).toBe(false);
   });
 });

@@ -8,6 +8,8 @@ const empty: UserSettings = {
   language: null,
   steamId: null,
   reviewAlerts: true,
+  communityAlerts: true,
+  commentAlerts: true,
   nextStaleAfterDays: 90,
 };
 

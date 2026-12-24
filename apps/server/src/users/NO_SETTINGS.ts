@@ -8,5 +8,7 @@ export const NO_SETTINGS: UserSettings = {
   language: null,
   steamId: null,
   reviewAlerts: true,
+  communityAlerts: true,
+  commentAlerts: true,
   nextStaleAfterDays: DEFAULT_NEXT_STALE_AFTER_DAYS,
 };

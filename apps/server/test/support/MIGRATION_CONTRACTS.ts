@@ -13,6 +13,7 @@ export const MIGRATION_CONTRACTS: Readonly<Record<string, string>> = {
   'd1/0026_clear_public_render_share_facts.sql':
     'empties the public page cache, which is rebuilt on demand',
   'd1/0027_episode_ordering.sql': 'rebuilds season and its dependants to add episode ordering',
+  'd1/0045_community_push.sql': 'removes the giscus settings columns no code reads',
   'ts/0009-catalog-entries.ts':
     'rebuilds the catalog tables when splitting entries from the shared catalog',
   'ts/0011-data-owners.ts': 'rebuilds the data tables to add owners',
@@ -20,4 +21,5 @@ export const MIGRATION_CONTRACTS: Readonly<Record<string, string>> = {
   'ts/0028-drop-season-override.ts': 'removes the unused season_override table',
   'ts/0030-drop-publish-settings.ts': 'removes the unused publish settings columns',
   'ts/0041-episode-ordering.ts': 'rebuilds season and its dependants to add episode ordering',
+  'ts/0059-community-push.ts': 'removes the giscus settings columns no code reads',
 };

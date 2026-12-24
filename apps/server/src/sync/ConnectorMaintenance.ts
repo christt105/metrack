@@ -14,6 +14,8 @@ export interface ConnectorMaintenance {
   steamLibrary?: { runCatchUp(): Promise<CatchUpBatch> };
   /** Checks the Steam achievements of a few games. */
   steamAchievements?: { runCatchUp(limit: number): Promise<CatchUpBatch> };
+  /** Sends the community notifications that are due. */
+  communityPush?: { runCatchUp(limit: number): Promise<CatchUpBatch> };
   /** Creates the recent community activity that was never recorded. Only runs when asked for by hand. */
   communityActivity?: {
     runCatchUp(

@@ -57,6 +57,7 @@ import { communityMigration } from './0055-community.js';
 import { activityRetentionMigration } from './0056-activity-retention.js';
 import { episodeWatchStateMigration } from './0057-episode-watch-state.js';
 import { commentsMigration } from './0058-comments.js';
+import { communityPushMigration } from './0059-community-push.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -117,4 +118,5 @@ export const migrations: readonly Migration[] = [
   activityRetentionMigration,
   episodeWatchStateMigration,
   commentsMigration,
+  communityPushMigration,
 ];

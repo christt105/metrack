@@ -1,4 +1,5 @@
 import type { ActivityRepository } from './ActivityRepository.js';
+import type { CommunityPushRepository } from './CommunityPushRepository.js';
 import type { AccountRepository } from './AccountRepository.js';
 import type { GameArtworkRepository } from './GameArtworkRepository.js';
 import type { HandAddedCatalogRepository } from './HandAddedCatalogRepository.js';
@@ -35,6 +36,7 @@ import type { VideogameRepository } from './VideogameRepository.js';
 
 export interface Repositories {
   community: ActivityRepository;
+  communityPush: CommunityPushRepository;
   entryThreads: EntryThreadRepository;
   friendProgress: FriendProgressRepository;
   movies: MovieRepository;

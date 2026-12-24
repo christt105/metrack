@@ -112,9 +112,18 @@ describe('ConnectorSilenceWatch', () => {
     expect(state.alertedAt).toBeNull();
   });
 
+  it('says whether the connector is silent', async () => {
+    const { watch, state } = setup();
+    expect(await watch.run(at(1))).toBe(false);
+    expect(await watch.run(at(14))).toBe(true);
+    expect(await watch.run(at(15))).toBe(true);
+    state.lastSeenAt = at(15).toISOString();
+    expect(await watch.run(at(16))).toBe(false);
+  });
+
   it('logs and does not reject when the database fails', async () => {
     const { watch, lines } = setup({ failing: true });
-    await expect(watch.run(at(20))).resolves.toBeUndefined();
+    await expect(watch.run(at(20))).resolves.toBe(false);
     expect(lines[0]).toContain('connector silence check failed: D1 down');
   });
 });

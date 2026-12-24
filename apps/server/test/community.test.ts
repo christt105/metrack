@@ -133,6 +133,7 @@ describe.each(createBackends())('$name community', (backend) => {
         avatar: expect.stringMatching(new RegExp(`^/u/ana/images/${hash}\\?w=`)),
         following: true,
         followsYou: true,
+        notify: true,
       },
     ]);
     expect(await (await request('GET', '/api/community/users/ANA')).json()).toMatchObject({
@@ -144,6 +145,43 @@ describe.each(createBackends())('$name community', (backend) => {
     expect((await request('DELETE', '/api/community/follows/2')).status).toBe(204);
     expect(await versions.current(1)).toBe(0);
     expect(await repos.community.follows(1)).toEqual([]);
+  });
+
+  it('turns the notifications of one person on and off without touching the follow', async () => {
+    const put = (body?: unknown) =>
+      app.request('/api/community/follows/2', {
+        method: 'PUT',
+        headers: {
+          cookie: cookies.get(1) ?? '',
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const state = async () => {
+      const [person] = await (await request('GET', '/api/community/users')).json();
+      const profile = await (await request('GET', '/api/community/users/ana')).json();
+      expect(profile.person.notify).toBe(person.notify);
+      return [person.following, person.notify];
+    };
+    expect(await state()).toEqual([false, false]);
+    expect((await put()).status).toBe(204);
+    expect(await state()).toEqual([true, true]);
+    clock = new Date(NOW.getTime() + 60_000);
+    expect((await put({ notify: false })).status).toBe(204);
+    expect(await state()).toEqual([true, false]);
+    expect((await follow()).status).toBe(204);
+    expect((await put({})).status).toBe(204);
+    expect(await state()).toEqual([true, false]);
+    expect(await repos.community.follows(1)).toEqual([
+      { userId: 2, createdAt: NOW.toISOString(), notify: false },
+    ]);
+    expect((await put({ notify: true })).status).toBe(204);
+    expect(await state()).toEqual([true, true]);
+    for (const body of [{ notify: 'no' }, { other: true }, []])
+      expect((await put(body)).status).toBe(400);
+    expect((await request('DELETE', '/api/community/follows/2')).status).toBe(204);
+    expect((await put({ notify: false })).status).toBe(204);
+    expect(await state()).toEqual([true, false]);
   });
 
   it('groups finishes and reviews and revalidates the feed after an entry or profile stops being public', async () => {
@@ -926,7 +964,7 @@ describe.each(createBackends())('$name community', (backend) => {
       expect((await repos.movies.get(movie.id))?.finishedAt).toBeNull();
       await editor.patch('movies', movie.id, { finishedAt: TODAY });
       const data = await exporter.data(2);
-      expect(data.follows).toEqual([{ userId: 1, createdAt: NOW.toISOString() }]);
+      expect(data.follows).toEqual([{ userId: 1, createdAt: NOW.toISOString(), notify: true }]);
       expect(data.activity).toMatchObject([{ kind: 'finished', itemId: movie.id, day: TODAY }]);
     });
 

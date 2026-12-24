@@ -128,6 +128,7 @@ it('lists what a person is watching in their profile, and nothing when there is 
       avatar: null,
       following: true,
       followsYou: false,
+      notify: false,
     },
     watching: [{ id: 9, title: 'Severance', cover: null, progress: progress() }],
     feed: { entries: [], next: null },

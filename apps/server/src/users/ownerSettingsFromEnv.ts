@@ -11,6 +11,8 @@ export function ownerSettingsFromEnv(env: Record<string, string | undefined>): U
     language: null,
     steamId: null,
     reviewAlerts: true,
+    communityAlerts: true,
+    commentAlerts: true,
     nextStaleAfterDays: DEFAULT_NEXT_STALE_AFTER_DAYS,
   };
 }

@@ -63,7 +63,8 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * `/season-catalog-refresh` and `/steam-achievements` run one capped batch of the matching background job and
  * answer `{ processed, more }`; only a `connector` token may call them, and they answer 501 without the TMDB or
  * the Steam key. `/community-activity` creates one capped page of the recent community activity that was never
- * recorded, or only counts it, and also answers the cursor of the next page.
+ * recorded, or only counts it, and also answers the cursor of the next page. `/community-push` sends the community
+ * notification of one user, if anyone has one due, and answers 501 without the VAPID keys.
  */
 export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorService): void {
   const mayAct = (request: RouteRequest, userId: number): void => {
@@ -218,6 +219,11 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
   routes.post('/api/connector/maintenance/steam-achievements', { config }, async (request) => {
     connectorOnly(request);
     return service.catchUpSteamAchievements();
+  });
+
+  routes.post('/api/connector/maintenance/community-push', { config }, async (request) => {
+    connectorOnly(request);
+    return service.sendCommunityPush();
   });
 
   routes.post<{ Body: CommunityBackfillRequest }>(

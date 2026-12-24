@@ -1,4 +1,5 @@
 import { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
+import { CommunityPushJob } from '../community/CommunityPushJob.js';
 import { createCommunityActivityBackfill } from '../community/createCommunityActivityBackfill.js';
 import { AccountDeletionService } from '../account/AccountDeletionService.js';
 import { createEditServices } from '../api/createEditServices.js';
@@ -183,6 +184,8 @@ export function createWorkerServices(
     notifierFor: pushNotifierFor,
     logger,
   });
+  const communityPush =
+    pushSender && new CommunityPushJob(repositories.communityPush, pushNotifierFor, now);
   const seasonCatalogs = tmdb
     ? new SeasonCatalogBackfill(
         repositories.seasonCatalogBackfill,
@@ -203,6 +206,7 @@ export function createWorkerServices(
       ...(catalogRefresh ? { catalogRefresh } : {}),
       ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
       ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
+      ...(communityPush ? { communityPush } : {}),
       communityActivity: createCommunityActivityBackfill(repositories, scope, now),
     },
     fetchFn: fetchForWorker,
@@ -226,6 +230,7 @@ export function createWorkerServices(
         logger,
       ),
       reviewReminders: new ReviewReminderJob(repositories.reviewReminders, reviewAlerts),
+      ...(communityPush ? { communityPush } : {}),
       ...(tmdb
         ? { runtimes: new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger) }
         : {}),

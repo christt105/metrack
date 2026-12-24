@@ -15,6 +15,9 @@ export const TICK_ARTWORK_BUDGET = 30;
  */
 export const TICK_REMINDER_USERS = 1;
 
+/** The users one tick sends community notifications to, only while the home connector, which sends them, is silent. */
+export const TICK_COMMUNITY_USERS = 1;
+
 /** The most Steam libraries one tick refreshes, and the games, across users, whose achievements it checks. */
 export const TICK_STEAM_REFRESH = {
   maxUsers: 1,
@@ -36,7 +39,7 @@ export const TICK_CATALOG_REFRESH: CatalogRefreshLimits = { series: 3, requests:
 export const TICK_CATALOG_REFRESH_GRACE_HOURS = 7;
 
 /**
- * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, at most `reviewReminderSubrequests(devices)` otherwise, and when it sent any, every later job but the account erasing waits for the next tick), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that tried none, check a few series whose stored catalogs are overdue by more than `TICK_CATALOG_REFRESH_GRACE_HOURS`, or were never checked, against TMDB (`SeasonCatalogRefresh`, `TICK_CATALOG_REFRESH`; the home connector checks them as soon as they are due, so this is its fallback; when it checked any, the jobs below wait for the next tick) and, when it checked none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
+ * What one cron trigger does: first warn the owner when the home connector went silent (one D1 query unless that changes), then send the review reminders due for one user (`TICK_REMINDER_USERS`; one D1 query when none is due, at most `reviewReminderSubrequests(devices)` otherwise, and when it sent any, every later job but the account erasing waits for the next tick), then, only while the home connector is silent and when there was no reminder, send the community notification of one user (`CommunityPushJob`, with the same wait), then erase at most one due account and fill in the running time of a few movies and, only when none of that was needed, the artwork of a few games or, when there was none to do, fetch the missing episode catalogs of up to two tracked seasons (`SeasonCatalogBackfill`) and, when that tried none, check a few series whose stored catalogs are overdue by more than `TICK_CATALOG_REFRESH_GRACE_HOURS`, or were never checked, against TMDB (`SeasonCatalogRefresh`, `TICK_CATALOG_REFRESH`; the home connector checks them as soon as they are due, so this is its fallback; when it checked any, the jobs below wait for the next tick) and, when it checked none, refresh one user's Steam library when a day has passed (at most `TICK_LIBRARY_STATEMENTS` writes, the rest on the next ticks) and check the achievements of a few games that lack them (`TICK_STEAM_REFRESH`, at most about 25 subrequests in total; the checks below then wait for the next tick), then check a few series for season entries that differ from their episodes (report only) and delete the seasons of up to a few episode orderings nobody uses (two subrequests at most). A failure is logged and never rejects, so a
  * bad account cannot make the invocation fail.
  */
 export class ScheduledTick {
@@ -45,7 +48,7 @@ export class ScheduledTick {
   async run(scheduledTime: number): Promise<void> {
     const now = new Date(scheduledTime);
     const { logger } = this.deps;
-    await this.deps.connectorWatch?.run(now);
+    const connectorSilent = await this.deps.connectorWatch?.run(now);
     if (this.deps.community) await pruneCommunityActivity(this.deps.community, logger, now);
     let reminded: number | undefined;
     try {
@@ -55,6 +58,17 @@ export class ScheduledTick {
         `review reminders failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+    let pushed: number | undefined;
+    try {
+      if (connectorSilent && !reminded) {
+        pushed = (await this.deps.communityPush?.run(now, TICK_COMMUNITY_USERS))?.processed;
+      }
+    } catch (error) {
+      logger.error(
+        `community notifications failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const notified = Boolean(reminded || pushed);
     let erased: number[] = [];
     let idle = true;
     try {
@@ -67,7 +81,7 @@ export class ScheduledTick {
     }
     let runtimes: number | undefined;
     try {
-      if (!reminded) runtimes = await this.deps.runtimes?.runBatch();
+      if (!notified) runtimes = await this.deps.runtimes?.runBatch();
     } catch (error) {
       idle = false;
       logger.error(
@@ -76,7 +90,7 @@ export class ScheduledTick {
     }
     let artwork: number | undefined;
     try {
-      if (idle && !reminded && erased.length === 0 && !runtimes) {
+      if (idle && !notified && erased.length === 0 && !runtimes) {
         artwork = await this.deps.artwork?.runBatch({ budget: TICK_ARTWORK_BUDGET });
       }
     } catch (error) {
@@ -86,7 +100,7 @@ export class ScheduledTick {
     }
     let catalogs: number | undefined;
     try {
-      if (idle && !reminded && erased.length === 0 && !runtimes && !artwork) {
+      if (idle && !notified && erased.length === 0 && !runtimes && !artwork) {
         catalogs = await this.deps.seasonCatalogs?.runBatch();
       }
     } catch (error) {
@@ -96,7 +110,7 @@ export class ScheduledTick {
     }
     let catalogChecks: number | undefined;
     try {
-      if (idle && !reminded && erased.length === 0 && !runtimes && !artwork && !catalogs) {
+      if (idle && !notified && erased.length === 0 && !runtimes && !artwork && !catalogs) {
         catalogChecks = await this.deps.catalogRefresh?.runBatch(
           TICK_CATALOG_REFRESH,
           TICK_CATALOG_REFRESH_GRACE_HOURS * 3_600_000,
@@ -111,7 +125,7 @@ export class ScheduledTick {
     try {
       if (
         idle &&
-        !reminded &&
+        !notified &&
         erased.length === 0 &&
         !runtimes &&
         !artwork &&
@@ -131,7 +145,7 @@ export class ScheduledTick {
     try {
       if (
         idle &&
-        !reminded &&
+        !notified &&
         erased.length === 0 &&
         !runtimes &&
         !artwork &&
@@ -149,7 +163,7 @@ export class ScheduledTick {
     try {
       if (
         idle &&
-        !reminded &&
+        !notified &&
         erased.length === 0 &&
         !runtimes &&
         !artwork &&
@@ -164,7 +178,7 @@ export class ScheduledTick {
       );
     }
     logger.info(
-      `scheduled tick ${now.toISOString()}: erased=${erased.length}${reminded ? ` reviewReminders=${reminded}` : ''}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${catalogs === undefined ? '' : ` seasonCatalogs=${catalogs}`}${catalogChecks === undefined ? '' : ` catalogRefresh=${catalogChecks}`}${steamGames === undefined ? '' : ` steamGames=${steamGames}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
+      `scheduled tick ${now.toISOString()}: erased=${erased.length}${reminded ? ` reviewReminders=${reminded}` : ''}${pushed ? ` communityPush=${pushed}` : ''}${runtimes === undefined ? '' : ` runtimes=${runtimes}`}${artwork === undefined ? '' : ` artwork=${artwork}`}${catalogs === undefined ? '' : ` seasonCatalogs=${catalogs}`}${catalogChecks === undefined ? '' : ` catalogRefresh=${catalogChecks}`}${steamGames === undefined ? '' : ` steamGames=${steamGames}`}${differing === undefined ? '' : ` seasonCacheDiffers=${differing}`}${orderings === undefined ? '' : ` orderingsDeleted=${orderings}`}`,
     );
   }
 }

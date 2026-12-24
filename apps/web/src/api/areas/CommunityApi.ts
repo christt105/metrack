@@ -40,6 +40,11 @@ export class CommunityApi {
     return this.transport.request(following ? 'PUT' : 'DELETE', `/community/follows/${userId}`);
   }
 
+  /** Turns the notifications about the activity of someone the caller follows on or off. */
+  setNotify(userId: number, notify: boolean): Promise<void> {
+    return this.transport.request('PUT', `/community/follows/${userId}`, { notify });
+  }
+
   entry(handle: string, collection: Collection, id: number): Promise<CommunityEntry> {
     return this.transport.request('GET', entryPath(handle, collection, id));
   }

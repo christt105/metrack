@@ -8,7 +8,8 @@ export const VISIBLE_PERSON_SQL =
   'settings.public_page = 1 AND u.handle IS NOT NULL AND u.deletion_requested_at IS NULL';
 
 export const PEOPLE_SQL = `SELECT u.id, u.name, u.handle, settings.public_avatar AS avatar,
-    outgoing.followee_id IS NOT NULL AS following, incoming.follower_id IS NOT NULL AS follows_you
+    outgoing.followee_id IS NOT NULL AS following, incoming.follower_id IS NOT NULL AS follows_you,
+    COALESCE(outgoing.notify, 0) AS notify
   FROM user u JOIN user_setting settings ON settings.user_id = u.id
   LEFT JOIN follow outgoing ON outgoing.follower_id = ? AND outgoing.followee_id = u.id
   LEFT JOIN follow incoming ON incoming.follower_id = u.id AND incoming.followee_id = ?
@@ -17,15 +18,16 @@ export const PEOPLE_SQL = `SELECT u.id, u.name, u.handle, settings.public_avatar
 export const VISIBLE_TARGET_SQL = `SELECT u.id FROM user u JOIN user_setting settings ON settings.user_id = u.id
   WHERE u.id = ? AND u.id <> ? AND ${VISIBLE_PERSON_SQL}`;
 
-export const FOLLOW_SQL = `INSERT INTO follow (follower_id, followee_id, created_at)
-  SELECT ?, u.id, ? FROM user u JOIN user_setting settings ON settings.user_id = u.id
-  WHERE u.id = ? AND u.id <> ? AND ${VISIBLE_PERSON_SQL}
-  ON CONFLICT (follower_id, followee_id) DO NOTHING`;
+/** Follows someone visible, or only changes the notifications when they are followed. Binds a null to keep them. */
+export const FOLLOW_SQL = `INSERT INTO follow (follower_id, followee_id, created_at, notify)
+  SELECT ?1, u.id, ?2, COALESCE(?4, 1) FROM user u JOIN user_setting settings ON settings.user_id = u.id
+  WHERE u.id = ?3 AND u.id <> ?1 AND ${VISIBLE_PERSON_SQL}
+  ON CONFLICT (follower_id, followee_id) DO UPDATE SET notify = COALESCE(?4, notify)`;
 
 export const UNFOLLOW_SQL = `DELETE FROM follow WHERE follower_id = ? AND followee_id IN (${VISIBLE_TARGET_SQL})`;
 
 export const FOLLOW_EXPORT_SQL =
-  'SELECT followee_id, created_at FROM follow WHERE follower_id = ? ORDER BY followee_id';
+  'SELECT followee_id, created_at, notify FROM follow WHERE follower_id = ? ORDER BY followee_id';
 export const ACTIVITY_EXPORT_SQL =
   'SELECT * FROM activity WHERE user_id = ? AND suppressed = 0 ORDER BY day DESC, updated_at DESC, id DESC';
 export const PRUNE_ACTIVITY_SQL = `DELETE FROM activity WHERE id IN (
@@ -49,7 +51,7 @@ function mediaJoins(kind: string, alias: string): string {
     LEFT JOIN ${kind} ${alias}c ON ${alias}c.id = ${alias}e.${kind}_id`;
 }
 
-const activitySelect = `SELECT a.*, u.name, u.handle, settings.public_avatar AS avatar,
+export const ACTIVITY_COLUMNS = `a.*, u.name, u.handle, settings.public_avatar AS avatar,
     sn.series_id, sn.number AS season_number,
     COALESCE(${field('sc', 'se', 'title')}, ${field('mc', 'me', 'title')},
       ${field('gc', 'ge', 'title')}, ${field('bc', 'be', 'title')}) AS title,
@@ -60,10 +62,8 @@ const activitySelect = `SELECT a.*, u.name, u.handle, settings.public_avatar AS 
       ELSE ${field('sc', 'se', 'cover')}
     END AS cover`;
 
-export function activityRowsSql(profile: boolean): string {
-  return `${activitySelect}
-    FROM ${profile ? 'activity a' : 'follow f JOIN activity a ON a.user_id = f.followee_id'}
-    JOIN user u ON u.id = a.user_id
+/** What `ACTIVITY_COLUMNS` and `VISIBLE_ACTIVITY_SQL` read about an activity row `a`. */
+export const ACTIVITY_JOINS = `JOIN user u ON u.id = a.user_id
     JOIN user_setting settings ON settings.user_id = u.id
     ${mediaJoins('movie', 'm')}
     ${mediaJoins('videogame', 'g')}
@@ -72,9 +72,10 @@ export function activityRowsSql(profile: boolean): string {
     LEFT JOIN season sn ON sn.id = sne.season_id
     LEFT JOIN series_entry se ON se.user_id = a.user_id AND se.series_id =
       CASE a.collection WHEN 'series' THEN a.item_id WHEN 'season' THEN sn.series_id END
-    LEFT JOIN series sc ON sc.id = se.series_id
-    WHERE ${profile ? 'a.user_id = ?' : 'f.follower_id = ?'} AND ${VISIBLE_PERSON_SQL}
-      AND a.suppressed = 0 AND a.day BETWEEN ? AND ?
+    LEFT JOIN series sc ON sc.id = se.series_id`;
+
+/** Condition over an activity row `a`: others may see it. */
+export const VISIBLE_ACTIVITY_SQL = `${VISIBLE_PERSON_SQL} AND a.suppressed = 0
       AND CASE a.collection
         WHEN 'movie' THEN me.pending_review = 0
         WHEN 'videogame' THEN ge.pending_review = 0
@@ -84,6 +85,12 @@ export function activityRowsSql(profile: boolean): string {
           WHERE c.id = sn.id AND e.user_id = a.user_id AND ${USER_ORDERING_SQL}
         )
         WHEN 'series' THEN sc.id IS NOT NULL AND ${SERIES_PUBLISHED_SQL}
-      END
+      END`;
+
+export function activityRowsSql(profile: boolean): string {
+  return `SELECT ${ACTIVITY_COLUMNS}
+    FROM ${profile ? 'activity a' : 'follow f JOIN activity a ON a.user_id = f.followee_id'}
+    ${ACTIVITY_JOINS}
+    WHERE ${profile ? 'a.user_id = ?' : 'f.follower_id = ?'} AND a.day BETWEEN ? AND ? AND ${VISIBLE_ACTIVITY_SQL}
     ORDER BY a.day DESC, a.updated_at DESC, a.id DESC LIMIT ${ACTIVITY_DENSE_LIMIT + 1}`;
 }

@@ -1,4 +1,5 @@
 import { SqliteActivityRepository } from './SqliteActivityRepository.js';
+import { SqliteCommunityPushRepository } from './SqliteCommunityPushRepository.js';
 import type { DatabaseSync } from 'node:sqlite';
 import type { UserScope } from '../../users/UserScope.js';
 import { SqliteAccountRepository } from './SqliteAccountRepository.js';
@@ -40,6 +41,7 @@ import { SqliteVideogameRepository } from './SqliteVideogameRepository.js';
 export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Repositories {
   return {
     community: new SqliteActivityRepository(db),
+    communityPush: new SqliteCommunityPushRepository(db),
     entryThreads: new SqliteEntryThreadRepository(db),
     friendProgress: new SqliteFriendProgressRepository(db),
     movies: new SqliteMovieRepository(db, scope),
