@@ -21,13 +21,13 @@ export class TitleStarter {
   /** Refuses dates that would make the edit fail, so a title is not added and then left untracked. */
   check(start: TitleStart): void {
     for (const date of [start.startedAt, start.finishedAt]) {
-      if (date !== undefined && !isIsoDate(date)) {
+      if (date !== undefined && date !== null && !isIsoDate(date)) {
         throw ApiError.badRequest('invalid_date', `Not a valid date: ${date}`);
       }
     }
     if (
       start.startedAt !== undefined &&
-      start.finishedAt !== undefined &&
+      typeof start.finishedAt === 'string' &&
       start.finishedAt < start.startedAt
     ) {
       throw ApiError.badRequest('invalid_dates', 'finishedAt cannot be before startedAt');

@@ -382,6 +382,7 @@ export type { RemovePassResult } from './RemovePassResult.js';
 export { removePass } from './removePass.js';
 export type { ViewingRuleBroken } from './ViewingRuleBroken.js';
 export { brokenViewingRule } from './brokenViewingRule.js';
+export { lastUnlock } from './wrapped/lastUnlock.js';
 export type { WrappedBestCategory } from './wrapped/WrappedBestCategory.js';
 export type { WrappedBestList } from './wrapped/WrappedBestList.js';
 export type { WrappedBinge } from './wrapped/WrappedBinge.js';

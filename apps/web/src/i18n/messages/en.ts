@@ -299,6 +299,15 @@ export const en = {
     cleared: 'Rating removed',
     invalid: 'a level from the list',
   },
+  finishDate: {
+    title: 'When did you finish it?',
+    label: 'Finish date',
+    fromAchievements: 'The date of your last unlocked achievement.',
+    confirm: 'Mark as completed',
+    undated: 'Leave without a date',
+    beforeStart: (start: string) =>
+      `It cannot be before the start date, ${englishCalendar.field(start)}.`,
+  },
   quick: {
     label: 'Quick actions',
     status: 'Status',
@@ -306,7 +315,7 @@ export const en = {
       movies: 'Watched today',
       series: 'Watched today',
       seasons: 'Watched today',
-      games: 'Played today',
+      games: 'Completed today',
       books: 'Read today',
     } satisfies Record<Collection, string>,
     undo: 'Undo',
@@ -316,7 +325,7 @@ export const en = {
       movies: 'Marked as watched today',
       series: 'Marked as watched today',
       seasons: 'Marked as watched today',
-      games: 'Marked as played today',
+      games: 'Marked as completed today',
       books: 'Marked as read today',
     } satisfies Record<Collection, string>,
     undone: 'Change undone',
@@ -625,9 +634,9 @@ export const en = {
     added: 'Added.',
     all: 'All',
     quickDone: {
-      video: 'Watched today',
-      games: 'Played today',
-      books: 'Read today',
+      video: 'Watched',
+      games: 'Completed',
+      books: 'Read',
     } satisfies PerViewingMedium<string>,
     quickDoing: {
       video: 'Watching',

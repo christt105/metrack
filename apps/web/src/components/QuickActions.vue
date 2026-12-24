@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import type { Collection, MediaStatus } from '@metrack/domain';
 import type { AnyDetail } from '../api/AnyDetail';
 import { sessionKey } from '../auth/sessionKey';
@@ -14,12 +14,15 @@ import {
   type QuickTracking,
 } from '../logic/quickChanges';
 import { formatDuration } from '../logic/formatDuration';
+import { needsFinishDate } from '../logic/needsFinishDate';
+import { proposedFinishDate } from '../logic/proposedFinishDate';
 import { ratingDisplay } from '../logic/ratingDisplay';
 import { saveForAll } from '../logic/saveForAll';
 import { statusOptions } from '../logic/statusOptions';
 import { todayIso } from '../logic/todayIso';
 import AppIcon from './AppIcon.vue';
 import ErrorNotice from './ErrorNotice.vue';
+import FinishDateDialog from './FinishDateDialog.vue';
 import RatingPicker from './RatingPicker.vue';
 import UndoToast from './UndoToast.vue';
 
@@ -38,6 +41,7 @@ const session = inject(sessionKey, null);
 const busy = ref(false);
 const error = ref<unknown>(null);
 const pickerOpen = ref(false);
+const askingDate = ref(false);
 const toast = ref<{ message: string; undo: Record<string, unknown> | null } | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -96,14 +100,34 @@ async function undo(): Promise<void> {
   }
 }
 
-function onStatus(event: Event): void {
-  const next = (event.target as HTMLSelectElement).value as MediaStatus;
-  if (next === tracking.value.status) return;
+function changeStatus(next: MediaStatus, finishedAt?: string | null): void {
   void apply(
-    statusChange(tracking.value, next),
+    statusChange(tracking.value, next, finishedAt),
     messages.quick.statusChanged(messages.statusLabels[next]),
   );
 }
+
+function onStatus(event: Event): void {
+  const select = event.target as HTMLSelectElement;
+  const next = select.value as MediaStatus;
+  if (next === tracking.value.status) return;
+  if (needsFinishDate(tracking.value, next)) {
+    select.value = tracking.value.status;
+    askingDate.value = true;
+    return;
+  }
+  changeStatus(next);
+}
+
+function onFinishDate(finishedAt: string | null): void {
+  askingDate.value = false;
+  changeStatus('completed', finishedAt);
+}
+
+watch(
+  () => [props.collection, props.detail.id],
+  () => (askingDate.value = false),
+);
 
 function onRating(value: number | null): void {
   pickerOpen.value = false;
@@ -185,6 +209,13 @@ onBeforeUnmount(() => clearTimeout(timer));
       @update:model-value="onRating"
     />
     <ErrorNotice :error="error" />
+    <FinishDateDialog
+      v-if="askingDate"
+      :proposal="proposedFinishDate(collection, detail, todayIso())"
+      :started-at="tracking.startedAt"
+      @confirm="onFinishDate"
+      @cancel="askingDate = false"
+    />
     <Teleport to="body">
       <UndoToast
         v-if="toast"

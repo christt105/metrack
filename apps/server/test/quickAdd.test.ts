@@ -78,6 +78,24 @@ describe('adding a title with its state', () => {
     });
   });
 
+  it('finishes today when an older client sends no finish date', async () => {
+    await post({ type: 'movie', externalId: '603', status: 'completed' });
+    expect((await get('/api/movies/1')).json().finishedAt).toBe('2026-03-05');
+  });
+
+  it('leaves a completed movie or season undated when the finish date is null', async () => {
+    await post({ type: 'movie', externalId: '603', status: 'completed', finishedAt: null });
+    await post({ type: 'series', externalId: '1', status: 'completed', finishedAt: null });
+    expect((await get('/api/movies/1')).json()).toMatchObject({
+      status: 'completed',
+      finishedAt: null,
+    });
+    expect((await get('/api/series/1')).json().seasons[0]).toMatchObject({
+      status: 'completed',
+      finishedAt: null,
+    });
+  });
+
   it('adds a movie as being watched from the given day', async () => {
     await post({
       type: 'movie',

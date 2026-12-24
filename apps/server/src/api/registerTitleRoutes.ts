@@ -19,7 +19,7 @@ import type { UnlinkedResolver } from '../titles/UnlinkedResolver.js';
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
 import type { TitleStarter } from '../titles/TitleStarter.js';
 import { ApiError } from './ApiError.js';
-import { DATE_PATTERN } from './schemas/fieldTypes.js';
+import { DATE_PATTERN, nullableDate } from './schemas/fieldTypes.js';
 
 const searchQuery = {
   type: 'object',
@@ -39,7 +39,7 @@ const addBody = {
     externalId: { type: 'string', minLength: 1 },
     status: { enum: [...STARTING_STATUSES] },
     startedAt: { type: 'string', pattern: DATE_PATTERN },
-    finishedAt: { type: 'string', pattern: DATE_PATTERN },
+    finishedAt: nullableDate,
   },
   required: ['type', 'externalId'],
   additionalProperties: false,

@@ -327,6 +327,15 @@ export const es: Messages = {
     cleared: 'Nota eliminada',
     invalid: 'un nivel de la lista',
   },
+  finishDate: {
+    title: '¿Cuándo lo terminaste?',
+    label: 'Fecha de fin',
+    fromAchievements: 'La fecha de tu último logro desbloqueado.',
+    confirm: 'Marcar como completado',
+    undated: 'Dejar sin fecha',
+    beforeStart: (start: string) =>
+      `No puede ser anterior a la fecha de inicio, ${spanishCalendar.field(start)}.`,
+  },
   quick: {
     label: 'Acciones rápidas',
     status: 'Estado',
@@ -334,7 +343,7 @@ export const es: Messages = {
       movies: 'Visto hoy',
       series: 'Visto hoy',
       seasons: 'Visto hoy',
-      games: 'Jugado hoy',
+      games: 'Completado hoy',
       books: 'Leído hoy',
     } satisfies Record<Collection, string>,
     undo: 'Deshacer',
@@ -344,7 +353,7 @@ export const es: Messages = {
       movies: 'Marcado como visto hoy',
       series: 'Marcado como visto hoy',
       seasons: 'Marcado como visto hoy',
-      games: 'Marcado como jugado hoy',
+      games: 'Marcado como completado hoy',
       books: 'Marcado como leído hoy',
     } satisfies Record<Collection, string>,
     undone: 'Cambio deshecho',
@@ -648,9 +657,9 @@ export const es: Messages = {
     added: 'Añadido.',
     all: 'Todo',
     quickDone: {
-      video: 'Visto hoy',
-      games: 'Jugado hoy',
-      books: 'Leído hoy',
+      video: 'Visto',
+      games: 'Completado',
+      books: 'Leído',
     } satisfies PerViewingMedium<string>,
     quickDoing: {
       video: 'Viendo',

@@ -4,5 +4,5 @@ import type { StartingStatus } from '@metrack/domain';
 export interface TitleStart {
   status: StartingStatus;
   startedAt?: string;
-  finishedAt?: string;
+  finishedAt?: string | null;
 }
