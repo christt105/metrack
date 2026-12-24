@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CommunityNewsClaimer } from '../src/community/CommunityNewsClaimer.js';
 import { CommunityPushJob } from '../src/community/CommunityPushJob.js';
 import { isCommunityQuietTime } from '../src/community/isCommunityQuietTime.js';
 import type { CommunityPushRepository } from '../src/storage/repositories/CommunityPushRepository.js';
@@ -30,7 +31,7 @@ describe('isCommunityQuietTime', () => {
       nextFeedback: async () => void (reads += 1),
       nextActivity: async () => undefined,
     } as unknown as CommunityPushRepository;
-    const job = new CommunityPushJob(repository, () => ({
+    const job = new CommunityPushJob(new CommunityNewsClaimer(repository), () => ({
       deliver: async () => ({ devices: 0, delivered: 0 }),
     }));
     for (const [, day, nine] of DAYS) {

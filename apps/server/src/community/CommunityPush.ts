@@ -1,8 +1,8 @@
+import type { NotifyOptions } from '../notify/NotifyOptions.js';
+
 /** A notification of the community, ready to send. */
 export interface CommunityPush {
   title: string;
   body: string;
-  url: string;
-  tag: string;
-  image: string | null;
+  options: Pick<NotifyOptions, 'url' | 'tag' | 'imageUrl'>;
 }

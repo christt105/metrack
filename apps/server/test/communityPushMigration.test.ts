@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { CommunityNewsClaimer } from '../src/community/CommunityNewsClaimer.js';
 import { CommunityPushJob } from '../src/community/CommunityPushJob.js';
 import { MigrationRunner } from '../src/storage/MigrationRunner.js';
 import { migrations } from '../src/storage/migrations/index.js';
@@ -60,7 +61,7 @@ describe.each(Object.entries(databases))('community notifications after the %s',
       }),
     ).toBeUndefined();
     let sent = 0;
-    const job = new CommunityPushJob(repository, () => ({
+    const job = new CommunityPushJob(new CommunityNewsClaimer(repository), () => ({
       deliver: async () => ({ devices: 1, delivered: (sent += 1) }),
     }));
     expect(await job.run(noon, 5)).toEqual({ processed: 0, more: false });
@@ -71,7 +72,7 @@ describe.each(Object.entries(databases))('community notifications after the %s',
     );
     const due = await repository.nextFeedback(oldest);
     expect(due).toMatchObject({ userId: 10, items: [{ kind: 'comment', body: 'Third' }] });
-    await repository.markFeedback(10, due!.items, far);
+    expect(await repository.claimFeedback(due!, far)).toEqual(due!.items);
     expect(await repository.nextFeedback(oldest)).toMatchObject({
       userId: 12,
       items: [{ kind: 'thread', body: 'Third' }],

@@ -124,13 +124,28 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     };
     await owner.communityPush.title({ ...item, kind: 'comment' });
     if (collection !== 'movie') continue;
-    await owner.communityPush.markFeedback(
-      1,
-      (['comment', 'reaction', 'thread'] as const).map((kind) => ({ ...item, kind })),
+    await owner.communityPush.claimFeedback(
+      {
+        userId: 1,
+        language: 'es',
+        threadMark: '',
+        items: (['comment', 'reaction', 'thread'] as const).map((kind) => ({ ...item, kind })),
+      },
       '2026-01-02',
     );
   }
-  await owner.communityPush.markActivity(1, [created.id], '2026-01-02');
+  await owner.communityPush.claimActivity(
+    {
+      userId: 1,
+      language: 'es',
+      mark: '',
+      followeeIds: [created.id],
+      people: [],
+      rows: [],
+      titleCount: 1,
+    },
+    '2026-01-02',
+  );
   for (const collection of ['movie', 'season', 'videogame', 'book', 'series'] as const) {
     const entry = { handle: 'third', collection, itemId: 1 };
     await owner.entryThreads.thread(1, entry);
@@ -676,13 +691,13 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
   },
   {
     sql: /^WITH pair AS MATERIALIZED/,
-    scan: /^SCAN (device|push_subscription USING COVERING INDEX push_subscription_user|pair|due)$/,
-    why: 'the community notifications start from the users with a device and walk what they have pending',
+    scan: /^SCAN (device|push_subscription USING COVERING INDEX push_subscription_user|pair|due|told|person|title|total|\(subquery-\d+\))$/,
+    why: 'the community notifications start from the users with a device and sum up at most 200 pending rows',
   },
   {
     sql: /^UPDATE (comment|reaction|follow) SET notified_at = \?/,
     scan: /^SCAN json_each VIRTUAL TABLE/,
-    why: 'the community marks walk the rows of the notification just sent',
+    why: 'the community marks walk the rows of the notification about to be sent',
   },
 ];
 

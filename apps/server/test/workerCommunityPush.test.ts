@@ -1,6 +1,8 @@
 import type { Miniflare } from 'miniflare';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CommunityPushHandover } from '../src/community/CommunityPushHandover.js';
+import type { CommunityPushRequest } from '../src/community/CommunityPushRequest.js';
 import { hashSecret } from '../src/auth/hashSecret.js';
 import { generateVapidKeys } from '../src/push/generateVapidKeys.js';
 import type { D1Database } from '../src/storage/d1/D1Database.js';
@@ -23,6 +25,7 @@ let DB: D1Database;
 let app: ReturnType<typeof createWorkerApp>;
 let services: WorkerServices;
 let cookie: string;
+let vapid: Awaited<ReturnType<typeof generateVapidKeys>>;
 let pushed: { endpoint: string; message: Record<string, unknown> }[];
 const counter = new SubrequestCounter();
 const devices = new Map<string, PushSubscriber>();
@@ -33,15 +36,18 @@ const json = (headers: Record<string, string>) => ({
   'content-type': 'application/json',
 });
 
-async function call(): Promise<unknown> {
+async function ask(body: Partial<CommunityPushRequest> = {}): Promise<CommunityPushHandover> {
   counter.reset();
   const response = await app.request('http://localhost/api/connector/maintenance/community-push', {
     method: 'POST',
-    headers: { authorization: `Bearer ${SECRET}` },
+    headers: json({ authorization: `Bearer ${SECRET}` }),
+    body: JSON.stringify({ claim: true, vapidPublicKey: vapid.publicKey, ...body }),
   });
   expect(response.status).toBe(200);
-  return response.json();
+  return (await response.json()) as CommunityPushHandover;
 }
+
+const NOTHING = { notification: null, more: false };
 
 const settings = async (patch: Record<string, boolean>) =>
   (
@@ -65,7 +71,7 @@ beforeAll(async () => {
       "INSERT INTO movie_entry (user_id, movie_id, status) VALUES (2, 1, 'completed')",
     ].map((sql) => DB.prepare(sql)),
   );
-  const vapid = await generateVapidKeys();
+  vapid = await generateVapidKeys();
   const env = {
     DB: counter.database(DB),
     IMAGES: await miniflare.getR2Bucket('IMAGES'),
@@ -121,9 +127,8 @@ const comment = () =>
   );
 
 describe('community notifications on the Worker over D1', { timeout: 30_000 }, () => {
-  it('sends one user per call to every device within a few statements', async () => {
-    expect(await call()).toEqual({ processed: 0, more: false });
-    expect(counter.fetch).toBe(0);
+  it('hands over one user per call within a few statements, and sends nothing itself', async () => {
+    expect(await ask()).toEqual(NOTHING);
     const idle = counter.billed;
     expect(idle).toBeLessThanOrEqual(5);
 
@@ -137,25 +142,44 @@ describe('community notifications on the Worker over D1', { timeout: 30_000 }, (
     await run(
       `INSERT INTO activity (user_id, kind, collection, item_id, day, updated_at) VALUES (2, 'finished', 'movie', 1, '2026-12-21', '${ago(2)}')`,
     );
-    expect(await call()).toEqual({ processed: 1, more: true });
-    expect(pushed.map(({ endpoint }) => endpoint).sort()).toEqual([...devices.keys()].sort());
-    for (const { message } of pushed) {
-      expect(message).toMatchObject({
-        title: expect.stringMatching(/^Ana comentó tu reseña de /),
-        body: '«Great»',
-        tag: 'community-comments',
-        url: '/people/test/movies/1',
-      });
-    }
-    expect(counter.fetch).toBe(2);
-    expect(counter.billed).toBeLessThanOrEqual(15);
+    const feedback = await ask();
+    expect(feedback).toMatchObject({
+      notification: {
+        userId: 1,
+        news: { kind: 'feedback', comments: 1, only: { author: { name: 'Ana' }, body: 'Great' } },
+      },
+      more: true,
+    });
+    const handed = feedback.notification!.devices;
+    expect(handed.map(({ endpoint }) => endpoint).sort()).toEqual([...devices.keys()].sort());
+    expect(counter.billed).toBeLessThanOrEqual(12);
 
-    pushed.length = 0;
-    expect(await call()).toEqual({ processed: 1, more: true });
-    expect(pushed).toHaveLength(2);
-    expect(pushed[0]?.message).toMatchObject({ title: 'Novedades de Ana', tag: 'community-2' });
+    const activity = await ask({
+      outcomes: {
+        userId: 1,
+        devices: handed.map(({ id }) => ({ id, outcome: 'accepted' as const })),
+      },
+    });
+    expect(activity).toMatchObject({
+      notification: { userId: 1, news: { kind: 'activity', people: [{ name: 'Ana' }] } },
+      more: true,
+    });
     expect(counter.billed).toBeLessThanOrEqual(15);
-    expect(await call()).toEqual({ processed: 0, more: false });
+    const { results } = await DB.prepare('SELECT last_success_at FROM push_subscription').all();
+    expect(results).toEqual([
+      { last_success_at: new Date(NOW).toISOString() },
+      { last_success_at: new Date(NOW).toISOString() },
+    ]);
+    expect(await ask()).toEqual(NOTHING);
+    expect(counter.fetch).toBe(0);
+    expect(pushed).toEqual([]);
+  });
+
+  it('hands a notification to only one of several calls at once', async () => {
+    await comment();
+    const answers = await Promise.all(Array.from({ length: 4 }, () => ask()));
+    expect(answers.filter(({ notification }) => notification)).toHaveLength(1);
+    expect(await ask()).toEqual(NOTHING);
   });
 
   it('respects the settings the user saves', async () => {
@@ -165,12 +189,12 @@ describe('community notifications on the Worker over D1', { timeout: 30_000 }, (
       reviewAlerts: true,
     });
     await comment();
-    expect(await call()).toEqual({ processed: 0, more: false });
+    expect(await ask()).toEqual(NOTHING);
     expect(await settings({ commentAlerts: true })).toMatchObject({
       commentAlerts: true,
       communityAlerts: false,
     });
-    expect(await call()).toEqual({ processed: 1, more: true });
+    expect((await ask()).notification).toMatchObject({ news: { kind: 'feedback' } });
   });
 
   it('leaves the sending to the connector until it goes silent, and then sends from the tick', async () => {
@@ -184,6 +208,13 @@ describe('community notifications on the Worker over D1', { timeout: 30_000 }, (
     counter.reset();
     await services.scheduled.run(NOW);
     expect(community()).toHaveLength(2);
+    expect(community()[0]?.message).toMatchObject({
+      title: expect.stringMatching(/^Ana comentó tu reseña de /),
+      body: '«Great»',
+      url: '/people/test/movies/1',
+    });
     expect(counter.billed).toBeLessThanOrEqual(50);
+    await services.scheduled.run(NOW);
+    expect(community()).toHaveLength(2);
   });
 });

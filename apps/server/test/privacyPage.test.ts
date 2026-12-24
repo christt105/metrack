@@ -27,6 +27,7 @@ describe('privacy page', () => {
     expect(body).toContain('privacy@example.test');
     expect(body).toContain('7 days');
     expect(body).toContain('runs on Cloudflare');
+    expect(body).toContain('encrypts and sends the community notifications');
     for (const credit of ['IGDB', 'Twitch', 'Open Library', 'SteamGridDB', 'Steam', 'TheTVDB']) {
       expect(body).toContain(credit);
     }

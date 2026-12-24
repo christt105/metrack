@@ -12,6 +12,7 @@ export class CommunityPushScheduler {
   constructor(
     private readonly job: CommunityPushJob,
     private readonly logger: Logger,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   start(tickMs = 10 * 60 * 1000): void {
@@ -31,7 +32,7 @@ export class CommunityPushScheduler {
     if (this.running) return 0;
     this.running = true;
     try {
-      return (await this.job.runCatchUp(HOME_COMMUNITY_PUSHES)).processed;
+      return (await this.job.run(this.now(), HOME_COMMUNITY_PUSHES)).processed;
     } catch (error) {
       this.logger.error(
         `community notifications failed: ${error instanceof Error ? error.message : String(error)}`,

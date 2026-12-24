@@ -22,6 +22,8 @@ import type { RecordAlertsResponse } from '../alerts/RecordAlertsResponse.js';
 import type { ReleaseState } from '../alerts/ReleaseState.js';
 import type { CommunityBackfillBatch } from '../community/CommunityBackfillBatch.js';
 import type { CommunityBackfillRequest } from '../community/CommunityBackfillRequest.js';
+import type { CommunityPushHandover } from '../community/CommunityPushHandover.js';
+import type { CommunityPushRequest } from '../community/CommunityPushRequest.js';
 import type { CatchUpBatch } from '../sync/CatchUpBatch.js';
 import type { FetchFn } from '../http/FetchFn.js';
 import type { OperatorDevice } from '../push/OperatorDevice.js';
@@ -110,9 +112,9 @@ export class CloudClient {
     return this.request('POST', '/maintenance/community-activity', body);
   }
 
-  /** Sends the community notification of one user, if anyone has one due. */
-  sendCommunityPush(): Promise<CatchUpBatch> {
-    return this.request('POST', '/maintenance/community-push');
+  /** Reports the community notification sent before and takes the next one, which nobody else will send. */
+  communityPush(body: CommunityPushRequest): Promise<CommunityPushHandover> {
+    return this.request('POST', '/maintenance/community-push', body);
   }
 
   publicPreviewHandles(): Promise<string[]> {

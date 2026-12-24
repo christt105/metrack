@@ -28,6 +28,17 @@ export class WebPushSender {
     return this.vapid.publicKey;
   }
 
+  /** Whether the VAPID keys are a pair that can sign. */
+  async canSign(): Promise<boolean> {
+    try {
+      this.signingKey ??= importVapidSigningKey(this.vapid);
+      await this.signingKey;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async send(target: PushTarget, message: string): Promise<PushOutcome> {
     try {
       this.signingKey ??= importVapidSigningKey(this.vapid);

@@ -5,12 +5,12 @@ import {
   pushLanguageFromRow,
 } from './mapping/communityPushRows.js';
 import {
+  CLAIM_ACTIVITY_SQL,
+  CLAIM_COMMENTS_SQL,
+  CLAIM_FOLLOWS_SQL,
+  CLAIM_REACTIONS_SQL,
+  CLAIM_THREADS_SQL,
   entryTitleSql,
-  MARK_ACTIVITY_SQL,
-  MARK_COMMENTS_SQL,
-  MARK_FOLLOWS_SQL,
-  MARK_REACTIONS_SQL,
-  MARK_THREADS_SQL,
   NEXT_ACTIVITY_SQL,
   NEXT_FEEDBACK_SQL,
 } from './mapping/communityPushSql.js';
@@ -25,7 +25,10 @@ import type { FeedbackItem } from './repositories/FeedbackItem.js';
 
 export abstract class SqlCommunityPushRepository implements CommunityPushRepository {
   protected abstract read(sql: string, ...params: SqlValue[]): Promise<Row[]>;
-  protected abstract write(sql: string, ...params: SqlValue[]): Promise<void>;
+  /** Runs the statements in one transaction and returns the rows of each. */
+  protected abstract transact(
+    statements: readonly (readonly [sql: string, ...params: SqlValue[]])[],
+  ): Promise<Row[][]>;
 
   async nextFeedback(oldest: string): Promise<DueFeedback | undefined> {
     const rows = await this.read(NEXT_FEEDBACK_SQL, oldest);
@@ -34,6 +37,7 @@ export abstract class SqlCommunityPushRepository implements CommunityPushReposit
       first && {
         userId: Number(first.user_id),
         language: pushLanguageFromRow(first),
+        threadMark: String(first.thread_mark),
         items: rows.map(feedbackFromRow),
       }
     );
@@ -44,17 +48,33 @@ export abstract class SqlCommunityPushRepository implements CommunityPushReposit
     return row && entryTitleFromRow(row, owner.handle);
   }
 
-  async markFeedback(userId: number, items: readonly FeedbackItem[], at: string): Promise<void> {
+  async claimFeedback(
+    { userId, threadMark, items }: DueFeedback,
+    at: string,
+  ): Promise<FeedbackItem[]> {
     const comments = items.flatMap((item) => (item.kind === 'comment' ? [item.commentId] : []));
     const reactions = items.flatMap(({ kind, collection, itemId, author }) =>
       kind === 'reaction' ? [[collection, itemId, author.id]] : [],
     );
     const lastInThreads = items.findLast(({ kind }) => kind === 'thread')?.createdAt;
-    if (comments.length > 0) await this.write(MARK_COMMENTS_SQL, at, JSON.stringify(comments));
-    if (reactions.length > 0) {
-      await this.write(MARK_REACTIONS_SQL, at, userId, JSON.stringify(reactions));
-    }
-    if (lastInThreads !== undefined) await this.write(MARK_THREADS_SQL, userId, lastInThreads);
+    const [claimedComments, claimedReactions, claimedThreads] = await this.transact([
+      [CLAIM_COMMENTS_SQL, at, JSON.stringify(comments)],
+      [CLAIM_REACTIONS_SQL, at, userId, JSON.stringify(reactions)],
+      ...(lastInThreads === undefined
+        ? []
+        : [[CLAIM_THREADS_SQL, userId, lastInThreads, threadMark] as const]),
+    ]);
+    const commentIds = new Set(claimedComments?.map((row) => Number(row.comment_id)));
+    const reactionKeys = new Set(
+      claimedReactions?.map((row) =>
+        reactionKey(String(row.collection), Number(row.item_id), Number(row.author_id)),
+      ),
+    );
+    return items.filter(({ kind, commentId, collection, itemId, author }) => {
+      if (kind === 'comment') return commentIds.has(Number(commentId));
+      if (kind === 'reaction') return reactionKeys.has(reactionKey(collection, itemId, author.id));
+      return claimedThreads?.length === 1;
+    });
   }
 
   async nextActivity(limits: DueActivityLimits): Promise<DueActivity | undefined> {
@@ -68,17 +88,32 @@ export abstract class SqlCommunityPushRepository implements CommunityPushReposit
       today,
     );
     const [first] = rows;
-    return (
-      first && {
-        userId: Number(first.follower_id),
-        language: pushLanguageFromRow(first),
-        rows: rows.map(pushActivityFromRow),
-      }
-    );
+    if (!first) return undefined;
+    const alone = Number(first.person_count) === 1;
+    return {
+      userId: Number(first.follower_id),
+      language: pushLanguageFromRow(first),
+      mark: String(first.user_mark),
+      followeeIds: JSON.parse(String(first.followee_ids)) as number[],
+      people: (alone ? [first] : rows).map((row) => ({
+        id: Number(row.user_id),
+        name: String(row.name),
+        handle: String(row.handle),
+      })),
+      rows: alone ? rows.map(pushActivityFromRow) : [],
+      titleCount: Number(first.title_count),
+    };
   }
 
-  async markActivity(userId: number, followeeIds: readonly number[], at: string): Promise<void> {
-    await this.write(MARK_FOLLOWS_SQL, at, userId, JSON.stringify(followeeIds));
-    await this.write(MARK_ACTIVITY_SQL, userId, at);
+  async claimActivity({ userId, mark, followeeIds }: DueActivity, at: string): Promise<boolean> {
+    const [, claimed] = await this.transact([
+      [CLAIM_FOLLOWS_SQL, userId, at, mark, JSON.stringify(followeeIds)],
+      [CLAIM_ACTIVITY_SQL, userId, at, mark],
+    ]);
+    return claimed?.length === 1;
   }
+}
+
+function reactionKey(collection: string, itemId: number, authorId: number): string {
+  return `${collection}-${itemId}-${authorId}`;
 }

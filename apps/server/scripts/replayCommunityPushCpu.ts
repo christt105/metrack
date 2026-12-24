@@ -9,11 +9,6 @@ const [file = '', index = '0'] = process.argv.slice(2);
 const { vapid, calls } = JSON.parse(readFileSync(file, 'utf8')) as CommunityPushRecordings;
 const call = calls[Number(index)]!;
 let left: string[] = [];
-let pushes = 0;
-globalThis.fetch = (async () => {
-  pushes += 1;
-  return new Response(null, { status: 201 });
-}) as typeof fetch;
 const send = communityPushIsolate(
   databaseOf(async () => JSON.parse(left.shift() ?? '{"results":[]}') as D1Result),
   vapid,
@@ -22,13 +17,12 @@ const send = communityPushIsolate(
 /** CPU in ms of one call, on the main thread and in the whole process, which adds WebCrypto and the compiler. */
 async function measure(): Promise<[number, number]> {
   left = [...call.answers];
-  pushes = 0;
   const thread = process.threadCpuUsage();
   const whole = process.cpuUsage();
   await send();
   const threadUsed = process.threadCpuUsage(thread);
   const wholeUsed = process.cpuUsage(whole);
-  if (pushes !== call.pushes) throw new Error(`sent ${pushes} pushes, not ${call.pushes}`);
+  if (left.length > 0) throw new Error(`left ${left.length} statements`);
   return [(threadUsed.user + threadUsed.system) / 1000, (wholeUsed.user + wholeUsed.system) / 1000];
 }
 

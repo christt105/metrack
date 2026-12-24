@@ -1,28 +1,29 @@
-import type { ActivityRow } from '@metrack/domain';
+import type { DueActivityRow } from '../storage/repositories/DueActivityRow.js';
 import type { CommunityPushTexts } from './CommunityPushTexts.js';
 
-const MAX_TITLES = 2;
-
-/** What one person did, in one sentence: the first two titles, and how many more there are. */
-export function describeActivity(rows: readonly ActivityRow[], texts: CommunityPushTexts): string {
-  const byTitle = new Map<string, ActivityRow[]>();
+/** What one person did, in one sentence: the titles `rows` are about, and how many of the `titleCount` are left. */
+export function describeActivity(
+  name: string,
+  rows: readonly DueActivityRow[],
+  titleCount: number,
+  texts: CommunityPushTexts,
+): string {
+  const byTitle = new Map<string, DueActivityRow[]>();
   for (const row of rows) {
     const key = titleKeyOf(row);
     byTitle.set(key, [...(byTitle.get(key) ?? []), row]);
   }
-  const titles = [...byTitle.values()];
-  const parts = titles.slice(0, MAX_TITLES).flatMap((group) => titleParts(group, texts));
-  const more = titles.length - MAX_TITLES;
+  const parts = [...byTitle.values()].flatMap((group) => titleParts(group, texts));
+  const more = titleCount - byTitle.size;
   if (more > 0) parts.push(texts.moreTitles(more));
-  return `${rows[0]?.person.name ?? ''} ${texts.list(parts)}`;
+  return `${name} ${texts.list(parts)}`;
 }
 
-/** Tells the titles apart, taking the seasons of a series as one. */
-export function titleKeyOf(row: ActivityRow): string {
-  return row.seriesId === null ? `${row.collection}-${row.itemId}` : `series-${row.seriesId}`;
+function titleKeyOf({ seriesId, collection, itemId }: DueActivityRow): string {
+  return seriesId === null ? `${collection}-${itemId}` : `series-${seriesId}`;
 }
 
-function titleParts(rows: readonly ActivityRow[], texts: CommunityPushTexts): string[] {
+function titleParts(rows: readonly DueActivityRow[], texts: CommunityPushTexts): string[] {
   const title = rows[0]?.title ?? '';
   const parts: string[] = [];
   const watched = rows.filter(({ kind }) => kind === 'episodes');
@@ -39,7 +40,7 @@ function titleParts(rows: readonly ActivityRow[], texts: CommunityPushTexts): st
 }
 
 function watchedPart(
-  rows: readonly ActivityRow[],
+  rows: readonly DueActivityRow[],
   title: string,
   texts: CommunityPushTexts,
 ): string {

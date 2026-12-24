@@ -5,12 +5,14 @@ import type { ObserveMovieDatesRequest } from '../alerts/ObserveMovieDatesReques
 import type { RecordDateAlertsRequest } from '../alerts/RecordDateAlertsRequest.js';
 import type { RecordAlertsRequest } from '../alerts/RecordAlertsRequest.js';
 import type { CommunityBackfillRequest } from '../community/CommunityBackfillRequest.js';
+import type { CommunityPushRequest } from '../community/CommunityPushRequest.js';
 import type { ConnectorService } from '../sync/ConnectorService.js';
 import { ApiError } from './ApiError.js';
 import type { ApiRoutes } from './ApiRoutes.js';
 import { jsonResponse } from './jsonResponse.js';
 import type { RouteRequest } from './RouteRequest.js';
 import { communityBackfillBody } from './schemas/communityBackfillBody.js';
+import { communityPushBody } from './schemas/communityPushBody.js';
 import { deliverAlertBody } from './schemas/deliverAlertBody.js';
 import { reconcileSeasonsBody } from './schemas/reconcileSeasonsBody.js';
 import { observeMovieDatesBody } from './schemas/observeMovieDatesBody.js';
@@ -63,8 +65,10 @@ const SYNC_BODY_LIMIT = 8_388_608;
  * `/season-catalog-refresh` and `/steam-achievements` run one capped batch of the matching background job and
  * answer `{ processed, more }`; only a `connector` token may call them, and they answer 501 without the TMDB or
  * the Steam key. `/community-activity` creates one capped page of the recent community activity that was never
- * recorded, or only counts it, and also answers the cursor of the next page. `/community-push` sends the community
- * notification of one user, if anyone has one due, and answers 501 without the VAPID keys.
+ * recorded, or only counts it, and also answers the cursor of the next page. `/community-push` marks the
+ * community notification of one user as told and hands it over with their push subscriptions, for the connector to
+ * send, and takes what the push services said about the previous one. It answers 501 without the VAPID keys and 409
+ * when the connector has other ones.
  */
 export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorService): void {
   const mayAct = (request: RouteRequest, userId: number): void => {
@@ -221,10 +225,14 @@ export function registerConnectorRoutes(routes: ApiRoutes, service: ConnectorSer
     return service.catchUpSteamAchievements();
   });
 
-  routes.post('/api/connector/maintenance/community-push', { config }, async (request) => {
-    connectorOnly(request);
-    return service.sendCommunityPush();
-  });
+  routes.post<{ Body: CommunityPushRequest }>(
+    '/api/connector/maintenance/community-push',
+    { config, schema: { body: communityPushBody } },
+    async (request) => {
+      connectorOnly(request);
+      return service.communityPush(request.body);
+    },
+  );
 
   routes.post<{ Body: CommunityBackfillRequest }>(
     '/api/connector/maintenance/community-activity',

@@ -65,7 +65,6 @@ const activity = `INSERT INTO activity (user_id, kind, collection, item_id, day,
 async function record(): Promise<CommunityPushRecordings> {
   const vapid = { ...(await generateVapidKeys()), subject: 'mailto:ops@example.com' };
   const miniflare = localMiniflare({ d1: 'metrack-community-cpu', r2: true });
-  const realFetch = globalThis.fetch;
   try {
     const raw = (await miniflare.getD1Database('DB')) as unknown as D1Database;
     await applyD1Migrations(raw);
@@ -97,23 +96,16 @@ async function record(): Promise<CommunityPushRecordings> {
     ] as const) {
       for (const sql of prepare) await run(sql);
       const answers: string[] = [];
-      let pushes = 0;
       const db = databaseOf(async (statement) => {
         const result = await statement();
         answers.push(JSON.stringify(result));
         return result;
       }, raw);
-      globalThis.fetch = (async () => {
-        pushes += 1;
-        return new Response(null, { status: 201 });
-      }) as typeof fetch;
       await communityPushIsolate(db, vapid)();
-      globalThis.fetch = realFetch;
-      calls.push({ name, answers, pushes });
+      calls.push({ name, answers });
     }
     return { vapid, calls };
   } finally {
-    globalThis.fetch = realFetch;
     await miniflare.dispose();
   }
 }
@@ -142,9 +134,9 @@ async function main(): Promise<void> {
       },
     });
     console.log(
-      `${'CPU ms per call, 2 devices'.padEnd(30)} D1  pushes   cold thread/process   warm thread/process`,
+      `${'CPU ms per call, 2 devices'.padEnd(30)} D1   cold thread/process   warm thread/process`,
     );
-    for (const [position, { name, answers, pushes }] of recordings.calls.entries()) {
+    for (const [position, { name, answers }] of recordings.calls.entries()) {
       const runs: number[][] = [];
       while (runs.length < PROCESSES) {
         const batch = Array.from({ length: AT_ONCE }, () =>
@@ -158,7 +150,6 @@ async function main(): Promise<void> {
       console.log(
         name.padEnd(30),
         String(answers.length).padStart(2),
-        String(pushes).padStart(7),
         `${coldThread} / ${coldProcess}`.padStart(21),
         `${warmThread} / ${warmProcess}`.padStart(21),
       );

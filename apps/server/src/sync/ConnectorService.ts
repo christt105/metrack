@@ -31,6 +31,9 @@ import type { ReleaseState } from '../alerts/ReleaseState.js';
 import { ApiError } from '../api/ApiError.js';
 import type { CommunityBackfillBatch } from '../community/CommunityBackfillBatch.js';
 import type { CommunityBackfillRequest } from '../community/CommunityBackfillRequest.js';
+import type { CommunityPushHandover } from '../community/CommunityPushHandover.js';
+import type { CommunityPushRequest } from '../community/CommunityPushRequest.js';
+import { toPushDeviceTarget } from '../push/toPushDeviceTarget.js';
 import type { OperatorDevice } from '../push/OperatorDevice.js';
 import { OWNER_ID } from '../users/OWNER_ID.js';
 import { CATCH_UP_LIMITS } from './CATCH_UP_LIMITS.js';
@@ -112,12 +115,7 @@ export class ConnectorService {
   /** The owner's push subscriptions with their keys, for the connector to send operator alerts to directly. */
   operatorDevices(): Promise<OperatorDevice[]> {
     return this.deps.scope.run(OWNER_ID, async () =>
-      (await this.deps.subscriptions.list()).map(({ id, endpoint, p256dh, auth }) => ({
-        id,
-        endpoint,
-        p256dh,
-        auth,
-      })),
+      (await this.deps.subscriptions.list()).map(toPushDeviceTarget),
     );
   }
 
@@ -265,16 +263,16 @@ export class ConnectorService {
     return job.runCatchUp(CATCH_UP_LIMITS.steamAchievements);
   }
 
-  /** Sends the community notification of one user, if anyone has one due. */
-  sendCommunityPush(): Promise<CatchUpBatch> {
-    const job = this.deps.maintenance?.communityPush;
-    if (!job) {
+  /** Records what became of the last community notification handed over and claims the next one. */
+  communityPush(request: CommunityPushRequest): Promise<CommunityPushHandover> {
+    const desk = this.deps.maintenance?.communityPush;
+    if (!desk) {
       throw ApiError.notImplemented(
         'push_not_configured',
         'The server has no VAPID keys, so it sends no notifications',
       );
     }
-    return job.runCatchUp(CATCH_UP_LIMITS.communityPush);
+    return desk.handOver(request);
   }
 
   /** Runs one capped batch of the community activity backfill, or counts what it would create. */

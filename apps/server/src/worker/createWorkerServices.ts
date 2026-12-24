@@ -1,4 +1,6 @@
 import { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
+import { CommunityNewsClaimer } from '../community/CommunityNewsClaimer.js';
+import { CommunityPushDesk } from '../community/CommunityPushDesk.js';
 import { CommunityPushJob } from '../community/CommunityPushJob.js';
 import { createCommunityActivityBackfill } from '../community/createCommunityActivityBackfill.js';
 import { AccountDeletionService } from '../account/AccountDeletionService.js';
@@ -184,8 +186,17 @@ export function createWorkerServices(
     notifierFor: pushNotifierFor,
     logger,
   });
-  const communityPush =
-    pushSender && new CommunityPushJob(repositories.communityPush, pushNotifierFor, now);
+  const communityNews = new CommunityNewsClaimer(repositories.communityPush);
+  const communityPush = pushSender && new CommunityPushJob(communityNews, pushNotifierFor);
+  const communityPushDesk =
+    pushSender &&
+    new CommunityPushDesk(
+      communityNews,
+      repositories.pushSubscriptions,
+      scope,
+      pushSender.publicKey,
+      now,
+    );
   const seasonCatalogs = tmdb
     ? new SeasonCatalogBackfill(
         repositories.seasonCatalogBackfill,
@@ -206,7 +217,7 @@ export function createWorkerServices(
       ...(catalogRefresh ? { catalogRefresh } : {}),
       ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
       ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
-      ...(communityPush ? { communityPush } : {}),
+      ...(communityPushDesk ? { communityPush: communityPushDesk } : {}),
       communityActivity: createCommunityActivityBackfill(repositories, scope, now),
     },
     fetchFn: fetchForWorker,
