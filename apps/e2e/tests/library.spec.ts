@@ -38,6 +38,10 @@ test('saves tracking edits and sees them on returning from the library', async (
   await page.getByRole('textbox', { name: 'Reseña' }).fill(review);
   await expect(page.getByText('3 cambios', { exact: true })).toBeVisible();
   await save.click();
+  await page
+    .getByRole('dialog', { name: '¿Cuándo lo terminaste?' })
+    .getByRole('button', { name: 'Dejar sin fecha' })
+    .click();
   await expect(page.getByRole('heading', { name: EDIT_MOVIE, exact: true })).toBeVisible();
   await expect(page.getByText(review, { exact: true })).toBeVisible();
 
@@ -48,6 +52,7 @@ test('saves tracking edits and sees them on returning from the library', async (
   await expect(page.getByText(review, { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Editar detalles' }).click();
   await expect(page.getByRole('radio', { name: 'Increíble', exact: true })).toBeChecked();
+  await expect(page.getByRole('combobox', { name: 'Final' })).toHaveValue('');
 });
 
 test('searches the fake provider and adds its result to the library', async ({ page }, info) => {
