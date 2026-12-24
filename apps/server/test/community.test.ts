@@ -151,7 +151,10 @@ describe.each(createBackends())('$name community', (backend) => {
     const put = (body?: unknown) =>
       app.request('/api/community/follows/2', {
         method: 'PUT',
-        headers: { cookie: cookies.get(1) ?? '', 'content-type': 'application/json' },
+        headers: {
+          cookie: cookies.get(1) ?? '',
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     const state = async () => {
