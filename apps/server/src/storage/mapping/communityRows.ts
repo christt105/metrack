@@ -15,6 +15,7 @@ export function personFromRow(row: Row): CommunityPerson {
     avatar: imageSrc(text(row.avatar), handle, 'thumb'),
     following: Boolean(row.following),
     followsYou: Boolean(row.follows_you),
+    notify: Boolean(row.notify),
   };
 }
 
@@ -28,7 +29,11 @@ export function datedEntryFromRow(row: Row): DatedEntry {
 }
 
 export function followFromRow(row: Row): ExportedFollow {
-  return { userId: Number(row.followee_id), createdAt: String(row.created_at) };
+  return {
+    userId: Number(row.followee_id),
+    createdAt: String(row.created_at),
+    notify: Boolean(row.notify),
+  };
 }
 
 export function storedActivityFromRow(row: Row): StoredActivity {

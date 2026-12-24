@@ -7,11 +7,13 @@ import type { StoredActivity } from './StoredActivity.js';
 export interface ActivityRepository {
   people(viewer: number): Promise<CommunityPerson[]>;
   person(viewer: number, handle: string): Promise<CommunityPerson | undefined>;
+  /** False when the user is not visible. `notify` turns their notifications on or off; without it they stay as they are. */
   setFollowing(
     viewer: number,
     userId: number,
     following: boolean,
     createdAt: string,
+    notify?: boolean,
   ): Promise<boolean>;
   rows(
     viewer: number,

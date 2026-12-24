@@ -5,6 +5,7 @@ export const communityEn = {
   follow: 'Follow',
   unfollow: 'Unfollow',
   followsYou: 'Follows you',
+  notifyLabel: (name: string) => `Notify me about ${name}'s activity`,
   publicPage: 'Open public page',
   privateActivity: 'People cannot see your activity while your public page is off.',
   feedEmpty: 'No activity from people you follow in this period.',

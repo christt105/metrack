@@ -22,6 +22,7 @@ import { AfterBackupTasks } from '../cloudbackup/AfterBackupTasks.js';
 import { CloudImageVariantsJob } from '../cloudvariants/CloudImageVariantsJob.js';
 import { createCloudImageVariants } from '../cloudvariants/createCloudImageVariants.js';
 import { CatchUp } from './CatchUp.js';
+import { CommunityPushLoop } from './CommunityPushLoop.js';
 import { CloudClient } from './CloudClient.js';
 import type { ConnectorConfig } from './ConnectorConfig.js';
 import { ConnectorQueue } from './ConnectorQueue.js';
@@ -175,13 +176,23 @@ function startReleaseAlerts(
     logger.error('release alerts are enabled but TMDB_API_KEY is not set, so none are sent');
     return undefined;
   }
+  const releases = new ConnectorReleaseAlerts(cloud, new TmdbReleaseSource(tmdb), alerts, logger);
+  const community = new CommunityPushLoop(cloud, logger);
   const scheduler = new ReleaseWatchScheduler(
-    new ConnectorReleaseAlerts(cloud, new TmdbReleaseSource(tmdb), alerts, logger),
+    {
+      tick: async () => {
+        try {
+          await releases.tick();
+        } finally {
+          await community.tick();
+        }
+      },
+    },
     logger,
   );
   scheduler.start(alerts.tickMs);
   logger.info(
-    `release alerts on: from ${alerts.notifyFromHour}:00 Madrid time, delivered through the cloud as Web Push`,
+    `release alerts on: from ${alerts.notifyFromHour}:00 Madrid time, delivered through the cloud as Web Push, with the community notifications on the same tick`,
   );
   return scheduler;
 }

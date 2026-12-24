@@ -104,7 +104,9 @@ export class ApiRoutes {
       const params = schema?.params
         ? validateInput('params', schema.params, { ...context.req.param() })
         : { ...context.req.param() };
-      const checkedBody = schema?.body ? validateInput('body', schema.body, body) : body;
+      const skipped = body === undefined && options.bodyOptional === true;
+      const checkedBody =
+        schema?.body && !skipped ? validateInput('body', schema.body, body) : body;
       const query = schema?.querystring
         ? validateInput('querystring', schema.querystring, queryOf(url))
         : queryOf(url);

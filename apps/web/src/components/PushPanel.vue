@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { PushDevice } from '@metrack/domain';
+import type { PushDevice, UserSettings } from '@metrack/domain';
 import { useApi } from '../composables/useApi';
 import { useLoader } from '../composables/useLoader';
 import { useMessages } from '../composables/useMessages';
@@ -8,7 +8,14 @@ import { BrowserPush } from '../pwa/BrowserPush';
 import ErrorNotice from './ErrorNotice.vue';
 
 const messages = useMessages();
-const props = defineProps<{ browser?: BrowserPush; reviewAlerts?: boolean }>();
+type Alert = 'reviewAlerts' | 'communityAlerts' | 'commentAlerts';
+const ALERTS = [
+  { key: 'reviewAlerts', test: 'review-alerts' },
+  { key: 'communityAlerts', test: 'community-alerts' },
+  { key: 'commentAlerts', test: 'comment-alerts' },
+] as const;
+
+const props = defineProps<{ browser?: BrowserPush; alerts?: Pick<UserSettings, Alert> }>();
 const browser =
   props.browser ??
   new BrowserPush({
@@ -24,8 +31,12 @@ const busy = ref(false);
 const error = ref<unknown>(null);
 const reason = ref<string | null>(null);
 const notice = ref<string | null>(null);
-const reviewOn = ref(props.reviewAlerts ?? true);
-const savingReview = ref(false);
+const alertsOn = ref<Record<Alert, boolean>>({
+  reviewAlerts: props.alerts?.reviewAlerts ?? true,
+  communityAlerts: props.alerts?.communityAlerts ?? true,
+  commentAlerts: props.alerts?.commentAlerts ?? true,
+});
+const saving = ref<Alert | null>(null);
 
 async function load() {
   const [status, devices, subscription] = await Promise.all([
@@ -96,17 +107,18 @@ const remove = (device: PushDevice) =>
     await api.push.removeDevice(device.id);
   });
 
-async function toggleReview(event: Event): Promise<void> {
+async function toggleAlert(key: Alert, event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
-  savingReview.value = true;
+  saving.value = key;
   error.value = null;
   try {
-    reviewOn.value = (await api.settings.updateReviewAlerts(input.checked)).reviewAlerts;
+    const stored = await api.settings.updateAlerts({ [key]: input.checked });
+    alertsOn.value[key] = stored[key];
   } catch (cause) {
     error.value = cause;
   } finally {
-    input.checked = reviewOn.value;
-    savingReview.value = false;
+    input.checked = alertsOn.value[key];
+    saving.value = null;
   }
 }
 
@@ -151,19 +163,19 @@ const test = () =>
         </template>
       </template>
       <template v-if="configured">
-        <div class="review">
+        <div v-for="{ key, test: testId } in ALERTS" :key="key" class="alert">
           <label class="check">
             <input
               type="checkbox"
-              name="reviewAlerts"
-              data-test="review-alerts"
-              :checked="reviewOn"
-              :disabled="savingReview"
-              @change="toggleReview"
+              :name="key"
+              :data-test="testId"
+              :checked="alertsOn[key]"
+              :disabled="saving !== null"
+              @change="toggleAlert(key, $event)"
             />
-            <span>{{ messages.pushAlerts.reviewAlerts }}</span>
+            <span>{{ messages.pushAlerts[key] }}</span>
           </label>
-          <small class="muted">{{ messages.pushAlerts.reviewAlertsHint }}</small>
+          <small class="muted">{{ messages.pushAlerts[`${key}Hint`] }}</small>
         </div>
         <h3>{{ messages.pushAlerts.devices }}</h3>
         <p v-if="state.devices.length === 0" class="muted" data-test="push-empty">
@@ -204,7 +216,7 @@ const test = () =>
 </template>
 
 <style scoped>
-.review {
+.alert {
   display: grid;
   gap: 2px;
   margin: 16px 0 0;

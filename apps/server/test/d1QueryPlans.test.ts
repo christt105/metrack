@@ -52,6 +52,8 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     language: null,
     steamId: null,
     reviewAlerts: true,
+    communityAlerts: true,
+    commentAlerts: true,
     nextStaleAfterDays: 90,
   };
   await owner.settings.save(created.id, settings);
@@ -73,6 +75,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   await owner.community.setFollowing(1, created.id, true, 'now');
   await owner.community.rows(1, null, '2026-01-01', '2026-01-02');
   await owner.community.rows(1, created.id, '2026-01-01', '2026-01-02');
+  await owner.community.setFollowing(1, created.id, true, 'now', false);
   await owner.community.follows(1);
   await owner.community.activity(1);
   await owner.community.setFollowing(1, created.id, false, 'now');
@@ -100,6 +103,34 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     }
   }
   await owner.community.prune('2026-01-01');
+  await owner.communityPush.nextFeedback('2026-01-01');
+  await owner.communityPush.nextActivity({
+    oldest: '2026-01-01',
+    settled: '2026-01-02',
+    personBefore: '2026-01-02',
+    userBefore: '2026-01-02',
+    today: '2026-01-02',
+  });
+  for (const collection of ['movie', 'season', 'videogame', 'book', 'series'] as const) {
+    const item = {
+      commentId: 1,
+      owner: { id: 1, name: 'Owner', handle: 'owner' },
+      collection,
+      itemId: 1,
+      author: { id: created.id, name: 'Third' },
+      body: 'Hi',
+      emoji: null,
+      createdAt: '2026-01-01',
+    };
+    await owner.communityPush.title({ ...item, kind: 'comment' });
+    if (collection !== 'movie') continue;
+    await owner.communityPush.markFeedback(
+      1,
+      (['comment', 'reaction', 'thread'] as const).map((kind) => ({ ...item, kind })),
+      '2026-01-02',
+    );
+  }
+  await owner.communityPush.markActivity(1, [created.id], '2026-01-02');
   for (const collection of ['movie', 'season', 'videogame', 'book', 'series'] as const) {
     const entry = { handle: 'third', collection, itemId: 1 };
     await owner.entryThreads.thread(1, entry);
@@ -637,6 +668,21 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /json_each\(\?2\) [dr] WHERE/,
     scan: /^SCAN (d|r|json_each)( EXISTS)? VIRTUAL TABLE/,
     why: 'the community backfill walks the days or the page of rows it is given, not a table',
+  },
+  {
+    sql: /^WITH recipient AS MATERIALIZED/,
+    scan: /^SCAN (device|push_subscription USING COVERING INDEX push_subscription_user|r|due|shown)$/,
+    why: 'the community notifications start from the users with a device and walk what they have pending',
+  },
+  {
+    sql: /^WITH pair AS MATERIALIZED/,
+    scan: /^SCAN (device|push_subscription USING COVERING INDEX push_subscription_user|pair|due)$/,
+    why: 'the community notifications start from the users with a device and walk what they have pending',
+  },
+  {
+    sql: /^UPDATE (comment|reaction|follow) SET notified_at = \?/,
+    scan: /^SCAN json_each VIRTUAL TABLE/,
+    why: 'the community marks walk the rows of the notification just sent',
   },
 ];
 

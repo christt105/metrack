@@ -17,6 +17,7 @@ const ROUTES = [
   ['season-catalogs', 'seasonCatalogs', 2],
   ['steam-library', 'steamLibrary', undefined],
   ['steam-achievements', 'steamAchievements', 4],
+  ['community-push', 'communityPush', 1],
 ] as const;
 
 describe.each(ROUTES)('POST /api/connector/maintenance/%s', (path, key, cap) => {

@@ -7,6 +7,7 @@ import type { UnusedOrderingsCleanup } from '../src/seasons/UnusedOrderingsClean
 import type { SeasonCatalogBackfill } from '../src/seasons/SeasonCatalogBackfill.js';
 import type { SeasonCatalogRefresh } from '../src/seasons/SeasonCatalogRefresh.js';
 import type { SeasonCacheJob } from '../src/seasons/SeasonCacheJob.js';
+import type { CommunityPushJob } from '../src/community/CommunityPushJob.js';
 import { createWorkerHandler } from '../src/worker/createWorkerHandler.js';
 import type { ConnectorSilenceWatch } from '../src/alerts/ConnectorSilenceWatch.js';
 import type { SteamAchievementsBacklog } from '../src/steam/SteamAchievementsBacklog.js';
@@ -14,6 +15,7 @@ import type { SteamLibraryRefresh } from '../src/steam/SteamLibraryRefresh.js';
 import {
   ScheduledTick,
   TICK_CATALOG_REFRESH,
+  TICK_COMMUNITY_USERS,
   TICK_STEAM_REFRESH,
 } from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
@@ -213,6 +215,50 @@ describe('ScheduledTick', () => {
     await tick.run(at(4));
     expect(erased).toEqual([5, 6]);
     expect(lines.at(-1)).toBe('scheduled tick 2026-11-20T04:00:00.000Z: erased=1');
+  });
+
+  it('sends one community notification only while the connector is silent and no reminder went out', async () => {
+    const { service, lines } = setup();
+    let silent = false;
+    let reminded = 0;
+    let processed = 1;
+    const calls: unknown[] = [];
+    const later: string[] = [];
+    const tick = new ScheduledTick({
+      accounts: service,
+      connectorWatch: { run: async () => silent } as unknown as ConnectorSilenceWatch,
+      reviewReminders: { run: async () => reminded } as unknown as ReviewReminderJob,
+      communityPush: {
+        run: async (now: Date, users: number) => {
+          calls.push([now.toISOString(), users]);
+          if (processed < 0) throw new Error('D1 down');
+          return { processed, more: true };
+        },
+      } as unknown as CommunityPushJob,
+      runtimes: {
+        runBatch: async () => (later.push('runtimes'), 0),
+      } as unknown as MovieRuntimeBackfill,
+      logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
+    });
+    await tick.run(at(3));
+    expect(calls).toEqual([]);
+    silent = true;
+    reminded = 1;
+    await tick.run(at(4));
+    expect(calls).toEqual([]);
+    later.length = 0;
+    reminded = 0;
+    await tick.run(at(5));
+    expect(calls).toEqual([['2026-11-20T05:00:00.000Z', TICK_COMMUNITY_USERS]]);
+    expect(later).toEqual([]);
+    expect(lines.at(-1)).toContain(' communityPush=1');
+    processed = 0;
+    await tick.run(at(6));
+    expect(later).toEqual(['runtimes']);
+    processed = -1;
+    await tick.run(at(7));
+    expect(lines).toContain('E community notifications failed: D1 down');
+    expect(later).toEqual(['runtimes', 'runtimes']);
   });
 
   it('checks the season cache when nothing else ran and logs how many entries differ', async () => {

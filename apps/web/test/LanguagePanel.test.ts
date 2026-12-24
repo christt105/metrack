@@ -12,6 +12,8 @@ import { mountWithApi } from './mountWithApi';
 const settings: Omit<UserSettings, 'language'> = {
   steamId: null,
   reviewAlerts: true,
+  communityAlerts: true,
+  commentAlerts: true,
   nextStaleAfterDays: 90,
   jellyfinUser: null,
   mirrorDir: null,

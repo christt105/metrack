@@ -265,6 +265,18 @@ export class ConnectorService {
     return job.runCatchUp(CATCH_UP_LIMITS.steamAchievements);
   }
 
+  /** Sends the community notification of one user, if anyone has one due. */
+  sendCommunityPush(): Promise<CatchUpBatch> {
+    const job = this.deps.maintenance?.communityPush;
+    if (!job) {
+      throw ApiError.notImplemented(
+        'push_not_configured',
+        'The server has no VAPID keys, so it sends no notifications',
+      );
+    }
+    return job.runCatchUp(CATCH_UP_LIMITS.communityPush);
+  }
+
   /** Runs one capped batch of the community activity backfill, or counts what it would create. */
   backfillCommunityActivity(request: CommunityBackfillRequest): Promise<CommunityBackfillBatch> {
     const job = this.deps.maintenance?.communityActivity;

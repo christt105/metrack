@@ -5,17 +5,23 @@ import { USER_ORDERING_SQL } from './seasonOrderingSql.js';
 /** Condition over a season `c` and someone's entry `e` of it: their public page shows the season. */
 export const PUBLISHED_SEASON_SQL = `e.pending_review = 0 AND ${USER_ORDERING_SQL}`;
 
-const entryOf = (collection: string): string => `SELECT 1 FROM ${collection}_entry e
-    WHERE e.user_id = u.id AND e.${collection}_id = ? AND e.pending_review = 0`;
+const entryOf =
+  (collection: string) =>
+  (item: string): string => `SELECT 1 FROM ${collection}_entry e
+    WHERE e.user_id = u.id AND e.${collection}_id = ${item} AND e.pending_review = 0`;
 
-/** Conditions over a user `u`, each binding an item id: whether that user's public page shows the item. */
-const PUBLISHED: Readonly<Record<ActivityCollection, string>> = {
+/** Conditions over a user `u` and the SQL of an item id: whether that user's public page shows the item. */
+const PUBLISHED: Readonly<Record<ActivityCollection, (item: string) => string>> = {
   movie: entryOf('movie'),
   videogame: entryOf('videogame'),
   book: entryOf('book'),
-  season: `SELECT 1 FROM season c JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
-    WHERE c.id = ? AND ${PUBLISHED_SEASON_SQL}`,
-  series: `SELECT 1 FROM series_entry se WHERE se.user_id = u.id AND se.series_id = ? AND COALESCE((
+  season: (
+    item,
+  ) => `SELECT 1 FROM season c JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
+    WHERE c.id = ${item} AND ${PUBLISHED_SEASON_SQL}`,
+  series: (
+    item,
+  ) => `SELECT 1 FROM series_entry se WHERE se.user_id = u.id AND se.series_id = ${item} AND COALESCE((
       SELECT MAX(1 - e.pending_review) FROM season c CROSS JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
       WHERE c.series_id = se.series_id AND ${USER_ORDERING_SQL}
     ), 1) = 1`,
@@ -39,5 +45,13 @@ export function visibleOwnerSql(
 ): string {
   return `SELECT ${columns} FROM user u JOIN user_setting settings ON settings.user_id = u.id
   WHERE ${OWNER[by]} AND ${VISIBLE_PERSON_SQL}
-    AND EXISTS (${PUBLISHED[collection]})`;
+    AND EXISTS (${PUBLISHED[collection]('?')})`;
+}
+
+/** Condition over a user `u` and a row that names an entry: their public page shows the entry. */
+export function publishedEntrySql(row: string): string {
+  const cases = Object.entries(PUBLISHED).map(
+    ([collection, shows]) => `WHEN '${collection}' THEN EXISTS (${shows(`${row}.item_id`)})`,
+  );
+  return `CASE ${row}.collection ${cases.join(' ')} END`;
 }

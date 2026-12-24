@@ -14,6 +14,12 @@ const fromQuery = {
   additionalProperties: false,
 };
 
+const followBody = {
+  type: 'object',
+  properties: { notify: { type: 'boolean' } },
+  additionalProperties: false,
+};
+
 function checkedDay(from: string | undefined): string | undefined {
   if (from !== undefined && !isIsoDate(from))
     throw ApiError.badRequest('invalid_date', 'Invalid from date');
@@ -22,17 +28,23 @@ function checkedDay(from: string | undefined): string | undefined {
 
 export function registerCommunityRoutes(routes: ApiRoutes, service: CommunityService): void {
   routes.get('/api/community/users', (request) => service.people(requireUser(request.user).id));
-  for (const following of [true, false]) {
-    const register = following ? routes.put.bind(routes) : routes.delete.bind(routes);
-    register<{ Params: { id: number } }>(
-      '/api/community/follows/:id',
-      { schema: { params: idParams } },
-      async (request) => {
-        await service.follow(requireUser(request.user).id, request.params.id, following);
-        return new Response(null, { status: 204 });
-      },
-    );
-  }
+  routes.put<{ Params: { id: number }; Body: { notify?: boolean } | undefined }>(
+    '/api/community/follows/:id',
+    { schema: { params: idParams, body: followBody }, bodyOptional: true },
+    async (request) => {
+      const { id } = requireUser(request.user);
+      await service.follow(id, request.params.id, true, request.body?.notify);
+      return new Response(null, { status: 204 });
+    },
+  );
+  routes.delete<{ Params: { id: number } }>(
+    '/api/community/follows/:id',
+    { schema: { params: idParams } },
+    async (request) => {
+      await service.follow(requireUser(request.user).id, request.params.id, false);
+      return new Response(null, { status: 204 });
+    },
+  );
   routes.get<{ Querystring: { from?: string } }>(
     '/api/community/feed',
     { schema: { querystring: fromQuery } },

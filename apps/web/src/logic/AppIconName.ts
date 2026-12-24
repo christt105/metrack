@@ -17,6 +17,7 @@ export type AppIconName =
   | 'calendar'
   | 'list'
   | 'bell'
+  | 'bellOff'
   | 'check'
   | 'refresh'
   | 'sortAsc'

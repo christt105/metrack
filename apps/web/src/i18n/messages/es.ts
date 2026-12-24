@@ -1049,6 +1049,11 @@ export const es: Messages = {
     reviewAlerts: 'Avisar cuando algo quede por reseñar',
     reviewAlertsHint:
       'Cuando una sincronización deja un título por reseñar, o dos horas después de que marques uno si sigue pendiente.',
+    communityAlerts: 'Actividad de la gente que sigo',
+    communityAlertsHint:
+      'Agrupada y como mucho cada media hora. En Personas puedes quitar los avisos de alguien con su campana.',
+    commentAlerts: 'Comentarios y reacciones en lo mío',
+    commentAlertsHint: 'También los comentarios nuevos en las fichas donde ya comentaste.',
   },
   account: {
     title: 'Tus datos y tu cuenta',

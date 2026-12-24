@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue';
 import CommunityActivityList from '../components/CommunityActivityList.vue';
 import CommunityAvatar from '../components/CommunityAvatar.vue';
-import CommunityFollowButton from '../components/CommunityFollowButton.vue';
+import CommunityFollowActions from '../components/CommunityFollowActions.vue';
 import CommunityWatchingList from '../components/CommunityWatchingList.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
 import { useApi } from '../composables/useApi';
@@ -34,11 +34,11 @@ watch(() => props.handle, reload);
           <p class="muted">@{{ profile.person.handle }}</p>
           <a :href="`/u/${profile.person.handle}/`">{{ messages.community.publicPage }}</a>
         </div>
-        <CommunityFollowButton
+        <CommunityFollowActions
           v-if="session.user.value?.id !== profile.person.id"
           :key="profile.person.id"
           :person="profile.person"
-          @changed="profile.person.following = $event"
+          @changed="Object.assign(profile.person, $event)"
         />
       </header>
       <CommunityWatchingList
@@ -72,7 +72,7 @@ header {
 
 .identity {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 200px;
   overflow-wrap: anywhere;
 }
 

@@ -1,4 +1,5 @@
 import type { ActivityRepository } from '../storage/repositories/ActivityRepository.js';
+import type { CommunityPushJob } from '../community/CommunityPushJob.js';
 import type { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
 import type { AccountDeletionService } from '../account/AccountDeletionService.js';
 import type { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
@@ -17,6 +18,8 @@ export interface ScheduledTickDeps {
   community?: ActivityRepository;
   connectorWatch?: ConnectorSilenceWatch;
   reviewReminders?: ReviewReminderJob;
+  /** The fallback for the home connector, which normally sends these. */
+  communityPush?: CommunityPushJob;
   runtimes?: MovieRuntimeBackfill;
   artwork?: GameArtworkBackfill;
   steamRefresh?: SteamLibraryRefresh;

@@ -16,8 +16,9 @@ export class D1UserSettingsRepository implements UserSettingsRepository {
     await execute(
       this.db,
       `INSERT INTO user_setting
-           (user_id, jellyfin_user, mirror_dir, mirror_link_prefix, language, steam_id, review_alerts, next_stale_after_days)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           (user_id, jellyfin_user, mirror_dir, mirror_link_prefix, language, steam_id, review_alerts, next_stale_after_days,
+            community_alerts, comment_alerts)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id) DO UPDATE SET
            jellyfin_user = excluded.jellyfin_user,
            mirror_dir = excluded.mirror_dir,
@@ -25,7 +26,9 @@ export class D1UserSettingsRepository implements UserSettingsRepository {
            language = excluded.language,
            steam_id = excluded.steam_id,
            review_alerts = excluded.review_alerts,
-           next_stale_after_days = excluded.next_stale_after_days`,
+           next_stale_after_days = excluded.next_stale_after_days,
+           community_alerts = excluded.community_alerts,
+           comment_alerts = excluded.comment_alerts`,
       userId,
       settings.jellyfinUser,
       settings.mirrorDir,
@@ -34,6 +37,8 @@ export class D1UserSettingsRepository implements UserSettingsRepository {
       settings.steamId,
       settings.reviewAlerts ? 1 : 0,
       settings.nextStaleAfterDays ?? 0,
+      settings.communityAlerts ? 1 : 0,
+      settings.commentAlerts ? 1 : 0,
     );
   }
 

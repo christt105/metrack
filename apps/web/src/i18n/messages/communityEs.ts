@@ -5,6 +5,7 @@ export const communityEs: typeof communityEn = {
   follow: 'Seguir',
   unfollow: 'Dejar de seguir',
   followsYou: 'Te sigue',
+  notifyLabel: (name) => `Avisarme de la actividad de ${name}`,
   publicPage: 'Abrir página pública',
   privateActivity: 'Tus amigos no ven tu actividad mientras tu página pública esté apagada.',
   feedEmpty: 'No hay actividad de las personas que sigues en este periodo.',

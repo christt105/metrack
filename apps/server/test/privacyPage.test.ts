@@ -65,6 +65,21 @@ describe('privacy page', () => {
     expect(spanish.body).toContain('el identificador de tu cuenta de Google');
   });
 
+  it('says that it stores when someone was last notified', async () => {
+    const api = await createTestApi(fakeFetch({}).fetch);
+    for (const [language, text] of [
+      ['es', 'cuándo se te avisó por última vez'],
+      ['en', 'When you were last notified'],
+    ] as const) {
+      const page = await api.app.inject({
+        method: 'GET',
+        url: '/privacy',
+        headers: { 'accept-language': language },
+      });
+      expect(page.body, language).toContain(text);
+    }
+  });
+
   it('is never shared between languages by a cache', async () => {
     const api = await createTestApi(fakeFetch({}).fetch);
     for (const headers of [{}, { 'accept-language': 'en' }] as Record<string, string>[]) {

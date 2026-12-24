@@ -110,6 +110,11 @@ export class CloudClient {
     return this.request('POST', '/maintenance/community-activity', body);
   }
 
+  /** Sends the community notification of one user, if anyone has one due. */
+  sendCommunityPush(): Promise<CatchUpBatch> {
+    return this.request('POST', '/maintenance/community-push');
+  }
+
   publicPreviewHandles(): Promise<string[]> {
     return this.request('GET', '/public-previews');
   }

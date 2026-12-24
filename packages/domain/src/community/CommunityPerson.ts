@@ -5,4 +5,6 @@ export interface CommunityPerson {
   avatar: string | null;
   following: boolean;
   followsYou: boolean;
+  /** Whether the viewer follows them and wants push notifications about their activity. */
+  notify: boolean;
 }

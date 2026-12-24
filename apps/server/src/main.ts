@@ -11,6 +11,8 @@ import { SessionService } from './auth/SessionService.js';
 import { AsyncUserScope } from './users/AsyncUserScope.js';
 import { seedOwnerSettings } from './users/seedOwnerSettings.js';
 import { UserJobContext } from './users/UserJobContext.js';
+import { CommunityPushJob } from './community/CommunityPushJob.js';
+import { CommunityPushScheduler } from './community/CommunityPushScheduler.js';
 import { pruneCommunityActivity } from './community/pruneCommunityActivity.js';
 import { createCommunityActivityBackfill } from './community/createCommunityActivityBackfill.js';
 import { CommunityEntryService } from './community/CommunityEntryService.js';
@@ -122,6 +124,9 @@ const reviewReminderScheduler = new ReviewReminderScheduler(
   new ReviewReminderJob(repositories.reviewReminders, reviewAlerts),
   logger,
 );
+const communityPush =
+  pushSender && new CommunityPushJob(repositories.communityPush, pushNotifierFor);
+const communityPushScheduler = communityPush && new CommunityPushScheduler(communityPush, logger);
 
 const imageStore = createImageStore(
   db,
@@ -386,6 +391,7 @@ const connector = new ConnectorService({
     ...(catalogRefresh ? { catalogRefresh } : {}),
     ...(steam.refresh ? { steamLibrary: steam.refresh } : {}),
     ...(steam.backlog ? { steamAchievements: steam.backlog } : {}),
+    ...(communityPush ? { communityPush } : {}),
     communityActivity: createCommunityActivityBackfill(repositories, scope),
   },
   reviewAlerts,
@@ -481,6 +487,7 @@ const shutdown = async (): Promise<void> => {
   cloudflareUsageScheduler?.stop();
   releaseScheduler?.stop();
   reviewReminderScheduler.stop();
+  communityPushScheduler?.stop();
   server.close();
   if ('closeIdleConnections' in server) server.closeIdleConnections();
   await jellystatPool?.end();
@@ -506,6 +513,7 @@ gameArtworkScheduler?.start();
 steamRefreshScheduler?.start();
 cloudflareUsageScheduler?.start();
 reviewReminderScheduler.start();
+communityPushScheduler?.start();
 if (!releaseScheduler)
   console.log(
     'Release alerts are disabled, they need TMDB_API_KEY, the VAPID_* variables and ALERTS_ENABLED not set to false',

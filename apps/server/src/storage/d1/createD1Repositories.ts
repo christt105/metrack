@@ -1,4 +1,5 @@
 import { D1ActivityRepository } from './D1ActivityRepository.js';
+import { D1CommunityPushRepository } from './D1CommunityPushRepository.js';
 import type { UserScope } from '../../users/UserScope.js';
 import type { Repositories } from '../repositories/Repositories.js';
 import type { D1Database } from './D1Database.js';
@@ -40,6 +41,7 @@ import { D1VideogameRepository } from './D1VideogameRepository.js';
 export function createD1Repositories(db: D1Database, scope: UserScope): Repositories {
   return {
     community: new D1ActivityRepository(db),
+    communityPush: new D1CommunityPushRepository(db),
     entryThreads: new D1EntryThreadRepository(db),
     friendProgress: new D1FriendProgressRepository(db),
     movies: new D1MovieRepository(db, scope),

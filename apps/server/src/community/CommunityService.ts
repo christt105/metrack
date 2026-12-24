@@ -27,10 +27,14 @@ export class CommunityService {
     return this.repository.people(viewer);
   }
 
-  async follow(viewer: number, userId: number, following: boolean): Promise<void> {
-    if (
-      !(await this.repository.setFollowing(viewer, userId, following, this.now().toISOString()))
-    ) {
+  async follow(
+    viewer: number,
+    userId: number,
+    following: boolean,
+    notify?: boolean,
+  ): Promise<void> {
+    const at = this.now().toISOString();
+    if (!(await this.repository.setFollowing(viewer, userId, following, at, notify))) {
       throw ApiError.notFound();
     }
   }

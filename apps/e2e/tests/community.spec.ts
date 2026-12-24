@@ -50,6 +50,12 @@ test('follows a public profile and opens its grouped activity from Community', a
   await page.getByRole('link', { name: new RegExp(OWNER_NAME) }).click();
   await page.getByRole('button', { name: 'Seguir', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
+  const bell = page.getByRole('button', { name: `Avisarme de la actividad de ${OWNER_NAME}` });
+  await expect(bell).toHaveAttribute('aria-pressed', 'true');
+  await bell.click();
+  await expect(bell).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(bell).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('link', { name: 'Abrir página pública' })).toHaveAttribute(
     'href',
     `/u/${PUBLIC_HANDLE}/`,
