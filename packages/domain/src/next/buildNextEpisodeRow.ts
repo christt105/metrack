@@ -3,6 +3,7 @@ import type { NextEpisodeRow } from '../api/NextEpisodeRow.js';
 import type { NextEpisodeTarget } from '../api/NextEpisodeTarget.js';
 import type { SeasonEpisodeItem } from '../api/SeasonEpisodeItem.js';
 import { episodeKey } from '../episodeKey.js';
+import { hasAired } from '../hasAired.js';
 import { isDone } from '../isDone.js';
 import type { Season } from '../Season.js';
 import { toSeasonEpisodeItem } from '../toSeasonEpisodeItem.js';
@@ -10,6 +11,7 @@ import { unwatchedAired } from '../unwatchedAired.js';
 import { classifyNextRow } from './classifyNextRow.js';
 import type { NextEpisodeInput } from './NextEpisodeInput.js';
 import { releasedItems } from './releasedItems.js';
+import { returningItems } from './returningItems.js';
 
 function watchedOf(season: Season): number | null {
   if (season.watchedCount + season.skippedCount > 0)
@@ -21,7 +23,8 @@ function watchedOf(season: Season): number | null {
 /**
  * The row of the next-episode list for a series, or null when nothing is left to watch in the picked season (or
  * its premiere date is unknown). Only the stored catalog is used: a season without one answers with the number
- * after its watched count.
+ * after its watched count. A returning season only offers the episodes dated after today, or after the day its
+ * catalog was fetched: the ones that aired since then are ready until the next fetch reopens the season.
  */
 export function buildNextEpisodeRow(input: NextEpisodeInput): NextEpisodeRow | null {
   const row = buildUngrouped(input);
@@ -60,6 +63,7 @@ function buildUngrouped(input: NextEpisodeInput): Ungrouped | null {
   const skippedCount = rewatching ? 0 : season.skippedCount;
 
   if (catalog === undefined || catalog.episodes.length === 0) {
+    if (pick.returning) return null;
     const untouched = season.watchedCount + season.skippedCount === 0;
     const premiere = season.firstAirDate !== null && season.firstAirDate > today && untouched;
     const finished =
@@ -104,17 +108,25 @@ function buildUngrouped(input: NextEpisodeInput): Ungrouped | null {
     );
   });
   const released = releasedItems(items, today);
-  const nextKey = unwatchedAired(released, today, undefined, pick.rewatchStart)[0];
+  const returning = pick.returning
+    ? returningItems(items, today, catalog.fetchedAt?.slice(0, 10) ?? today)
+    : null;
+  const nextKey = returning
+    ? returning.find((item) => hasAired(item, today))?.key
+    : unwatchedAired(released, today, undefined, pick.rewatchStart)[0];
   const pending =
     items.find((item) => item.key === nextKey) ??
-    items.find((item) => !item.skipped && !isDone(item, pick.rewatchStart));
+    (returning ?? items).find((item) => !item.skipped && !isDone(item, pick.rewatchStart));
   if (pending === undefined) return null;
   const aired = nextKey !== undefined;
   const premiere = !aired && released.length === 0;
+  const watched = watchedOf(season);
   const progress: NextEpisodeProgress = {
     watched: rewatching
       ? items.filter((item) => item.skipped || isDone(item, pick.rewatchStart)).length
-      : watchedOf(season),
+      : returning && watched !== null
+        ? Math.min(watched, items.length - returning.length)
+        : watched,
     total: items.length,
     skipped: skippedCount,
     rewatch: rewatching,

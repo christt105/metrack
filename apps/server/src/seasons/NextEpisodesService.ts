@@ -4,6 +4,7 @@ import {
   sortNextRows,
   DEFAULT_NEXT_STALE_AFTER_DAYS,
   pickNextSeason,
+  listReturningPicks,
   type NextEpisodeRow,
   type NextEpisodesResponse,
   type NextSeasonPick,
@@ -14,13 +15,14 @@ import type { NextEpisodesDeps } from './NextEpisodesDeps.js';
 
 interface Candidate {
   seriesId: number;
-  pick: NextSeasonPick;
+  picks: NextSeasonPick[];
 }
 
 /**
  * The episode that is next for each series of the user. Series are chosen from their season entries first, so the
  * watches, the catalog and the filler classification are only read for the picked season of a series that has
- * something to watch. Nothing is fetched from a provider: a season without a stored catalog answers by number.
+ * something to watch. A series with nothing to watch next can come back through a completed season with episodes
+ * yet to air. Nothing is fetched from a provider: a season without a stored catalog answers by number.
  */
 export class NextEpisodesService {
   private readonly now: () => Date;
@@ -38,39 +40,49 @@ export class NextEpisodesService {
     const marks = await this.deps.series.listNextMarks();
     const staleAfterDays = await this.staleAfterDays();
     const today = this.now().toISOString().slice(0, 10);
-    const candidates = this.candidates(seasons, today);
+    const awaiting = new Set(await this.deps.seasons.listAwaitingIds(today));
+    const candidates = this.candidates(seasons, today, awaiting);
     const series = new Map(
       (await this.deps.series.getMany(candidates.map((c) => c.seriesId))).map((s) => [s.id, s]),
     );
     const rows: NextEpisodeRow[] = [];
-    for (const { seriesId: id, pick } of candidates) {
+    for (const { seriesId: id, picks } of candidates) {
       const owner = series.get(id);
       if (!owner) continue;
       const entry = await this.deps.watches.getEntry(id);
       if (isHiddenFromNext(marks.get(id)?.hiddenAt ?? undefined, entry?.lastActivityAt ?? null))
         continue;
       const watches = entry?.watched ?? {};
-      const catalog = await this.deps.catalog.get(pick.season.id);
-      const row = buildNextEpisodeRow({
-        series: owner,
-        pick,
-        catalog:
-          catalog?.complete === true && catalog.episodes.length > 0
-            ? { episodes: catalog.episodes, source: catalog.source }
-            : undefined,
-        watches,
-        skipped: entry?.skipped ?? [],
-        filler:
-          catalog === undefined
-            ? {}
-            : ((await this.deps.filler.get(pick.season.id))?.categories ?? {}),
-        today,
-        lastActivityAt: entry?.lastActivityAt ?? null,
-        pinned: marks.get(id)?.pinnedAt != null,
-        latestViewing: latestViewingDate(watches),
-        staleAfterDays,
-      });
-      if (row) rows.push(row);
+      for (const pick of picks) {
+        const catalog = await this.deps.catalog.get(pick.season.id);
+        const row = buildNextEpisodeRow({
+          series: owner,
+          pick,
+          catalog:
+            catalog?.complete === true && catalog.episodes.length > 0
+              ? {
+                  episodes: catalog.episodes,
+                  source: catalog.source,
+                  fetchedAt: catalog.fetchedAt,
+                }
+              : undefined,
+          watches,
+          skipped: entry?.skipped ?? [],
+          filler:
+            catalog === undefined
+              ? {}
+              : ((await this.deps.filler.get(pick.season.id))?.categories ?? {}),
+          today,
+          lastActivityAt: entry?.lastActivityAt ?? null,
+          pinned: marks.get(id)?.pinnedAt != null,
+          latestViewing: latestViewingDate(watches),
+          staleAfterDays,
+        });
+        if (row) {
+          rows.push(row);
+          break;
+        }
+      }
     }
     return { rows: sortNextRows(rows) };
   }
@@ -100,7 +112,11 @@ export class NextEpisodesService {
     return settings === undefined ? DEFAULT_NEXT_STALE_AFTER_DAYS : settings.nextStaleAfterDays;
   }
 
-  private candidates(seasons: readonly Season[], today: string): Candidate[] {
+  private candidates(
+    seasons: readonly Season[],
+    today: string,
+    awaiting: ReadonlySet<number>,
+  ): Candidate[] {
     const bySeries = new Map<number, Season[]>();
     for (const season of seasons) {
       const list = bySeries.get(season.seriesId) ?? [];
@@ -110,7 +126,8 @@ export class NextEpisodesService {
     const found: Candidate[] = [];
     for (const [seriesId, own] of bySeries) {
       const pick = pickNextSeason(own, today);
-      if (pick) found.push({ seriesId, pick });
+      const picks = pick ? [pick] : listReturningPicks(own, awaiting);
+      if (picks.length > 0) found.push({ seriesId, picks });
     }
     return found;
   }

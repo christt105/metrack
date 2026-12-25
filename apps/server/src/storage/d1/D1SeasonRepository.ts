@@ -1,5 +1,6 @@
 import type { Season, SeasonOrderingNotice } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
+import { AWAITING_SEASON_IDS_SQL } from '../mapping/awaitingSeasonsSql.js';
 import { completedEntryFromRow } from '../mapping/completedEntryFromRow.js';
 import { bumpCatalogVersionWhen } from '../mapping/catalogVersionSql.js';
 import {
@@ -56,6 +57,11 @@ export class D1SeasonRepository extends D1TableRepository<Season> implements Sea
       seriesId,
       episodeGroup ?? '',
     );
+  }
+
+  async listAwaitingIds(today: string): Promise<number[]> {
+    const rows = await queryAll(this.db, AWAITING_SEASON_IDS_SQL, this.scope.userId(), today);
+    return rows.map((row) => Number(row.season_id));
   }
 
   async listOrderingsInUse(seriesId: number): Promise<(string | null)[]> {

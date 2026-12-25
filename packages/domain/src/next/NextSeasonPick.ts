@@ -7,4 +7,6 @@ export interface NextSeasonPick {
   rewatchStart: string | null;
   rewatch: boolean;
   newSeason: boolean;
+  /** A completed season brought back by episodes yet to air: only those are offered. */
+  returning?: boolean;
 }

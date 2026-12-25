@@ -231,6 +231,7 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
   const season = await owner.seasons.create({ ...emptySeason(), seriesId: series.id });
   await owner.seasons.listSeriesIds();
   await owner.seasons.listBySeries(series.id);
+  await owner.seasons.listAwaitingIds('2026-03-05');
   await owner.seasons.listByOrdering(series.id, null);
   await owner.seasons.listOrderingsInUse(series.id);
   await owner.seasons.deleteUnusedOrderings(5);
@@ -637,6 +638,11 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     sql: /^SELECT s\.season_id, s\.source, \( SELECT json_array/,
     scan: /^SCAN (e|json_each) VIRTUAL TABLE/,
     why: 'the slim catalogs walk the seasons asked for and the episodes of each, not a table',
+  },
+  {
+    sql: /^SELECT e\.season_id FROM season_entry e JOIN season_episodes c/,
+    scan: /^SCAN j( EXISTS)? VIRTUAL TABLE/,
+    why: 'the seasons awaiting episodes walk the episodes of each completed season of the user, not a table',
   },
   { sql: /^SELECT \* FROM user ORDER BY id$/, scan: /^SCAN user/, why: 'admin account list' },
   {
