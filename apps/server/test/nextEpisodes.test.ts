@@ -324,6 +324,10 @@ describe('GET /api/next', () => {
         seasons: [{ number: 1, status: 'in_progress', episodes: aired(200 + i * 2, 201 + i * 2) }],
       });
     }
+    addShow({
+      title: 'Finished',
+      seasons: [{ number: 1, status: 'completed', episodes: aired(299) }],
+    });
     const before = await count();
     for (let i = 0; i < 20; i += 1) {
       addShow({
@@ -559,6 +563,29 @@ describe('a completed season with episodes yet to air', () => {
       });
     }
     expect((await next()).body.rows).toEqual([]);
+  });
+
+  it('only looks into the catalogs of the series that a returning season could bring back', async () => {
+    const back = returning('Back', 940, '2026-04-09');
+    const other = returning('Other', 950, '2026-04-09');
+    const current = addShow({
+      title: 'Current',
+      seasons: [
+        { number: 1, status: 'completed', episodes: upcoming([960], '2026-04-09') },
+        { number: 2, status: 'in_progress', episodes: aired(965) },
+      ],
+    });
+    const spy = vi.spyOn(api.seasons, 'listAwaitingIds');
+
+    expect(titles((await next(`?series=${back.seriesId}`)).body)).toEqual(['Back']);
+    expect(spy.mock.calls).toEqual([[back.seasonIds, '2026-03-05']]);
+
+    spy.mockClear();
+    expect(titles((await next(`?series=${current.seriesId}`)).body)).toEqual(['Current']);
+    expect(spy).not.toHaveBeenCalled();
+
+    expect(titles((await next()).body).sort()).toEqual(['Back', 'Current', 'Other']);
+    expect(spy.mock.calls).toEqual([[[...back.seasonIds, ...other.seasonIds], '2026-03-05']]);
   });
 
   it('keeps the pinned and hidden choices of the user', async () => {

@@ -28,6 +28,8 @@ const DEFAULT_PROFILE: Record<string, number> = {
   'public image': 600,
   'public comments': 40,
   'owner GET /api/media': 30,
+  'owner GET /api/next': 30,
+  'owner GET /api/next one series': 30,
   'owner GET media status': 5,
   'owner GET media recent': 5,
   'owner GET title detail': 40,
@@ -281,6 +283,17 @@ async function main(): Promise<void> {
       );
     }
 
+    const finished = await raw
+      .prepare(
+        `SELECT s.series_id FROM season_entry e JOIN season s ON s.id = e.season_id
+          WHERE e.user_id = ? GROUP BY s.series_id HAVING min(e.status = 'completed') = 1 ORDER BY s.series_id LIMIT 1`,
+      )
+      .bind(USER_ID)
+      .first();
+    const finishedSeriesId = Number((finished as { series_id: number } | null)?.series_id);
+    if (!Number.isInteger(finishedSeriesId))
+      throw new Error('The measure data has no completed series for the user');
+
     const meter: Counters = { read: 0, written: 0, queries: 0 };
     const app = createWorkerApp({
       DB: meterOf(raw, meter),
@@ -373,6 +386,13 @@ async function main(): Promise<void> {
         name: 'owner GET media recent',
         method: 'GET',
         path: '/api/media?sort=recent',
+        owner: true,
+      },
+      { name: 'owner GET /api/next', method: 'GET', path: '/api/next', owner: true },
+      {
+        name: 'owner GET /api/next one series',
+        method: 'GET',
+        path: `/api/next?series=${finishedSeriesId}`,
         owner: true,
       },
       { name: 'owner GET title detail', method: 'GET', path: '/api/movies/1001', owner: true },

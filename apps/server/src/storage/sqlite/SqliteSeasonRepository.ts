@@ -62,10 +62,10 @@ export class SqliteSeasonRepository
     );
   }
 
-  async listAwaitingIds(today: string): Promise<number[]> {
+  async listAwaitingIds(seasonIds: readonly number[], today: string): Promise<number[]> {
     return this.db
       .prepare(AWAITING_SEASON_IDS_SQL)
-      .all(this.scope.userId(), today)
+      .all(this.scope.userId(), JSON.stringify(seasonIds), today)
       .map((row) => Number(row.season_id));
   }
 

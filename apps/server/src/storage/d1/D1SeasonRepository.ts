@@ -59,8 +59,14 @@ export class D1SeasonRepository extends D1TableRepository<Season> implements Sea
     );
   }
 
-  async listAwaitingIds(today: string): Promise<number[]> {
-    const rows = await queryAll(this.db, AWAITING_SEASON_IDS_SQL, this.scope.userId(), today);
+  async listAwaitingIds(seasonIds: readonly number[], today: string): Promise<number[]> {
+    const rows = await queryAll(
+      this.db,
+      AWAITING_SEASON_IDS_SQL,
+      this.scope.userId(),
+      JSON.stringify(seasonIds),
+      today,
+    );
     return rows.map((row) => Number(row.season_id));
   }
 

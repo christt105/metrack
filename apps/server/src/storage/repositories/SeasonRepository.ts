@@ -15,10 +15,10 @@ export interface SeasonRepository extends MediaEntityRepository<Season> {
   /** Seasons of one series in the user's ordering, ordered by number. */
   listBySeries(seriesId: number): Promise<Season[]>;
   /**
-   * The ids of the user's completed seasons whose complete catalog has an episode dated after `today`, or after
-   * the day the catalog was fetched, read in one query.
+   * Of `seasonIds`, the user's completed seasons whose complete catalog has an episode dated after `today`, or
+   * after the day the catalog was fetched, read in one query. Only the catalogs of those seasons are read.
    */
-  listAwaitingIds(today: string): Promise<number[]>;
+  listAwaitingIds(seasonIds: readonly number[], today: string): Promise<number[]>;
   /**
    * The user's seasons of one series in the given ordering (`null` for the regular seasons), ordered by number,
    * whichever ordering the user follows. Seasons of that ordering the user has no entry for are not listed.

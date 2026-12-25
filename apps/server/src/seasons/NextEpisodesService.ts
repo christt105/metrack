@@ -40,8 +40,7 @@ export class NextEpisodesService {
     const marks = await this.deps.series.listNextMarks();
     const staleAfterDays = await this.staleAfterDays();
     const today = this.now().toISOString().slice(0, 10);
-    const awaiting = new Set(await this.deps.seasons.listAwaitingIds(today));
-    const candidates = this.candidates(seasons, today, awaiting);
+    const candidates = await this.candidates(seasons, today);
     const series = new Map(
       (await this.deps.series.getMany(candidates.map((c) => c.seriesId))).map((s) => [s.id, s]),
     );
@@ -112,11 +111,11 @@ export class NextEpisodesService {
     return settings === undefined ? DEFAULT_NEXT_STALE_AFTER_DAYS : settings.nextStaleAfterDays;
   }
 
-  private candidates(
-    seasons: readonly Season[],
-    today: string,
-    awaiting: ReadonlySet<number>,
-  ): Candidate[] {
+  /**
+   * The seasons that can give each series its row. The catalogs of completed seasons are only looked at for the
+   * series with nothing to watch next that a returning season could bring back, in one query for all of them.
+   */
+  private async candidates(seasons: readonly Season[], today: string): Promise<Candidate[]> {
     const bySeries = new Map<number, Season[]>();
     for (const season of seasons) {
       const list = bySeries.get(season.seriesId) ?? [];
@@ -124,10 +123,22 @@ export class NextEpisodesService {
       bySeries.set(season.seriesId, list);
     }
     const found: Candidate[] = [];
+    const returnable: Candidate[] = [];
     for (const [seriesId, own] of bySeries) {
       const pick = pickNextSeason(own, today);
-      const picks = pick ? [pick] : listReturningPicks(own, awaiting);
-      if (picks.length > 0) found.push({ seriesId, picks });
+      if (pick) {
+        found.push({ seriesId, picks: [pick] });
+        continue;
+      }
+      const picks = listReturningPicks(own, new Set(own.map((season) => season.id)));
+      if (picks.length > 0) returnable.push({ seriesId, picks });
+    }
+    if (returnable.length === 0) return found;
+    const ids = returnable.flatMap(({ picks }) => picks.map((pick) => pick.season.id));
+    const awaiting = new Set(await this.deps.seasons.listAwaitingIds(ids, today));
+    for (const { seriesId, picks } of returnable) {
+      const waiting = picks.filter((pick) => awaiting.has(pick.season.id));
+      if (waiting.length > 0) found.push({ seriesId, picks: waiting });
     }
     return found;
   }
