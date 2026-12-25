@@ -360,6 +360,7 @@ export type { WrappedYearsResponse } from './api/WrappedYearsResponse.js';
 export type { NextSeasonPick } from './next/NextSeasonPick.js';
 export type { NextEpisodeInput } from './next/NextEpisodeInput.js';
 export { pickNextSeason } from './next/pickNextSeason.js';
+export { listReturningPicks } from './next/listReturningPicks.js';
 export { buildNextEpisodeRow } from './next/buildNextEpisodeRow.js';
 export { latestViewingDate } from './next/latestViewingDate.js';
 export { classifyNextRow } from './next/classifyNextRow.js';

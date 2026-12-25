@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EpisodeOperation, MediaStatus, NextEpisodesResponse, Viewing } from '@metrack/domain';
 import type { FetchFn } from '../src/http/FetchFn.js';
+import { PremiereReopener } from '../src/seasons/PremiereReopener.js';
+import { SqliteSeasonEpisodesRepository } from '../src/storage/sqlite/SqliteSeasonEpisodesRepository.js';
 import { SqliteUserRepository } from '../src/storage/sqlite/SqliteUserRepository.js';
 import { createTestApi, type TestApi } from './support/createTestApi.js';
 
@@ -322,6 +324,10 @@ describe('GET /api/next', () => {
         seasons: [{ number: 1, status: 'in_progress', episodes: aired(200 + i * 2, 201 + i * 2) }],
       });
     }
+    addShow({
+      title: 'Finished',
+      seasons: [{ number: 1, status: 'completed', episodes: aired(299) }],
+    });
     const before = await count();
     for (let i = 0; i < 20; i += 1) {
       addShow({
@@ -333,7 +339,7 @@ describe('GET /api/next', () => {
       });
     }
     expect(await count()).toBe(before);
-    expect(before).toBeLessThanOrEqual(3 + 3 * 3 + 1);
+    expect(before).toBeLessThanOrEqual(3 + 3 * 3 + 2);
     expect(fetched).toEqual([]);
   });
 });
@@ -452,6 +458,172 @@ describe('the season after a completed one', () => {
       season: { number: 2 },
       labels: ['newSeason'],
     });
+  });
+});
+
+describe('a completed season with episodes yet to air', () => {
+  const upcoming = (ids: number[], airDate: string | null) => [
+    ...aired(...ids),
+    { id: (ids.at(-1) ?? 0) + 1, airDate },
+  ];
+  const watched = (...ids: number[]) =>
+    Object.fromEntries(ids.map((id) => [String(id), [day('2026-02-01')]]));
+  const returning = (
+    title: string,
+    base: number,
+    airDate: string | null,
+    extra: Partial<ShowSpec> = {},
+  ) =>
+    addShow({
+      title,
+      seasons: [
+        {
+          number: 1,
+          status: 'completed',
+          episodes: upcoming([base, base + 1], airDate),
+          watchedCount: 2,
+        },
+      ],
+      watches: watched(base, base + 1),
+      ...extra,
+    });
+
+  it('shows the next episode yet to air with its date, without writing the status', async () => {
+    const { seriesId, seasonIds } = returning('Back', 800, '2026-04-09');
+    const { body } = await next();
+    expect(body.rows).toHaveLength(1);
+    expect(body.rows[0]).toMatchObject({
+      series: { id: seriesId },
+      season: { id: seasonIds[0], number: 1 },
+      episode: { number: 3, key: '802' },
+      availability: 'airs',
+      airsOn: '2026-04-09',
+      group: 'waiting',
+      labels: [],
+      progress: { watched: 2, total: 3, skipped: 0, rewatch: false },
+    });
+    expect(
+      api.db.prepare('SELECT status FROM season_entry WHERE season_id = ?').get(seasonIds[0] ?? 0),
+    ).toEqual({ status: 'completed' });
+    expect(titles((await next(`?series=${seriesId}`)).body)).toEqual(['Back']);
+  });
+
+  it('offers only the upcoming episode when the completed season records no episode', async () => {
+    addShow({
+      title: 'Marked whole',
+      seasons: [{ number: 1, status: 'completed', episodes: upcoming([810, 811], '2026-04-09') }],
+    });
+    expect((await next()).body.rows[0]).toMatchObject({
+      episode: { number: 3 },
+      availability: 'airs',
+      progress: { watched: 2, total: 3 },
+    });
+  });
+
+  it('leaves out undated, skipped and already watched episodes', async () => {
+    returning('Undated', 820, null);
+    returning('Skipped', 830, '2026-04-09', { skipped: ['832'] });
+    returning('Seen early', 840, '2026-04-09', { watches: watched(840, 841, 842) });
+    expect((await next()).body.rows).toEqual([]);
+  });
+
+  it('loses to a season in progress and to a season that is next', async () => {
+    addShow({
+      title: 'In progress',
+      seasons: [
+        { number: 1, status: 'completed', episodes: upcoming([850], '2026-04-09') },
+        { number: 2, status: 'in_progress', episodes: aired(860, 861) },
+      ],
+    });
+    addShow({
+      title: 'Next season',
+      seasons: [
+        { number: 1, status: 'completed', episodes: upcoming([870], '2026-04-09') },
+        { number: 2, status: 'planned', episodes: aired(880) },
+      ],
+    });
+    const { body } = await next();
+    const seasons = Object.fromEntries(
+      body.rows.map((row) => [row.series.title, row.season.number]),
+    );
+    expect(seasons).toEqual({ 'In progress': 2, 'Next season': 2 });
+  });
+
+  it('leaves out a series whose later season is dropped or paused', async () => {
+    for (const [status, base] of [
+      ['dropped', 890],
+      ['paused', 900],
+    ] as const) {
+      addShow({
+        title: status,
+        seasons: [
+          { number: 1, status: 'completed', episodes: upcoming([base], '2026-04-09') },
+          { number: 2, status, episodes: aired(base + 5) },
+        ],
+      });
+    }
+    expect((await next()).body.rows).toEqual([]);
+  });
+
+  it('only looks into the catalogs of the series that a returning season could bring back', async () => {
+    const back = returning('Back', 940, '2026-04-09');
+    const other = returning('Other', 950, '2026-04-09');
+    const current = addShow({
+      title: 'Current',
+      seasons: [
+        { number: 1, status: 'completed', episodes: upcoming([960], '2026-04-09') },
+        { number: 2, status: 'in_progress', episodes: aired(965) },
+      ],
+    });
+    const spy = vi.spyOn(api.seasons, 'listAwaitingIds');
+
+    expect(titles((await next(`?series=${back.seriesId}`)).body)).toEqual(['Back']);
+    expect(spy.mock.calls).toEqual([[back.seasonIds, '2026-03-05']]);
+
+    spy.mockClear();
+    expect(titles((await next(`?series=${current.seriesId}`)).body)).toEqual(['Current']);
+    expect(spy).not.toHaveBeenCalled();
+
+    expect(titles((await next()).body).sort()).toEqual(['Back', 'Current', 'Other']);
+    expect(spy.mock.calls).toEqual([[[...back.seasonIds, ...other.seasonIds], '2026-03-05']]);
+  });
+
+  it('keeps the pinned and hidden choices of the user', async () => {
+    const pinned = returning('Pinned', 910, '2026-04-09');
+    const hidden = returning('Hidden', 920, '2026-04-09');
+    await api.app.inject({ method: 'PUT', url: `/api/series/${pinned.seriesId}/next-pinned` });
+    await api.app.inject({ method: 'PUT', url: `/api/series/${hidden.seriesId}/next-hidden` });
+    const { body } = await next();
+    expect(titles(body)).toEqual(['Pinned']);
+    expect(body.rows[0]).toMatchObject({ group: 'pinned', availability: 'airs' });
+  });
+
+  it('stays as one ready row on the air date, before and after the season is reopened', async () => {
+    const { seasonIds } = returning('Back', 930, '2026-04-09');
+    const [seasonId = 0] = seasonIds;
+    api.clock.now = new Date('2026-04-09T08:00:00Z');
+    const row = {
+      season: { id: seasonId },
+      episode: { number: 3, key: '932' },
+      availability: 'ready',
+      airsOn: null,
+    };
+    const before = (await next()).body.rows;
+    expect(before).toHaveLength(1);
+    expect(before[0]).toMatchObject(row);
+
+    const season = (await api.seasons.get(seasonId))!;
+    const catalog = (await new SqliteSeasonEpisodesRepository(api.db).get(seasonId))!;
+    const reopener = new PremiereReopener(api.seasons, () => api.clock.now);
+    expect(await reopener.reopen(season, catalog, catalog.episodes)).toBe(1);
+    await new SqliteSeasonEpisodesRepository(api.db).put({
+      ...catalog,
+      fetchedAt: api.clock.now.toISOString(),
+    });
+    expect((await api.seasons.get(seasonId))?.status).toBe('in_progress');
+    const after = (await next()).body.rows;
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject(row);
   });
 });
 

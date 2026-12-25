@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildNextEpisodeRow,
   latestViewingDate,
+  listReturningPicks,
   pickNextSeason,
   type Episode,
   type EpisodeWatches,
@@ -426,5 +427,30 @@ describe('latestViewingDate', () => {
         b: [{ startedAt: null, finishedAt: '2026-02-01' }],
       }),
     ).toBe('2026-02-01');
+  });
+});
+
+describe('listReturningPicks', () => {
+  const numbers = (seasons: Season[], ...ids: number[]) =>
+    listReturningPicks(seasons, new Set(ids)).map((pick) => pick.season.number);
+
+  it('offers the completed seasons awaiting episodes, lowest first', () => {
+    const seasons = [
+      season(2, { status: 'completed' }),
+      season(1, { status: 'completed' }),
+      season(3, { status: 'planned' }),
+    ];
+    expect(numbers(seasons, 11, 12, 13)).toEqual([1, 2]);
+    expect(numbers(seasons)).toEqual([]);
+  });
+
+  it('leaves out dropped and paused series, and season 0', () => {
+    expect(numbers([season(1, { status: 'dropped' })], 11)).toEqual([]);
+    expect(
+      numbers([season(1, { status: 'completed' }), season(2, { status: 'dropped' })], 11),
+    ).toEqual([]);
+    expect(
+      numbers([season(0, { status: 'completed' }), season(1, { status: 'completed' })], 10),
+    ).toEqual([]);
   });
 });

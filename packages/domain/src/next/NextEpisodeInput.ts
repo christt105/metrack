@@ -10,7 +10,7 @@ export interface NextEpisodeInput {
   series: Pick<Series, 'id' | 'title' | 'cover' | 'banner'>;
   pick: NextSeasonPick;
   /** The complete stored catalog of the picked season; undefined or empty when there is none. */
-  catalog: { episodes: readonly Episode[]; source: EpisodeSource } | undefined;
+  catalog: { episodes: readonly Episode[]; source: EpisodeSource; fetchedAt?: string } | undefined;
   watches: EpisodeWatches;
   skipped: readonly string[];
   filler: Readonly<Record<string, FillerCategory>>;
