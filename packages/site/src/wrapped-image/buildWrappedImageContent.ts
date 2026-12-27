@@ -58,7 +58,7 @@ export function buildWrappedImageContent(
   return {
     year: summary.year,
     kicker: t.kicker(summary.year),
-    title: t.title(options.name, summary.year),
+    title: t.title(options.name, summary.year, summary.inProgress),
     hours: minutes > 0 ? t.hours(minutes) : null,
     hoursLine: minutes > 0 ? t.days(minutes) : null,
     counts: counts(summary, t),

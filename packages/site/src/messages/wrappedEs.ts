@@ -22,13 +22,14 @@ export const wrappedEs: typeof wrappedEn = {
   region: 'Resumen del año',
   seasonTitle: (title, n) => `${title} T${n}`,
   num: (n) => f.num(n),
-  title: (name, year) => `El ${year} de ${name} en metrack`,
+  title: (name, year, inProgress) =>
+    `El ${year} de ${name} ${inProgress ? 'hasta ahora' : 'en metrack'}`,
   back: 'Volver a la biblioteca',
   link: (year) => `Resumen de ${year}`,
   linksTitle: 'Resumen del año',
   image: {
     kicker: (year) => `metrack · Wrapped ${year}`,
-    title: (name, year) => `El ${year} de ${name}`,
+    title: (name, year, inProgress) => `El ${year} de ${name}${inProgress ? ' hasta ahora' : ''}`,
     hours: (minutes) => f.hours(minutes),
     days: (minutes) => (minutes >= 1440 ? `Son ${f.decimal(minutes / 1440)} días seguidos` : null),
     num: (n) => f.num(n),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { isWrappedInProgress } from '@metrack/domain';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
 import { todayIso } from '../logic/todayIso';
@@ -13,9 +14,8 @@ const messages = useMessages();
 const api = useApi();
 const available = ref<number[]>([]);
 const dismissed = ref(dismissedWrappedYears());
-const year = computed(() =>
-  wrappedNoticeFor(available.value, props.today ?? todayIso(), dismissed.value),
-);
+const today = computed(() => props.today ?? todayIso());
+const year = computed(() => wrappedNoticeFor(available.value, today.value, dismissed.value));
 
 function dismiss(): void {
   if (year.value === null) return;
@@ -35,7 +35,7 @@ onMounted(async () => {
 <template>
   <aside v-if="year !== null" class="wrapped-notice" data-test="wrapped-notice">
     <AppIcon name="star" :size="22" />
-    <p class="text">{{ messages.wrapped.notice.text(year) }}</p>
+    <p class="text">{{ messages.wrapped.notice.text(year, isWrappedInProgress(year, today)) }}</p>
     <RouterLink :to="`/wrapped/${year}`" class="button open">
       {{ messages.wrapped.notice.open }}
     </RouterLink>

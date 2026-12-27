@@ -12,7 +12,6 @@ import { bookItem, gameItem, movieItem, seasonItem } from './itemRefs.js';
 import type { WrappedOptions } from './WrappedOptions.js';
 import type { WrappedPlaytime } from './WrappedPlaytime.js';
 import { wrappedGameTime } from './wrappedGameTime.js';
-import { wrappedYearOfDate } from './wrappedYearOfDate.js';
 
 function undated(items: readonly Tracking[]): number {
   return items.filter((item) => item.status === 'completed' && item.finishedAt === null).length;
@@ -115,9 +114,7 @@ export function collectWrappedFacts(
         ),
       ]),
     ),
-    bookTimes: books.map((book) =>
-      itemTimeSpent(book, [], entries.get(`book:${book.id}`) ?? [], wrappedYearOfDate),
-    ),
+    bookTimes: books.map((book) => itemTimeSpent(book, [], entries.get(`book:${book.id}`) ?? [])),
     undated: undated(movies) + undated(seasons) + undated(videogames) + undated(books),
   };
 }

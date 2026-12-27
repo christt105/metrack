@@ -27,8 +27,9 @@ const ZERO_TOTALS = {
 function summary(patch: Partial<WrappedSummary> = {}): WrappedSummary {
   return {
     year: 2026,
-    start: '2025-12-01',
-    end: '2026-11-30',
+    start: '2026-01-01',
+    end: '2026-12-31',
+    inProgress: false,
     thin: false,
     datedCount: 20,
     undatedCount: 0,

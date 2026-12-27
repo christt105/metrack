@@ -36,7 +36,7 @@ function ownerLike() {
       movie(4, {
         title: 'Reze',
         runtime: 100,
-        finishedAt: '2025-12-20',
+        finishedAt: '2026-12-20',
         rating: 7,
         genres: ['Animación'],
       }),
@@ -97,7 +97,7 @@ function ownerLike() {
 describe('computeWrapped summary', () => {
   it('gives the headline numbers of a library shaped like a real one', () => {
     const summary = computeWrapped(ownerLike(), period);
-    expect(summary).toMatchObject({ year: 2026, start: '2025-12-01', end: '2026-11-30' });
+    expect(summary).toMatchObject({ year: 2026, start: '2026-01-01', end: '2026-12-31' });
     expect(summary.totals).toEqual({
       movies: 4,
       episodes: 46,
@@ -172,8 +172,8 @@ describe('computeWrapped summary', () => {
 
 describe('wrappedYears', () => {
   it('lists the ready years with dated things, newest first', () => {
-    expect(wrappedYears(ownerLike(), '2026-12-01')).toEqual([2026, 2025, 2024]);
-    expect(wrappedYears(ownerLike(), '2026-11-30')).toEqual([2025, 2024]);
+    expect(wrappedYears(ownerLike(), '2026-11-20')).toEqual([2026, 2025, 2024]);
+    expect(wrappedYears(ownerLike(), '2026-11-19')).toEqual([2025, 2024]);
     expect(wrappedYears(library(), '2026-12-01')).toEqual([]);
   });
 

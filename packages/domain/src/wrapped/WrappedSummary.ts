@@ -19,6 +19,8 @@ export interface WrappedSummary {
   year: number;
   start: string;
   end: string;
+  /** Whether the year is still running on the day the summary is told (see `wrappedAsOf`). */
+  inProgress: boolean;
   thin: boolean;
   datedCount: number;
   undatedCount: number;

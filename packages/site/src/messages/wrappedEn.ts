@@ -16,13 +16,15 @@ export const wrappedEn = {
   region: 'Year in review',
   seasonTitle: (title: string, n: number) => `${title} S${n}`,
   num: (n: number) => f.num(n),
-  title: (name: string, year: number) => `${name}'s ${year} in metrack`,
+  title: (name: string, year: number, inProgress: boolean) =>
+    inProgress ? `${name}'s ${year} so far` : `${name}'s ${year} in metrack`,
   back: 'Back to the library',
   link: (year: number) => `${year} in review`,
   linksTitle: 'Year in review',
   image: {
     kicker: (year: number) => `metrack · Wrapped ${year}`,
-    title: (name: string, year: number) => `${name}'s ${year}`,
+    title: (name: string, year: number, inProgress: boolean) =>
+      `${name}'s ${year}${inProgress ? ' so far' : ''}`,
     hours: (minutes: number) => f.hours(minutes),
     days: (minutes: number) =>
       minutes >= 1440 ? `That is ${f.decimal(minutes / 1440)} days in a row` : null,

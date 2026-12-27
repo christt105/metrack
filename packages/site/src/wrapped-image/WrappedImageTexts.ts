@@ -1,7 +1,7 @@
 /** The texts of the shared image in one language. Count labels get the count, only to pick the singular or the plural. */
 export interface WrappedImageTexts {
   kicker: (year: number) => string;
-  title: (name: string, year: number) => string;
+  title: (name: string, year: number, inProgress: boolean) => string;
   hours: (minutes: number) => string;
   days: (minutes: number) => string | null;
   num: (n: number) => string;

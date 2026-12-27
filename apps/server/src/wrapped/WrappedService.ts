@@ -1,6 +1,8 @@
 import {
   computeWrapped,
   isWrappedAvailable,
+  isWrappedInProgress,
+  wrappedAsOf,
   wrappedPeriodOf,
   wrappedYears,
   type WrappedInput,
@@ -16,7 +18,7 @@ const FAR_FUTURE = '9999-12-31';
 const PUBLIC = { publicOnly: true };
 
 /**
- * The yearly summaries of a user, computed from their whole library. With a cache, each answer is computed once per change of the library (and at most once a day otherwise); without one, on every call. The summary of a year is ready from December 1 of that year, and only when it has something dated.
+ * The yearly summaries of a user, computed from their whole library. With a cache, each answer is computed once per change of the library (and at most once a day otherwise); without one, on every call. The summary of a year is ready from November 20 of that year, while it is still running, and only when it has something dated.
  */
 export class WrappedService {
   constructor(
@@ -40,10 +42,16 @@ export class WrappedService {
     const summary = await this.cached<WrappedSummary>(userId, `wrapped-${year}.json`, (input) =>
       computeWrapped(input, wrappedPeriodOf(year)),
     );
-    return summary.datedCount === 0 ? null : summary;
+    return summary.datedCount === 0 ? null : wrappedAsOf(summary, this.today());
   }
 
-  /** The newest year whose summary is ready today, whoever the user is: it changes on December 1, which is what makes a stored page that links the summaries go stale. */
+  /** What a stored page of the summary of `year` depends on besides the library: the day while the year is still running, nothing afterwards. */
+  renderVariant(year: number): string {
+    const today = this.today();
+    return isWrappedInProgress(year, today) ? `.so-far-${today}` : '';
+  }
+
+  /** The newest year whose summary is ready today, whoever the user is: it changes on November 20, which is what makes a stored page that links the summaries go stale. */
   latestYear(): number {
     const now = this.today();
     const year = Number(now.slice(0, 4));
@@ -63,7 +71,7 @@ export class WrappedService {
     if (!isWrappedAvailable(year, this.today())) return null;
     const input = await loadWrappedInput(this.sources, this.scope, userId);
     const summary = computeWrapped(input, wrappedPeriodOf(year), PUBLIC);
-    return summary.datedCount === 0 ? null : summary;
+    return summary.datedCount === 0 ? null : wrappedAsOf(summary, this.today());
   }
 
   private async cached<T>(

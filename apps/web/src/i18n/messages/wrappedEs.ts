@@ -31,7 +31,8 @@ export const wrappedEs: typeof wrappedEn = {
   loading: 'Preparando tu año...',
   empty: 'Todavía no hay resumen que enseñar.',
   notice: {
-    text: (year) => `Tu resumen de ${year} ya está`,
+    text: (year, inProgress) =>
+      inProgress ? `Tu ${year} hasta ahora` : `Tu resumen de ${year} ya está`,
     open: 'Verlo',
     dismiss: 'Descartar',
   },
@@ -45,7 +46,7 @@ export const wrappedEs: typeof wrappedEn = {
   },
   image: {
     kicker: (year) => `metrack · Wrapped ${year}`,
-    title: (name, year) => `El ${year} de ${name}`,
+    title: (name, year, inProgress) => `El ${year} de ${name}${inProgress ? ' hasta ahora' : ''}`,
     hours: (minutes) => f.hours(minutes),
     days: (minutes) => (minutes >= 1440 ? `Son ${f.decimal(minutes / 1440)} días seguidos` : null),
     num: (n) => f.num(n),
@@ -79,7 +80,7 @@ export const wrappedEs: typeof wrappedEn = {
   card: {
     intro: {
       kicker: 'metrack',
-      title: (year) => `Tu ${year}`,
+      title: (year, inProgress) => `Tu ${year}${inProgress ? ' hasta ahora' : ''}`,
       period: (start, end) => `Del ${f.longDate(start)} al ${f.longDate(end)}`,
       active: (n) => `${f.plural(n, 'día', 'días')} con algo que contar`,
       start: 'Toca para empezar',

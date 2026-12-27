@@ -6,19 +6,14 @@ import { inPeriod } from './inPeriod.js';
 import type { WrappedFacts } from './WrappedFacts.js';
 import type { WrappedPeriod } from './WrappedPeriod.js';
 import type { WrappedTime } from './WrappedTime.js';
-import { wrappedYearOfDate } from './wrappedYearOfDate.js';
 
-/** The time spent in a period, with the same rules as the time spent of each item, placed by summary year. */
+/** The time spent in a period, with the same rules as the time spent of each item, placed by year. */
 export function periodTime(facts: WrappedFacts, period: WrappedPeriod): WrappedTime {
   const year = String(period.year);
   const sum = (values: readonly (number | undefined)[]): number =>
     values.reduce<number>((total, value) => total + (value ?? 0), 0);
-  const movies = sum(
-    facts.movieList.map((movie) => movieTimeSpent(movie, wrappedYearOfDate)?.byYear[year]),
-  );
-  const episodes = sum(
-    facts.seasonTimes.map((input) => seasonTimeSpent(input, wrappedYearOfDate)?.byYear[year]),
-  );
+  const movies = sum(facts.movieList.map((movie) => movieTimeSpent(movie)?.byYear[year]));
+  const episodes = sum(facts.seasonTimes.map((input) => seasonTimeSpent(input)?.byYear[year]));
   const books = sum(facts.bookTimes.map((time) => time?.byYear[year]));
   const perGame = gamePeriodMinutes(facts.gameTimes, period);
   const games = perGame === null ? null : sum([...perGame.values()]);

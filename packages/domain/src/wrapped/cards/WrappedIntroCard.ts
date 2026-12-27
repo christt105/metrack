@@ -4,5 +4,6 @@ export interface WrappedIntroCard {
   year: number;
   start: string;
   end: string;
+  inProgress: boolean;
   activeDays: number;
 }

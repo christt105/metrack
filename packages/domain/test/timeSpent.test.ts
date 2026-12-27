@@ -12,10 +12,16 @@ import {
   sumTimeSpent,
   tallyTimeSpent,
   type SeasonTimeInput,
-  wrappedYearOfDate,
+  type YearOf,
 } from '../src/index.js';
 
 const closed = (date: string) => ({ startedAt: null, finishedAt: date });
+
+const decemberForward: YearOf = (date) => {
+  if (!date) return null;
+  const year = Number(date.slice(0, 4));
+  return String(date.slice(5, 7) === '12' ? year + 1 : year);
+};
 
 describe('movieTimeSpent', () => {
   const base = {
@@ -55,7 +61,7 @@ describe('movieTimeSpent', () => {
   it('places viewings with the given year function', () => {
     const spent = movieTimeSpent(
       { ...base, finishedAt: '2025-12-05', rewatches: [closed('2026-11-30')] },
-      wrappedYearOfDate,
+      decemberForward,
     );
     expect(spent).toEqual({ minutes: 240, byYear: { '2026': 240 } });
   });
@@ -77,7 +83,7 @@ describe('manualTimeSpent', () => {
 
   it('places the minutes with the given year function', () => {
     expect(
-      manualTimeSpent({ timeSpentMinutes: 30, finishedAt: '2026-12-01' }, wrappedYearOfDate),
+      manualTimeSpent({ timeSpentMinutes: 30, finishedAt: '2026-12-01' }, decemberForward),
     ).toEqual({ minutes: 30, byYear: { '2027': 30 } });
   });
 });
@@ -181,7 +187,7 @@ describe('gameTimeSpent', () => {
       gameTimeSpent(
         { timeSpentMinutes: 150, finishedAt: null },
         snapshots(['2026-10', 60], ['2026-11', 100], ['2026-12', 150]),
-        wrappedYearOfDate,
+        decemberForward,
       ),
     ).toEqual({ minutes: 150, byYear: { '2026': 40, '2027': 50 } });
   });
@@ -305,7 +311,7 @@ describe('placeTimeSpent', () => {
         { timeSpentMinutes: null, finishedAt: null },
         [],
         entries(['2026-11-30', 30], ['2026-12-01', 45]),
-        wrappedYearOfDate,
+        decemberForward,
       ),
     ).toEqual({ minutes: 75, byYear: { '2026': 30, '2027': 45 } });
   });
@@ -391,7 +397,7 @@ describe('seasonTimeSpent', () => {
   it('places viewings with the given year function', () => {
     const spent = seasonTimeSpent(
       input({ watches: { a: [closed('2025-12-31')], b: [closed('2025-11-30')] } }),
-      wrappedYearOfDate,
+      decemberForward,
     );
     expect(spent).toEqual({ minutes: 60, byYear: { '2025': 40, '2026': 20 } });
   });

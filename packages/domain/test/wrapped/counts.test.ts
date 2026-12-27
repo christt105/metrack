@@ -10,12 +10,12 @@ describe('computeWrapped counts', () => {
       library({
         movies: [
           movie(1, {
-            finishedAt: '2025-12-01',
-            rewatches: [pass('2026-03-01'), pass('2026-12-01')],
+            finishedAt: '2026-01-01',
+            rewatches: [pass('2026-03-01'), pass('2027-01-01')],
           }),
-          movie(2, { finishedAt: '2025-11-30' }),
+          movie(2, { finishedAt: '2025-12-31' }),
           movie(3, { finishedAt: null }),
-          movie(4, { finishedAt: '2026-11-30', runtime: null }),
+          movie(4, { finishedAt: '2026-12-31', runtime: null }),
           movie(5, { status: 'in_progress', finishedAt: null, startedAt: '2026-05-01' }),
         ],
       }),
@@ -25,8 +25,8 @@ describe('computeWrapped counts', () => {
     expect(summary.totals.rewatches).toBe(1);
     expect(summary.undatedCount).toBe(1);
     expect(summary.time.movies).toEqual({ minutes: 200, missingRuntime: 1 });
-    expect(summary.movies.first).toMatchObject({ date: '2025-12-01', item: { id: 1 } });
-    expect(summary.movies.last).toMatchObject({ date: '2026-11-30', item: { id: 4 } });
+    expect(summary.movies.first).toMatchObject({ date: '2026-01-01', item: { id: 1 } });
+    expect(summary.movies.last).toMatchObject({ date: '2026-12-31', item: { id: 4 } });
     expect(summary.movies.rewatched).toEqual([
       { item: expect.objectContaining({ id: 1 }), date: '2026-03-01' },
     ]);
@@ -195,11 +195,11 @@ describe('computeWrapped counts', () => {
 });
 
 describe('computeWrapped calendar', () => {
-  it('fills twelve months from December, the record day, weekdays and the longest streak', () => {
+  it('fills twelve months from January, the record day, weekdays and the longest streak', () => {
     const summary = computeWrapped(
       library({
         movies: [
-          movie(1, { finishedAt: '2025-12-06', rewatches: [pass('2026-01-17')] }),
+          movie(1, { finishedAt: '2026-12-05', rewatches: [pass('2026-01-17')] }),
           movie(2, { finishedAt: '2026-01-17' }),
           movie(3, { finishedAt: '2026-01-18' }),
           movie(4, { finishedAt: '2026-01-19' }),
@@ -211,7 +211,6 @@ describe('computeWrapped calendar', () => {
     const { calendar } = summary;
     expect(calendar.days).toBe(365);
     expect(calendar.months.map((month) => month.month)).toEqual([
-      '2025-12',
       '2026-01',
       '2026-02',
       '2026-03',
@@ -223,15 +222,16 @@ describe('computeWrapped calendar', () => {
       '2026-09',
       '2026-10',
       '2026-11',
+      '2026-12',
     ]);
-    expect(calendar.months[1]).toEqual({ month: '2026-01', count: 4 });
+    expect(calendar.months[0]).toEqual({ month: '2026-01', count: 4 });
     expect(calendar.bestMonth).toEqual({ month: '2026-01', count: 4 });
     expect(calendar.recordDay).toEqual({ date: '2026-01-17', count: 2 });
     expect(calendar.activeDays).toBe(5);
     expect(calendar.weekdays).toEqual([1, 0, 0, 0, 0, 4, 1]);
     expect(calendar.favouriteWeekday).toBe(5);
     expect(calendar.streak).toEqual({ days: 3, start: '2026-01-17', end: '2026-01-19' });
-    expect(summary.first).toMatchObject({ date: '2025-12-06', item: { id: 1 } });
-    expect(summary.last).toMatchObject({ date: '2026-11-14', item: { id: 5 } });
+    expect(summary.first).toMatchObject({ date: '2026-01-17' });
+    expect(summary.last).toMatchObject({ date: '2026-12-05', item: { id: 1 } });
   });
 });

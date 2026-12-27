@@ -49,6 +49,7 @@ export function computeWrapped(
     year: period.year,
     start: period.start,
     end: period.end,
+    inProgress: false,
     thin: dated < WRAPPED_LIMITS.thinYear,
     datedCount: dated,
     undatedCount: facts.undated,

@@ -2,7 +2,7 @@ import type { TimeSpent } from '../timeSpent/TimeSpent.js';
 import type { WrappedPeriod } from './WrappedPeriod.js';
 
 /**
- * The minutes played in the period per game, from each game's minutes placed by summary year (see `wrappedGameTime`); games with none placed in it are left out. Null when no game has minutes placed in the period, so the period's playtime is unknown rather than zero.
+ * The minutes played in the period per game, from each game's minutes placed by year (see `wrappedGameTime`); games with none placed in it are left out. Null when no game has minutes placed in the period, so the period's playtime is unknown rather than zero.
  */
 export function gamePeriodMinutes(
   gameTimes: ReadonlyMap<number, TimeSpent | null>,

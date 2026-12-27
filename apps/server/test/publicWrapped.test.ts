@@ -79,7 +79,7 @@ describe('the public yearly summary', () => {
       expect(response.statusCode).toBe(200);
       expect(response.headers['content-type']).toContain('text/html');
       expect(response.headers['x-robots-tag']).toContain('noindex');
-      expect(response.body).toContain('og:title" content="El 2026 de @ana en metrack"');
+      expect(response.body).toContain('og:title" content="El 2026 de @ana hasta ahora"');
       expect(response.body).toContain('Shown Film');
     }
   });
@@ -95,15 +95,28 @@ describe('the public yearly summary', () => {
     expect(off.body).toBe(missing.body);
   });
 
-  it('is 404 before December of its year, for a year without dated things and for a bad year', async () => {
+  it('is 404 before November 20 of its year, for a year without dated things and for a bad year', async () => {
     await publish();
     await addMovie(SHOWN);
     expect((await visitor('/u/ana/wrapped/2027/')).statusCode).toBe(404);
     expect((await visitor('/u/ana/wrapped/2024/')).statusCode).toBe(404);
     expect((await visitor('/u/ana/wrapped/26/')).statusCode).toBe(404);
     expect((await visitor('/u/ana/wrapped/abcd/')).statusCode).toBe(404);
-    today = new Date('2026-11-30T12:00:00Z');
+    today = new Date('2026-11-19T12:00:00Z');
     expect((await visitor('/u/ana/wrapped/2026/')).statusCode).toBe(404);
+  });
+
+  it('says so far up to December 31 and not from January 1', async () => {
+    await publish();
+    await addMovie(SHOWN);
+    today = new Date('2026-12-31T23:00:00Z');
+    const running = (await visitor('/u/ana/wrapped/2026/')).body;
+    expect(running).toContain('<h1 class="wc-big word">El 2026 de @ana hasta ahora</h1>');
+    expect(running).toContain('"title":"El 2026 de @ana hasta ahora"');
+    today = new Date('2027-01-01T00:30:00Z');
+    const closed = (await visitor('/u/ana/wrapped/2026/')).body;
+    expect(closed).toContain('<h1 class="wc-big word">El 2026 de @ana en metrack</h1>');
+    expect(closed).not.toContain('hasta ahora');
   });
 
   it('never shows what is pending review', async () => {
