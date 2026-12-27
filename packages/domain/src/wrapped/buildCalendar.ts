@@ -7,8 +7,9 @@ import type { WrappedStreak } from './WrappedStreak.js';
 import type { WrappedThing } from './WrappedThing.js';
 
 function monthsOf(period: WrappedPeriod): string[] {
-  return Array.from({ length: 12 }, (_, index) =>
-    index === 0 ? `${period.year - 1}-12` : `${period.year}-${String(index).padStart(2, '0')}`,
+  return Array.from(
+    { length: 12 },
+    (_, index) => `${period.year}-${String(index + 1).padStart(2, '0')}`,
   );
 }
 

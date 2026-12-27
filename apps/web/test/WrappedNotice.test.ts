@@ -18,9 +18,14 @@ async function mountNotice(today: string, years = [2026]) {
 describe('WrappedNotice', () => {
   beforeEach(() => localStorage.clear());
 
+  it('says so far up to December 31 and that the recap is ready from January 1', async () => {
+    expect((await mountNotice('2026-12-31')).wrapper.text()).toContain('Your 2026 so far');
+    expect((await mountNotice('2027-01-01')).wrapper.text()).toContain('Your 2026 recap is ready');
+  });
+
   it('invites to the summary inside the window when the year is listed', async () => {
     const { wrapper } = await mountNotice('2026-12-06');
-    expect(wrapper.text()).toContain('Your 2026 recap is ready');
+    expect(wrapper.text()).toContain('Your 2026 so far');
     expect(wrapper.find('a').attributes('href')).toBe('/wrapped/2026');
   });
 

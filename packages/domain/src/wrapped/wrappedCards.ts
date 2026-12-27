@@ -14,6 +14,7 @@ export function wrappedCards(summary: WrappedSummary): WrappedCard[] {
     year: summary.year,
     start: summary.start,
     end: summary.end,
+    inProgress: summary.inProgress,
     activeDays: calendar.activeDays,
   };
   const closing: WrappedCard = {

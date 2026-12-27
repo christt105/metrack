@@ -4,9 +4,9 @@ import { wrappedNoticeFor } from '../src/logic/wrappedNoticeFor';
 import { wrappedNoticeYear } from '../src/logic/wrappedNoticeYear';
 
 describe('wrappedNoticeYear', () => {
-  it('opens on December 1 and closes after January 31', () => {
-    expect(wrappedNoticeYear('2026-11-30')).toBeNull();
-    expect(wrappedNoticeYear('2026-12-01')).toBe(2026);
+  it('opens on November 20 and closes after January 31', () => {
+    expect(wrappedNoticeYear('2026-11-19')).toBeNull();
+    expect(wrappedNoticeYear('2026-11-20')).toBe(2026);
     expect(wrappedNoticeYear('2026-12-31')).toBe(2026);
     expect(wrappedNoticeYear('2027-01-01')).toBe(2026);
     expect(wrappedNoticeYear('2027-01-31')).toBe(2026);

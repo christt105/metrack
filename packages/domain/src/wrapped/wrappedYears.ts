@@ -4,7 +4,7 @@ import { isWrappedAvailable } from './isWrappedAvailable.js';
 import type { WrappedInput } from './WrappedInput.js';
 import type { WrappedOptions } from './WrappedOptions.js';
 import { wrappedPeriodOf } from './wrappedPeriodOf.js';
-import { wrappedYearOfDate } from './wrappedYearOfDate.js';
+import { yearOfDate } from '../timeSpent/yearOfDate.js';
 
 /** The years whose summary is ready on `today` and has at least one dated thing, newest first. */
 export function wrappedYears(
@@ -24,7 +24,7 @@ export function wrappedYears(
   ];
   const candidates = new Set<number>();
   for (const date of dates) {
-    const year = wrappedYearOfDate(date);
+    const year = yearOfDate(date);
     if (year !== null) candidates.add(Number(year));
   }
   for (const time of facts.gameTimes.values()) {

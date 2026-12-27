@@ -78,11 +78,11 @@ describe('computeWrapped games', () => {
 
   it('places only the rises of the snapshots, never the first one of a game', () => {
     const playtime: WrappedPlaytime[] = [
-      { videogameId: 1, month: '2025-11', minutes: 5800 },
-      { videogameId: 1, month: '2026-11', minutes: 6000 },
-      { videogameId: 2, month: '2026-11', minutes: 900 },
-      { videogameId: 3, month: '2025-11', minutes: 9000 },
-      { videogameId: 3, month: '2026-11', minutes: 9000 },
+      { videogameId: 1, month: '2025-12', minutes: 5800 },
+      { videogameId: 1, month: '2026-12', minutes: 6000 },
+      { videogameId: 2, month: '2026-12', minutes: 900 },
+      { videogameId: 3, month: '2025-12', minutes: 9000 },
+      { videogameId: 3, month: '2026-12', minutes: 9000 },
     ];
     const summary = computeWrapped(library({ videogames: steamLibrary, playtime }), period);
     expect(summary.games.hours).toEqual({ periodMinutes: 200, lifetimeMinutes: 6900 });
@@ -101,12 +101,12 @@ describe('computeWrapped games', () => {
 
   it('counts a game with playtime in the period as played even when Steam saw it last after it', () => {
     const playtime: WrappedPlaytime[] = [
-      { videogameId: 5, month: '2025-11', minutes: 100 },
-      { videogameId: 5, month: '2026-11', minutes: 400 },
+      { videogameId: 5, month: '2025-12', minutes: 100 },
+      { videogameId: 5, month: '2026-12', minutes: 400 },
     ];
     const summary = computeWrapped(
       library({
-        videogames: [game(5, { lastPlayedAt: '2026-12-03T10:00:00Z', timeSpentMinutes: 450 })],
+        videogames: [game(5, { lastPlayedAt: '2027-01-03T10:00:00Z', timeSpentMinutes: 450 })],
         playtime,
       }),
       period,
@@ -131,8 +131,8 @@ describe('computeWrapped games', () => {
     const playtime: WrappedPlaytime[] = [
       { videogameId: 1, month: '2026-12', minutes: 6000 },
       { videogameId: 1, month: '2027-01', minutes: 6300 },
-      { videogameId: 1, month: '2027-11', minutes: 6500 },
-      { videogameId: 1, month: '2027-12', minutes: 6600 },
+      { videogameId: 1, month: '2027-12', minutes: 6500 },
+      { videogameId: 1, month: '2028-01', minutes: 6600 },
       { videogameId: 2, month: '2027-03', minutes: 900 },
       { videogameId: 2, month: '2027-04', minutes: 1000 },
     ];
@@ -151,12 +151,12 @@ describe('computeWrapped games', () => {
     ).toBe(100);
   });
 
-  it('places the time entries of a game by the summary year of their day', () => {
+  it('places the time entries of a game by the year of their day', () => {
     const videogames = [game(6, { title: 'Switch game', timeSpentMinutes: 300 })];
     const timeEntries: TimeEntry[] = [
-      { id: 1, kind: 'videogame', itemId: 6, date: '2025-12-20', minutes: 120 },
-      { id: 2, kind: 'videogame', itemId: 6, date: '2026-11-30', minutes: 60 },
-      { id: 3, kind: 'videogame', itemId: 6, date: '2026-12-01', minutes: 120 },
+      { id: 1, kind: 'videogame', itemId: 6, date: '2026-01-01', minutes: 120 },
+      { id: 2, kind: 'videogame', itemId: 6, date: '2026-12-31', minutes: 60 },
+      { id: 3, kind: 'videogame', itemId: 6, date: '2027-01-01', minutes: 120 },
       { id: 4, kind: 'book', itemId: 6, date: '2026-05-01', minutes: 999 },
     ];
     const summary = computeWrapped(library({ videogames, timeEntries }), period);
@@ -181,9 +181,9 @@ describe('computeWrapped games', () => {
       { id: 2, kind: 'videogame', itemId: 1, date: '2026-12-10', minutes: 200 },
     ];
     const input = library({ videogames, playtime, timeEntries });
-    expect(computeWrapped(input, wrappedPeriodOf(2027)).time.games).toBe(300);
+    expect(computeWrapped(input, wrappedPeriodOf(2027)).time.games).toBe(100);
     expect(computeWrapped(input, wrappedPeriodOf(2025)).time.games).toBe(300);
-    expect(computeWrapped(input, period).time.games).toBeNull();
+    expect(computeWrapped(input, period).time.games).toBe(200);
   });
 
   it('never puts the rest of a game total in the year it finished', () => {
@@ -228,13 +228,13 @@ describe('the last played day on the calendar', () => {
             finishedAt: '2026-03-08',
             lastPlayedAt: '2026-03-08T10:00:00Z',
           }),
-          game(3, { lastPlayedAt: '2026-12-02T10:00:00Z' }),
+          game(3, { lastPlayedAt: '2027-01-02T10:00:00Z' }),
         ],
       }),
       period,
     );
     expect(summary.calendar.activeDays).toBe(2);
-    expect(summary.calendar.months[3]).toEqual({ month: '2026-03', count: 2 });
+    expect(summary.calendar.months[2]).toEqual({ month: '2026-03', count: 2 });
     expect(summary.calendar.weekdays).toEqual([0, 0, 0, 0, 0, 1, 1]);
     expect(summary.calendar.streak).toEqual({ days: 2, start: '2026-03-07', end: '2026-03-08' });
     expect(summary.first).toMatchObject({ date: '2026-03-07', item: { id: 1 } });

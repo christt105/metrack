@@ -360,7 +360,7 @@ describe('the public yearly summary page', () => {
     const keys = (
       await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
     ).results.map((row: Record<string, unknown>) => row.cache_key);
-    expect(keys).toEqual(['wrapped/2026@http://localhost#es@dev']);
+    expect(keys).toEqual(['wrapped/2026@http://localhost#es@dev.so-far-2026-12-06']);
     reads = [];
     const hit = await get('/u/test/wrapped/2026');
     expect(hit.status).toBe(200);
@@ -381,7 +381,22 @@ describe('the public yearly summary page', () => {
     const keys = (
       await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
     ).results.map((row: Record<string, unknown>) => row.cache_key);
-    expect(keys).toEqual(['wrapped/2026@http://localhost#es@v2']);
+    expect(keys).toEqual(['wrapped/2026@http://localhost#es@v2.so-far-2026-12-06']);
+  });
+
+  it('does not serve on January 1 the so far page it stored on December 31', async () => {
+    clock = Date.parse('2026-12-31T20:00:00Z');
+    const running = await get('/u/test/wrapped/2026/');
+    expect(await running.text()).toContain('hasta ahora');
+    const etag = running.headers.get('etag') ?? '';
+    clock = Date.parse('2027-01-01T08:00:00Z');
+    const closed = await get('/u/test/wrapped/2026/', { 'if-none-match': etag });
+    expect(closed.status).toBe(200);
+    expect(await closed.text()).not.toContain('hasta ahora');
+    const keys = (
+      await DB.prepare('SELECT cache_key FROM public_render ORDER BY cache_key').all()
+    ).results.map((row: Record<string, unknown>) => row.cache_key);
+    expect(keys).toEqual(['wrapped/2026@http://localhost#es@dev']);
   });
 
   it('is linked from the statistics page as soon as it is available, without a content change', async () => {

@@ -47,6 +47,15 @@ describe('WrappedShareImage', () => {
     expect(story.attributes('aria-pressed')).toBe('false');
   });
 
+  it('says so far on the image while the year is running', async () => {
+    const { wrapper } = await mountImage(
+      vi.fn().mockResolvedValue({ ...wrappedSummary(), inProgress: true }),
+    );
+    await wrapper.find('[data-test="share-image"]').trigger('click');
+    await flushPromises();
+    expect(image.render.mock.calls[0]![1]).toMatchObject({ title: "Ana's 2026 so far" });
+  });
+
   it('draws the chosen format from the public summary and shares it', async () => {
     const { wrapper, publicSummary, summary } = await mountImage(
       vi

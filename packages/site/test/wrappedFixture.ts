@@ -23,7 +23,7 @@ export function wrappedItem(
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => ({
-  month: `${index < 1 ? 2025 : 2026}-${String(((index + 11) % 12) + 1).padStart(2, '0')}`,
+  month: `2026-${String(index + 1).padStart(2, '0')}`,
   count: index + 1,
 }));
 
@@ -39,8 +39,9 @@ export function fullSummary(): WrappedSummary {
   const dated = (item: WrappedItem, date = '2026-03-05') => ({ item, date });
   return {
     year: 2026,
-    start: '2025-12-01',
-    end: '2026-11-30',
+    start: '2026-01-01',
+    end: '2026-12-31',
+    inProgress: false,
     thin: false,
     datedCount: 40,
     undatedCount: 3,

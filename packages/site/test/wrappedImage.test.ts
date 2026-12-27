@@ -98,7 +98,7 @@ describe('buildWrappedImageContent', () => {
       hours: '100 h',
       hoursLine: 'That is 4.2 days in a row',
       address: 'metrack.example/u/ana',
-      period: '1 Dec 2025 to 30 Nov 2026',
+      period: '1 Jan 2026 to 31 Dec 2026',
       fileName: 'metrack-wrapped-2026',
       shareTitle: 'My 2026 in metrack',
     });
@@ -115,7 +115,7 @@ describe('buildWrappedImageContent', () => {
       { label: 'Marathon of the year', value: 'Marathon Show S2' },
       { label: 'Game of the year', value: 'Big Game' },
       { label: 'Top genre', value: 'Drama' },
-      { label: 'Biggest month', value: 'November' },
+      { label: 'Biggest month', value: 'December' },
     ]);
   });
 
@@ -149,7 +149,7 @@ describe('buildWrappedImageContent', () => {
     expect(shown.facts).toEqual([
       { label: 'Game of the year', value: 'Big Game' },
       { label: 'Top genre', value: 'RPG' },
-      { label: 'Biggest month', value: 'November' },
+      { label: 'Biggest month', value: 'December' },
     ]);
   });
 
@@ -164,12 +164,18 @@ describe('buildWrappedImageContent', () => {
     expect(shown.covers).toEqual([]);
   });
 
+  it('says so far in Spanish while the year is running', () => {
+    const summary = { ...fullSummary(), inProgress: true };
+    const shown = buildWrappedImageContent(summary, spanishMessages.wrapped.image, options);
+    expect(shown.title).toBe('El 2026 de Ana hasta ahora');
+  });
+
   it('writes Spanish with the Spanish texts', () => {
     const shown = buildWrappedImageContent(fullSummary(), spanishMessages.wrapped.image, options);
     expect(shown).toMatchObject({
       title: 'El 2026 de Ana',
       hoursLine: 'Son 4,2 días seguidos',
-      period: 'Del 1 dic 2025 al 30 nov 2026',
+      period: 'Del 1 ene 2026 al 31 dic 2026',
     });
     expect(shown.facts[0]).toEqual({ label: 'Maratón del año', value: 'Marathon Show T2' });
   });
@@ -202,7 +208,7 @@ describe('layoutWrappedImage', () => {
     expect(postTexts).toContain('MARATHON OF THE YEAR');
     expect(postTexts).not.toContain('BIGGEST MONTH');
     const footer = texts(post).at(-1)!;
-    expect(footer.text).toBe('1 Dec 2025 to 30 Nov 2026');
+    expect(footer.text).toBe('1 Jan 2026 to 31 Dec 2026');
     expect(footer.y).toBeGreaterThan(post.height - 72 - 40);
   });
 

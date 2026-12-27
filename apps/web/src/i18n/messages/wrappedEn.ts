@@ -25,7 +25,8 @@ export const wrappedEn = {
   loading: 'Putting your year together...',
   empty: 'There is no summary to show yet.',
   notice: {
-    text: (year: number) => `Your ${year} recap is ready`,
+    text: (year: number, inProgress: boolean) =>
+      inProgress ? `Your ${year} so far` : `Your ${year} recap is ready`,
     open: 'See it',
     dismiss: 'Dismiss',
   },
@@ -39,7 +40,8 @@ export const wrappedEn = {
   },
   image: {
     kicker: (year: number) => `metrack · Wrapped ${year}`,
-    title: (name: string, year: number) => `${name}'s ${year}`,
+    title: (name: string, year: number, inProgress: boolean) =>
+      `${name}'s ${year}${inProgress ? ' so far' : ''}`,
     hours: (minutes: number) => f.hours(minutes),
     days: (minutes: number) =>
       minutes >= 1440 ? `That is ${f.decimal(minutes / 1440)} days in a row` : null,
@@ -74,7 +76,7 @@ export const wrappedEn = {
   card: {
     intro: {
       kicker: 'metrack',
-      title: (year: number) => `Your ${year}`,
+      title: (year: number, inProgress: boolean) => `Your ${year}${inProgress ? ' so far' : ''}`,
       period: (start: string, end: string) => `From ${f.longDate(start)} to ${f.longDate(end)}`,
       active: (n: number) => `${f.plural(n, 'day', 'days')} with something to remember`,
       start: 'Tap to begin',

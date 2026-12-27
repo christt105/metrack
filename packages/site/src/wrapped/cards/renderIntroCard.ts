@@ -13,6 +13,6 @@ export function renderIntroCard(
   return wrappedShell({
     kind: 'intro',
     kicker: t.kicker,
-    body: `<h1 class="wc-big word">${escapeHtml(context.t.title(name, card.year))}</h1>${wrappedLine(escapeHtml(t.period(card.start, card.end)))}<p class="wc-mid">${escapeHtml(t.active(card.activeDays))}</p>`,
+    body: `<h1 class="wc-big word">${escapeHtml(context.t.title(name, card.year, card.inProgress))}</h1>${wrappedLine(escapeHtml(t.period(card.start, card.end)))}<p class="wc-mid">${escapeHtml(t.active(card.activeDays))}</p>`,
   });
 }

@@ -36,6 +36,11 @@ describe('WrappedView', () => {
     expect(wrapper.text()).toContain('Your 2026');
   });
 
+  it('says so far on the intro card while the year is running', async () => {
+    const { wrapper } = await mountWrapped({ ...wrappedSummary(), inProgress: true });
+    expect(wrapper.text()).toContain('Your 2026 so far');
+  });
+
   it('moves with the tap zones and stops at both ends', async () => {
     const { wrapper } = await mountWrapped();
     await wrapper.find('[data-test="previous"]').trigger('click');

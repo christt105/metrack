@@ -58,8 +58,8 @@ beforeEach(async () => {
       `INSERT INTO user (id, name, email, created_at, role) VALUES (2, 'Other', NULL, '2026-01-01T00:00:00.000Z', 'normal')`,
       `INSERT INTO api_token (user_id, name, secret_hash, scope, created_at) VALUES (1, 'write', '${hashSecret(WRITE)}', 'write', '2026-01-01T00:00:00.000Z')`,
       `INSERT INTO api_token (user_id, name, secret_hash, scope, created_at) VALUES (1, 'read', '${hashSecret(READ)}', 'read', '2026-01-01T00:00:00.000Z')`,
-      `INSERT INTO movie (id, title, genres, runtime, owner_id) VALUES (2, 'December Movie', '["Acción"]', 120, 1)`,
-      `INSERT INTO movie_entry (user_id, movie_id, slug, status, rating, finished_at) VALUES (1, 2, 'december-movie', 'completed', 7, '2025-12-24')`,
+      `INSERT INTO movie (id, title, genres, runtime, owner_id) VALUES (2, 'Early Movie', '["Acción"]', 120, 1)`,
+      `INSERT INTO movie_entry (user_id, movie_id, slug, status, rating, finished_at) VALUES (1, 2, 'early-movie', 'completed', 7, '2026-01-01')`,
       `UPDATE videogame_entry SET last_played_at = '2026-06-01T10:00:00Z', time_spent_minutes = 600 WHERE user_id = 1 AND videogame_id = 1`,
     ].map((sql) => DB.prepare(sql)),
   );
@@ -82,8 +82,8 @@ describe('GET /api/wrapped', () => {
     expect((await response.json()) as WrappedYearsResponse).toEqual({ years: [2026] });
   });
 
-  it('leaves out the year whose period has not ended', async () => {
-    clock = Date.parse('2026-11-30T12:00:00Z');
+  it('leaves out the year before November 20', async () => {
+    clock = Date.parse('2026-11-19T12:00:00Z');
     expect(await (await get('/api/wrapped')).json()).toEqual({ years: [] });
   });
 
@@ -98,16 +98,16 @@ describe('GET /api/wrapped/:year', () => {
     const response = await get('/api/wrapped/2026');
     expect(response.status).toBe(200);
     const summary = (await response.json()) as WrappedSummary;
-    expect(summary).toMatchObject({ year: 2026, start: '2025-12-01', end: '2026-11-30' });
+    expect(summary).toMatchObject({ year: 2026, start: '2026-01-01', end: '2026-12-31' });
     expect(summary.totals.movies).toBe(2);
     expect(summary.time.movies.minutes).toBe(120);
     expect(summary.games.playedCount).toBe(1);
     expect(summary.games.hours).toEqual({ periodMinutes: null, lifetimeMinutes: 600 });
-    expect(summary.first).toMatchObject({ date: '2025-12-24', item: { title: 'December Movie' } });
+    expect(summary.first).toMatchObject({ date: '2026-01-01', item: { title: 'Early Movie' } });
     expect(summary.best[0]).toMatchObject({ rating: 7 });
   });
 
-  it('is not found before December 1, without dated things, or for another user', async () => {
+  it('is not found before November 20, without dated things, or for another user', async () => {
     expect((await get('/api/wrapped/2027')).status).toBe(404);
     expect((await get('/api/wrapped/2020')).status).toBe(404);
     expect((await get('/api/wrapped/abc')).status).toBe(400);
@@ -117,6 +117,28 @@ describe('GET /api/wrapped/:year', () => {
     expect((await get('/api/wrapped/2026', { authorization: 'Bearer mt_other-user' })).status).toBe(
       404,
     );
+  });
+
+  it('drops the running mark on January 1 from the summary it stored on December 31', async () => {
+    clock = Date.parse('2026-12-31T20:00:00Z');
+    const running = (await (await get('/api/wrapped/2026')).json()) as WrappedSummary;
+    expect(running).toMatchObject({ inProgress: true, calendar: { days: 365 } });
+    clock = Date.parse('2027-01-01T08:00:00Z');
+    reads = [];
+    const closed = (await (await get('/api/wrapped/2026')).json()) as WrappedSummary;
+    expect(reads.filter(notAuth)).toHaveLength(1);
+    expect(closed.inProgress).toBe(false);
+  });
+
+  it('counts the days elapsed from the stored summary while the year is running', async () => {
+    expect(await (await get('/api/wrapped/2026')).json()).toMatchObject({
+      inProgress: true,
+      calendar: { days: 340 },
+    });
+    clock = START + 3_600_000 * 13;
+    expect(await (await get('/api/wrapped/2026')).json()).toMatchObject({
+      calendar: { days: 341 },
+    });
   });
 
   it('reads the library once, then serves the stored summary with a single read', async () => {
@@ -151,7 +173,7 @@ describe('GET /api/wrapped/:year', () => {
     await DB.batch(
       (
         [
-          ['2025-11', 300],
+          ['2025-12', 300],
           ['2026-05', 420],
         ] as const
       ).map(([month, minutes]) =>
@@ -197,7 +219,7 @@ describe('GET /api/wrapped/:year/public', () => {
     expect(JSON.stringify(shown)).not.toContain('Pending Movie');
   });
 
-  it('is not found before December 1 and refuses a year that is not one', async () => {
+  it('is not found before November 20 and refuses a year that is not one', async () => {
     expect((await get('/api/wrapped/2027/public')).status).toBe(404);
     expect((await get('/api/wrapped/abc/public')).status).toBe(400);
     expect((await app.request(`${BASE}/api/wrapped/2026/public`)).status).toBe(401);

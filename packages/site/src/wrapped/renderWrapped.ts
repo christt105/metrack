@@ -34,7 +34,7 @@ export function renderWrapped(library: Library, summary: WrappedSummary, origin 
       return html.includes(' wc-has-art"') ? wrappedArtVariant(html, arts++) : html;
     })
     .join('');
-  const title = context.t.title(name, summary.year);
+  const title = context.t.title(name, summary.year, summary.inProgress);
   return renderLayout({
     library,
     title,

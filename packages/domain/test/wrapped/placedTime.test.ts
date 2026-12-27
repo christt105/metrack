@@ -11,7 +11,7 @@ import { wrappedGameTime } from '../../src/wrapped/wrappedGameTime.js';
 import { book, game, library, movie } from './fixtures.js';
 
 describe('wrappedGameTime', () => {
-  it('places a rise in the summary year of its months, never across two of them', () => {
+  it('places a rise in the year of its months, never across two of them', () => {
     const playtime = [
       { month: '2026-11', minutes: 100 },
       { month: '2026-12', minutes: 150 },
@@ -23,7 +23,7 @@ describe('wrappedGameTime', () => {
     ];
     expect(wrappedGameTime({ timeSpentMinutes: 1000 }, playtime, [])).toEqual({
       minutes: 1000,
-      byYear: { '2027': 200, '2028': 150 },
+      byYear: { '2026': 50, '2027': 150, '2028': 200 },
     });
   });
 
@@ -42,8 +42,8 @@ describe('the time of books in a period', () => {
       book(3, { status: 'in_progress', timeSpentMinutes: 40 }),
     ];
     const timeEntries: TimeEntry[] = [
-      { id: 1, kind: 'book', itemId: 1, date: '2025-12-05', minutes: 100 },
-      { id: 2, kind: 'book', itemId: 1, date: '2026-12-02', minutes: 200 },
+      { id: 1, kind: 'book', itemId: 1, date: '2026-12-05', minutes: 100 },
+      { id: 2, kind: 'book', itemId: 1, date: '2027-01-02', minutes: 200 },
       { id: 3, kind: 'book', itemId: 3, date: '2026-04-01', minutes: 40 },
     ];
     const input = library({ books, timeEntries });
@@ -100,16 +100,38 @@ describe('a 2026 library with snapshots only from December 2026', () => {
 
   it('keeps the 2026 game hours unknown, with the lifetime hours flagged apart', () => {
     const summary = computeWrapped(input, wrappedPeriodOf(2026));
-    expect(summary.games.playedCount).toBe(2);
-    expect(summary.games.hours).toEqual({ periodMinutes: null, lifetimeMinutes: 38200 });
+    expect(summary.games.playedCount).toBe(3);
+    expect(summary.games.hours).toEqual({ periodMinutes: null, lifetimeMinutes: 38900 });
     expect(summary.games.played.map((entry) => [entry.item.id, entry.periodMinutes])).toEqual([
       [1, null],
       [2, null],
+      [3, null],
     ]);
     expect(summary.games.gameOfYear).toMatchObject({ item: { id: 1 }, reason: 'rating' });
     expect(summary.time).toMatchObject({ minutes: 815, books: 600, games: null });
     const card = wrappedCards(summary).find((entry) => entry.kind === 'time');
-    expect(card).toMatchObject({ minutes: 815, games: null, lifetimeGames: 38200 });
+    expect(card).toMatchObject({ minutes: 815, games: null, lifetimeGames: 38900 });
+  });
+
+  it('keeps them unknown once January 2027 has its snapshot', () => {
+    const later = {
+      ...input,
+      playtime: [...playtime, { videogameId: 3, month: '2027-01', minutes: 900 }],
+    };
+    expect(computeWrapped(later, wrappedPeriodOf(2026)).games.hours.periodMinutes).toBeNull();
+    expect(computeWrapped(later, wrappedPeriodOf(2027)).games.hours.periodMinutes).toBe(200);
+  });
+
+  it('takes a few hours logged by hand in December as all the hours of 2026', () => {
+    const logged = {
+      ...input,
+      timeEntries: [
+        { id: 1, kind: 'videogame' as const, itemId: 3, date: '2026-12-08', minutes: 120 },
+      ],
+    };
+    const summary = computeWrapped(logged, wrappedPeriodOf(2026));
+    expect(summary.games.hours.periodMinutes).toBe(120);
+    expect(summary.games.gameOfYear).toMatchObject({ item: { id: 3 }, reason: 'periodHours' });
   });
 
   it('starts the 2027 game hours with nothing placed from the first snapshots', () => {

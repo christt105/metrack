@@ -6,7 +6,7 @@ import { requireUser } from './requireUser.js';
 import { wrappedYearParams } from './schemas/wrappedYearParams.js';
 
 /**
- * `GET /api/wrapped` answers with the years whose yearly summary the signed-in user can open, newest first, and `GET /api/wrapped/{year}` with that summary, or 404 before December 1 of that year or when it has nothing dated. `GET /api/wrapped/{year}/public` answers with the summary of that year as the public pages tell it, without what is pending review, for the image the user shares. They only read, so a read-only token can use them.
+ * `GET /api/wrapped` answers with the years whose yearly summary the signed-in user can open, newest first, and `GET /api/wrapped/{year}` with that summary, or 404 before November 20 of that year or when it has nothing dated. `GET /api/wrapped/{year}/public` answers with the summary of that year as the public pages tell it, without what is pending review, for the image the user shares. They only read, so a read-only token can use them.
  */
 export function registerWrappedRoutes(routes: ApiRoutes, wrapped: WrappedService): void {
   routes.get('/api/wrapped', async (request): Promise<WrappedYearsResponse> => ({

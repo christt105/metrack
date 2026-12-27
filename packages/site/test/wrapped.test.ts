@@ -130,6 +130,13 @@ describe('renderWrapped', () => {
     );
   });
 
+  it('says so far in the heading, the share title and the image while the year is running', () => {
+    const html = renderWrapped(library, { ...fullSummary(), inProgress: true });
+    expect(html).toContain('<h1 class="wc-big word">Ana\'s 2026 so far</h1>');
+    expect(html).toContain('"title":"Ana\'s 2026 so far"');
+    expect(html).not.toContain('in metrack</h1>');
+  });
+
   it('tells the share title, the totals and the marathon banner', () => {
     const html = renderWrapped(library, fullSummary(), 'https://m.example');
     expect(html).toContain('<meta property="og:title" content="Ana\'s 2026 in metrack">');

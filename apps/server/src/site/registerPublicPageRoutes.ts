@@ -283,10 +283,16 @@ export function registerPublicPageRoutes(app: Hono<ApiEnv>, deps: PublicPageDeps
       const year = context.req.param('year') ?? '';
       if (!YEAR.test(year)) return notFound(context);
       const origin = siteOrigin(context.req.raw, deps.publicUrl, deps.trustForwardedHeaders);
-      return cached(context, `wrapped/${year}@${origin}`, HTML, async (library, userId) => {
-        const summary = await wrapped.publicSummary(userId, Number(year));
-        return summary === null ? null : renderWrapped(library, summary, origin);
-      });
+      return cached(
+        context,
+        `wrapped/${year}@${origin}`,
+        HTML,
+        async (library, userId) => {
+          const summary = await wrapped.publicSummary(userId, Number(year));
+          return summary === null ? null : renderWrapped(library, summary, origin);
+        },
+        wrapped.renderVariant(Number(year)),
+      );
     };
     app.get('/u/:handle/wrapped/:year', wrappedPage);
     app.get('/u/:handle/wrapped/:year/', wrappedPage);
