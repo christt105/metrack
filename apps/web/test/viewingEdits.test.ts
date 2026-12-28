@@ -44,6 +44,11 @@ describe('viewingEdits', () => {
     });
   });
 
+  it('ends with one viewing when a dated one is added to an episode watched on an unknown date', () => {
+    const added = viewingFromForm('', '2023-09-15');
+    expect(withViewing([], added)).toEqual([{ startedAt: null, finishedAt: '2023-09-15' }]);
+  });
+
   it('adds, replaces and removes by position in the displayed list', () => {
     expect(withViewing(closed, open)).toEqual([...closed, open]);
     expect(
