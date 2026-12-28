@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import type { Viewing } from '@metrack/domain';
 import { useMessages } from '../composables/useMessages';
+import { proposedViewingDate } from '../logic/proposedViewingDate';
 import { todayIso } from '../logic/todayIso';
 import {
   formIsValid,
@@ -15,11 +16,15 @@ import ViewingDateFields from './ViewingDateFields.vue';
 import ViewingRow from './ViewingRow.vue';
 
 const messages = useMessages();
-const props = defineProps<{ viewings: Viewing[]; busy: boolean }>();
+const props = defineProps<{
+  viewings: Viewing[];
+  seasonFinish: string | null;
+  busy: boolean;
+}>();
 const emit = defineEmits<{ change: [viewings: Viewing[]] }>();
 
 const start = ref('');
-const end = ref(todayIso());
+const end = ref('');
 const adding = ref(false);
 const listed = computed(() => newestFirst(props.viewings));
 const canAdd = computed(() => end.value !== '' && formIsValid(start.value, end.value, true));
@@ -37,7 +42,7 @@ function cancel(): void {
 }
 
 function reveal(): void {
-  end.value = todayIso();
+  end.value = proposedViewingDate(props.viewings, props.seasonFinish, todayIso());
   adding.value = true;
 }
 </script>

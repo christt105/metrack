@@ -32,6 +32,7 @@ const props = defineProps<{
   seriesId: number;
   status: MediaStatus;
   rewatches?: Viewing[];
+  finishedAt?: string | null;
   wantsRewatch?: boolean;
 }>();
 const emit = defineEmits<{
@@ -403,6 +404,7 @@ onBeforeUnmount(() => {
             :today="today"
             :busy="busy"
             :rewatch-start="rewatchStart"
+            :season-finish="props.finishedAt ?? null"
             @toggle="toggle(episode.key)"
             @mark-up-to="markUpTo(episode.key)"
             @skip="skip(episode.key)"

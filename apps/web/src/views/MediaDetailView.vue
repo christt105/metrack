@@ -303,6 +303,7 @@ watch(
       :series-id="seasonOf.seriesId"
       :status="seasonOf.status"
       :rewatches="seasonOf.rewatches"
+      :finished-at="seasonOf.finishedAt"
       :wants-rewatch="seasonOf.wantsRewatch"
       @updated="onEpisodes"
       @loaded="onEpisodesLoaded"

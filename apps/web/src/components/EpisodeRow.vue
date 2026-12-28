@@ -20,6 +20,7 @@ const props = defineProps<{
   today: string;
   busy: boolean;
   rewatchStart: string | null;
+  seasonFinish: string | null;
 }>();
 const emit = defineEmits<{
   toggle: [];
@@ -150,6 +151,7 @@ const skippable = computed(() => !props.episode.skipped && !hasDatedViewing(prop
       <EpisodeViewings
         v-if="episode.watched && !episode.skipped"
         :viewings="episode.viewings"
+        :season-finish="seasonFinish"
         :busy="busy"
         @change="emit('viewings', $event)"
       />
