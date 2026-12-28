@@ -16,7 +16,7 @@
     "worker:deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@metrack/domain": "0.1.0",
     "@metrack/export": "0.1.0",
     "@metrack/site": "0.1.0",
