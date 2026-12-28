@@ -6,6 +6,6 @@ export const ASSET_VERSIONS: Readonly<Record<string, string>> = {
   'fonts/host-grotesk-latin-ext.woff2': '3fa3d721f1',
   'fonts/host-grotesk-latin.woff2': '4ba8d5ab38',
   'site.css': '3d0a1ceaf8',
-  'site.js': 'a860b6b4e9',
+  'site.js': '3d81cfb204',
   'tmdb-logo.svg': 'eb635daf37',
 };
