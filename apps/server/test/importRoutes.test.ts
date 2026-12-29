@@ -329,8 +329,42 @@ describe('the dry run of an import', () => {
   it('says which seasons TMDB answers with too much to read', async () => {
     network.oversized.add('500/1');
     const answer = (await get('/api/import/series/500/episodes?seasons=1,2')).json();
-    expect(answer).toMatchObject({ unread: [1] });
+    expect(answer).toMatchObject({ unread: [1], large: [1] });
     expect((answer as { episodes: unknown[] }).episodes).toHaveLength(2);
+  });
+
+  it('reads a season that is too large a few episodes at a time, in English', async () => {
+    network = new ImportNetwork([{ ...LIGHTHOUSE, seasons: [20] }]);
+    api = await createTestApi(network.fetch);
+    network.oversized.add('500/1');
+    const part = async (from: number) =>
+      (await get(`/api/import/series/500/seasons/1/episodes?from=${from}`)).json() as {
+        episodes: { tmdbId: number; title: string }[];
+        next: number | null;
+      };
+    const first = await part(1);
+    expect(first.episodes[0]).toEqual({
+      tmdbId: id(1, 1),
+      seasonNumber: 1,
+      number: 1,
+      airDate: ImportNetwork.airDate(1, 1),
+      title: 'Part 1',
+    });
+    const second = await part(first.next!);
+    expect(second.next).toBeNull();
+    expect([...first.episodes, ...second.episodes].map((e) => e.tmdbId)).toEqual(
+      Array.from({ length: 20 }, (_, i) => id(1, i + 1)),
+    );
+  });
+
+  it('answers 404 when that season has a hole, and 503 when TMDB asks to slow down', async () => {
+    const url = '/api/import/series/500/seasons/1/episodes';
+    network.failing.set(`${TMDB}/tv/500/season/1/episode/2`, 404);
+    expect((await get(url)).statusCode).toBe(404);
+    network.failing.set(`${TMDB}/tv/500/season/1/episode/2`, 429);
+    expect((await get(url)).json()).toMatchObject({ code: 'source_busy' });
+    expect((await get(`${url}?from=4`)).statusCode).toBe(404);
+    expect((await get('/api/import/series/500/seasons/9/episodes')).statusCode).toBe(404);
   });
 
   it('answers 502 when TMDB fails', async () => {

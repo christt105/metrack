@@ -2,6 +2,7 @@ import type {
   Episode,
   ImportEpisode,
   ImportEpisodesResponse,
+  ImportSeasonPartResponse,
   ImportSeriesResponse,
   Series,
   SourceEpisodesResponse,
@@ -9,12 +10,17 @@ import type {
 import { ApiError } from '../api/ApiError.js';
 import { HttpError } from '../http/HttpError.js';
 import { ResponseTooLargeError } from '../http/ResponseTooLargeError.js';
-import { mapGroupSeasonEpisodes, mapSeasonEpisodes } from '../providers/tmdb/mapSeasonEpisodes.js';
+import {
+  mapGroupSeasonEpisodes,
+  mapSeasonEpisode,
+  mapSeasonEpisodes,
+} from '../providers/tmdb/mapSeasonEpisodes.js';
 import { mapGroupSeasons } from '../providers/tmdb/mapGroupSeasons.js';
 import { mapRegularSeasons } from '../providers/tmdb/mapRegularSeasons.js';
 import type { TmdbClient } from '../providers/tmdb/TmdbClient.js';
 import type { TmdbSeasonResponse } from '../providers/tmdb/TmdbSeasonResponse.js';
 import type { TvmazeClient } from '../providers/tvmaze/TvmazeClient.js';
+import { EPISODE_CHUNK_SIZE } from '../seasons/EpisodeChunkLoader.js';
 import type { EpisodeWatchRepository } from '../storage/repositories/EpisodeWatchRepository.js';
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
@@ -81,15 +87,47 @@ export class ImportCatalogReader {
           ordered(number, mapGroupSeasonEpisodes(found, number) ?? []),
         ),
         unread: [],
+        large: [],
       };
     }
-    const result: ImportEpisodesResponse = { episodes: [], unread: [] };
+    const result: ImportEpisodesResponse = { episodes: [], unread: [], large: [] };
     for (const number of numbers) {
-      const season = await this.ask(() => this.seasonOrNothing(tmdbId, number));
-      if (season) result.episodes.push(...ordered(number, mapSeasonEpisodes(season)));
-      else result.unread.push(number);
+      const season = await this.ask(() => this.seasonOrReason(tmdbId, number));
+      if (typeof season !== 'string') {
+        result.episodes.push(...ordered(number, mapSeasonEpisodes(season)));
+        continue;
+      }
+      result.unread.push(number);
+      if (season === 'large') result.large.push(number);
     }
     return result;
+  }
+
+  /**
+   * A few episodes of a regular season that is too large to read at once, from number `from` on. TMDB says how many
+   * there are, and all of them have to be there: a list with a hole would place what follows it wrong.
+   */
+  async seasonPart(
+    tmdbId: number,
+    seasonNumber: number,
+    from: number,
+  ): Promise<ImportSeasonPartResponse> {
+    const { seasons } = await this.ask(() => this.tmdb.tvReleases(tmdbId));
+    const season = mapRegularSeasons(seasons).find(({ number }) => number === seasonNumber);
+    const count = season?.episodeCount ?? 0;
+    const to = Math.min(from + EPISODE_CHUNK_SIZE - 1, count);
+    if (from > to) throw ApiError.notFound('TMDB has no such episodes');
+    const episodes = await this.ask(() =>
+      Promise.all(
+        Array.from({ length: to - from + 1 }, (_, index) =>
+          this.tmdb.seasonEpisode(tmdbId, seasonNumber, from + index, COMPARED_LANGUAGE),
+        ),
+      ),
+    );
+    return {
+      episodes: ordered(seasonNumber, episodes.map(mapSeasonEpisode)),
+      next: to < count ? to + 1 : null,
+    };
   }
 
   /** The regular episodes of a TVmaze show, in its own numbering. */
@@ -123,16 +161,16 @@ export class ImportCatalogReader {
     };
   }
 
-  /** Undefined for a season TMDB does not have or answers with more than metrack reads at once. */
-  private async seasonOrNothing(
+  /** Or why there is none: TMDB does not have the season, or answers with more than metrack reads at once. */
+  private async seasonOrReason(
     tmdbId: number,
     number: number,
-  ): Promise<TmdbSeasonResponse | undefined> {
+  ): Promise<TmdbSeasonResponse | 'missing' | 'large'> {
     try {
       return await this.tmdb.season(tmdbId, number, COMPARED_LANGUAGE);
     } catch (error) {
-      const missing = error instanceof HttpError && error.status === 404;
-      if (missing || error instanceof ResponseTooLargeError) return undefined;
+      if (error instanceof HttpError && error.status === 404) return 'missing';
+      if (error instanceof ResponseTooLargeError) return 'large';
       throw error;
     }
   }

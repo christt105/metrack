@@ -35,10 +35,34 @@ describe('ImportLookup', () => {
     const episodes = vi.fn(async (_id: number, seasons: readonly number[]) => ({
       episodes: [],
       unread: [...seasons],
+      large: [],
     }));
     const numbers = Array.from({ length: 10 }, (_, i) => i + 1);
     expect((await lookupOver({ episodes }).episodes(500, numbers)).unread).toEqual(numbers);
     expect(episodes.mock.calls.map(([, seasons]) => seasons.length)).toEqual([4, 4, 2]);
+  });
+
+  it('reads a season too large for one answer a few episodes at a time', async () => {
+    const one = (n: number) => ({
+      tmdbId: n,
+      seasonNumber: 2,
+      number: n,
+      airDate: null,
+      title: null,
+    });
+    const episodes = vi.fn(async () => ({ episodes: [], unread: [1, 2, 3], large: [2, 3] }));
+    const seasonPart = vi.fn(async (_id: number, season: number, from: number) => {
+      if (season === 3) throw new ApiRequestError('none', 404, 'not_found');
+      return from === 1 ? { episodes: [one(1)], next: 2 } : { episodes: [one(2)], next: null };
+    });
+    const read = await lookupOver({ episodes, seasonPart }).episodes(500, [1, 2, 3]);
+    expect(read.episodes.map(({ tmdbId }) => tmdbId)).toEqual([1, 2]);
+    expect(read.unread).toEqual([1, 3]);
+    expect(seasonPart.mock.calls.map(([, season, from]) => [season, from])).toEqual([
+      [2, 1],
+      [2, 2],
+      [3, 1],
+    ]);
   });
 
   it('reads an episode group once', async () => {
@@ -49,7 +73,7 @@ describe('ImportLookup', () => {
       airDate: null,
       title: null,
     }));
-    const episodes = vi.fn(async () => ({ episodes: whole, unread: [] }));
+    const episodes = vi.fn(async () => ({ episodes: whole, unread: [], large: [] }));
     const read = await lookupOver({ episodes }).episodes(500, [1, 2, 3, 4, 5, 6]);
     expect(read.episodes).toHaveLength(6);
     expect(episodes).toHaveBeenCalledTimes(1);

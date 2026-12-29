@@ -46,5 +46,7 @@ export const ISOLATION_ALLOWLIST: Readonly<Record<string, string>> = {
   'GET /u/:handle/:type/:id': 'public page of a user who turned it on',
   'GET /api/import/series/:tmdbId/episodes':
     'reads the public episode list of TMDB in the ordering the caller follows',
+  'GET /api/import/series/:tmdbId/seasons/:season/episodes':
+    'reads the public episode list of a TMDB season',
   'GET /api/import/tvmaze/:showId/episodes': 'reads the public episode list of TVmaze',
 };

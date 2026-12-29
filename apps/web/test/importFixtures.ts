@@ -110,6 +110,7 @@ export function fakeImportApi(library: Record<number, ImportSeriesLibrary> = {})
     episodes: vi.fn(async (tmdbId: number, seasons: readonly number[]) => ({
       episodes: (EPISODES[tmdbId] ?? []).filter((e) => seasons.includes(e.seasonNumber)),
       unread: [] as number[],
+      large: [] as number[],
     })),
     tvmazeEpisodes: vi.fn(async () => ({ episodes: SOURCE })),
   };

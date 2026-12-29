@@ -42,7 +42,7 @@ Each request stays under the 50 subrequests of the Workers free plan, counting e
 
 TVmaze allows about 20 requests every 10 seconds. When it asks to slow down the page waits a few seconds and asks again, and after about half a minute it leaves the title out as unavailable.
 
-A season whose TMDB answer is over 1 MB cannot be compared in the report, so its episodes are listed as left out.
+metrack does not read a TMDB answer over 1 MB. The report reads a season that large 15 episodes at a time, one request each (`GET /api/import/series/{tmdbId}/seasons/{season}/episodes`), and the others as before, so only the series that has one takes longer. When TMDB lacks one of its episodes the list would have a hole, so the season counts as unread and its episodes are left out.
 
 ## Adding another service
 

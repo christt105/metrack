@@ -169,9 +169,11 @@ export function fakeMalApi(library: Record<number, ImportSeriesLibrary> = {}) {
       seasons: [...new Set((MAL_EPISODES[tmdbId] ?? []).map((e) => e.seasonNumber))],
       library: library[tmdbId] ?? null,
     })),
+    seasonPart: vi.fn<ImportApi['seasonPart']>(async () => ({ episodes: [], next: null })),
     episodes: vi.fn<ImportApi['episodes']>(async (tmdbId, seasons) => ({
       episodes: (MAL_EPISODES[tmdbId] ?? []).filter((e) => seasons.includes(e.seasonNumber)),
       unread: [],
+      large: [],
     })),
   };
 }

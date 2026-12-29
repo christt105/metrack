@@ -228,6 +228,24 @@ describe('importing against the Workers free plan subrequest limit', { timeout: 
     expect(network.calls.slice(before)).toHaveLength(4);
   });
 
+  it('reads a season over 1 MB in the dry run over several requests', async () => {
+    const whole = await request('/api/import/series/800/episodes?seasons=1,2');
+    expect(whole.body).toMatchObject({ unread: [1], large: [1] });
+    const spent: number[] = [];
+    let read = 0;
+    let next: number | null = 1;
+    while (next !== null) {
+      const answer = await request(`/api/import/series/800/seasons/1/episodes?from=${next}`);
+      const part = answer.body as { episodes: unknown[]; next: number | null };
+      spent.push(answer.spent);
+      read += part.episodes.length;
+      next = part.next;
+    }
+    expect(read).toBe(40);
+    expect(spent).toHaveLength(3);
+    expect(Math.max(...spent), spent.join(', ')).toBeLessThanOrEqual(25);
+  });
+
   it('stays far from the limit in the dry run', async () => {
     const refs = MANY.map((series) => `series:tvmaze:${series.tvmazeId}`).join(',');
     for (const path of [

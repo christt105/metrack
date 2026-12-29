@@ -3,6 +3,7 @@ import type {
   ImportEpisodesResponse,
   ImportItem,
   ImportRef,
+  ImportSeasonPartResponse,
   ImportSeriesResponse,
   ImportTitleMatch,
   ImportTitlesResponse,
@@ -46,6 +47,14 @@ export class ImportApi {
     return this.transport.request(
       'GET',
       `/import/series/${tmdbId}/episodes?seasons=${seasons.join(',')}${regular ? '&regular=true' : ''}`,
+    );
+  }
+
+  /** Some episodes of a season too large to read at once, from one number on. */
+  seasonPart(tmdbId: number, season: number, from: number): Promise<ImportSeasonPartResponse> {
+    return this.transport.request(
+      'GET',
+      `/import/series/${tmdbId}/seasons/${season}/episodes?from=${from}`,
     );
   }
 

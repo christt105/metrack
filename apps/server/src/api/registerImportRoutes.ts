@@ -51,6 +51,21 @@ const seasonsQuery = {
   additionalProperties: false,
 } as const;
 
+const seasonParams = {
+  type: 'object',
+  properties: {
+    tmdbId: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
+    season: { type: 'integer', minimum: 1, maximum: 99_999 },
+  },
+  required: ['tmdbId', 'season'],
+} as const;
+
+const fromQuery = {
+  type: 'object',
+  properties: { from: { type: 'integer', minimum: 1, maximum: 99_999, default: 1 } },
+  additionalProperties: false,
+} as const;
+
 const idParams = (name: string) => ({
   type: 'object',
   properties: { [name]: { type: 'integer', minimum: 1, maximum: 2_147_483_647 } },
@@ -165,6 +180,13 @@ export function registerImportRoutes(
       }
       return ready().catalog.episodes(request.params.tmdbId, numbers, request.query.regular);
     },
+  );
+
+  routes.get<{ Params: { tmdbId: number; season: number }; Querystring: { from: number } }>(
+    '/api/import/series/:tmdbId/seasons/:season/episodes',
+    { schema: { params: seasonParams, querystring: fromQuery } },
+    async ({ params, query }) =>
+      ready().catalog.seasonPart(params.tmdbId, params.season, query.from),
   );
 
   routes.get<{ Params: { showId: number } }>(

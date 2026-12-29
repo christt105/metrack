@@ -2,6 +2,7 @@ import {
   IMPORT_MATCH_BATCH_SIZE,
   IMPORT_SEASONS_PER_READ,
   importRefKey,
+  type ImportEpisode,
   type ImportEpisodesResponse,
   type ImportRef,
   type ImportSeriesResponse,
@@ -62,24 +63,46 @@ export class ImportLookup {
     );
   }
 
-  /** The TMDB episodes of all these seasons. */
+  /** The TMDB episodes of all these seasons. One too large to read at once takes a request every few episodes. */
   async episodes(
     tmdbId: number,
     seasons: readonly number[],
     regular = false,
   ): Promise<ImportEpisodesResponse> {
-    const all: ImportEpisodesResponse = { episodes: [], unread: [] };
+    const all: ImportEpisodesResponse = { episodes: [], unread: [], large: [] };
     let left = [...seasons];
     while (left.length > 0) {
       const asked = left.slice(0, IMPORT_SEASONS_PER_READ);
       const answer = await this.whenFree(() => this.api.episodes(tmdbId, asked, regular));
       const wanted = new Set(left);
       all.episodes.push(...answer.episodes.filter((e) => wanted.has(e.seasonNumber)));
-      all.unread.push(...answer.unread);
+      for (const season of answer.unread) {
+        const whole = answer.large.includes(season) ? await this.largeSeason(tmdbId, season) : null;
+        if (whole) all.episodes.push(...whole);
+        else all.unread.push(season);
+      }
       const read = new Set([...asked, ...answer.episodes.map((e) => e.seasonNumber)]);
       left = left.filter((number) => !read.has(number));
     }
     return all;
+  }
+
+  /** Null when TMDB lacks some of its episodes. */
+  private async largeSeason(tmdbId: number, season: number): Promise<ImportEpisode[] | null> {
+    const episodes: ImportEpisode[] = [];
+    let from: number | null = 1;
+    while (from !== null) {
+      const first: number = from;
+      try {
+        const part = await this.whenFree(() => this.api.seasonPart(tmdbId, season, first));
+        episodes.push(...part.episodes);
+        from = part.next;
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.status === 404) return null;
+        throw error;
+      }
+    }
+    return episodes;
   }
 
   async tvmazeEpisodes(showId: number): Promise<SourceEpisode[]> {
