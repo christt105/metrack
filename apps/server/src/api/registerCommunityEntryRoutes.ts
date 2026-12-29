@@ -5,6 +5,7 @@ import {
   type ReactionEmoji,
 } from '@metrack/domain';
 import type { CommunityEntryService } from '../community/CommunityEntryService.js';
+import { renderPublicThread } from '../community/renderPublicThread.js';
 import type { EntryAddress } from '../storage/repositories/EntryAddress.js';
 import type { ApiRoutes } from './ApiRoutes.js';
 import { etagResponse } from './etagResponse.js';
@@ -49,6 +50,7 @@ const entryAddress = (params: EntryParams): EntryAddress =>
 export function registerCommunityEntryRoutes(
   routes: ApiRoutes,
   service: CommunityEntryService,
+  appVersion: string,
 ): void {
   routes.get<{ Params: EntryParams }>(ENTRY, async (request) =>
     etagResponse(
@@ -99,11 +101,14 @@ export function registerCommunityEntryRoutes(
   routes.get<{ Params: EntryParams }>(
     '/api/public/comments/:handle/:collection/:id',
     { config: { public: true } },
-    async (request) =>
-      etagResponse(
-        await service.publicComments(addressOf(request.params, (type) => type)),
+    async (request) => {
+      const thread = await service.publicThread(addressOf(request.params, (type) => type));
+      return etagResponse(
+        [appVersion, thread],
         request.headers,
         { 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' },
-      ),
+        () => renderPublicThread(thread),
+      );
+    },
   );
 }

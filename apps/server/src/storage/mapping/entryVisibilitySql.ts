@@ -1,6 +1,6 @@
 import type { ActivityCollection } from '@metrack/domain';
 import { VISIBLE_PERSON_SQL } from './communitySql.js';
-import { USER_ORDERING_SQL } from './seasonOrderingSql.js';
+import { USER_ORDERING_SQL, userOrderingSql } from './seasonOrderingSql.js';
 
 /** Condition over a season `c` and someone's entry `e` of it: their public page shows the season. */
 export const PUBLISHED_SEASON_SQL = `e.pending_review = 0 AND ${USER_ORDERING_SQL}`;
@@ -9,6 +9,9 @@ const entryOf =
   (collection: string) =>
   (item: string): string => `SELECT 1 FROM ${collection}_entry e
     WHERE e.user_id = u.id AND e.${collection}_id = ${item} AND e.pending_review = 0`;
+
+const SERIES_SEASON_ENTRY_SQL = `SELECT 1 FROM season c CROSS JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
+      WHERE c.series_id = se.series_id AND c.episode_group = ${userOrderingSql('u.id', 'se.series_id')}`;
 
 /** Conditions over a user `u` and the SQL of an item id: whether that user's public page shows the item. */
 const PUBLISHED: Readonly<Record<ActivityCollection, (item: string) => string>> = {
@@ -21,10 +24,8 @@ const PUBLISHED: Readonly<Record<ActivityCollection, (item: string) => string>> 
     WHERE c.id = ${item} AND ${PUBLISHED_SEASON_SQL}`,
   series: (
     item,
-  ) => `SELECT 1 FROM series_entry se WHERE se.user_id = u.id AND se.series_id = ${item} AND COALESCE((
-      SELECT MAX(1 - e.pending_review) FROM season c CROSS JOIN season_entry e ON e.season_id = c.id AND e.user_id = u.id
-      WHERE c.series_id = se.series_id AND ${USER_ORDERING_SQL}
-    ), 1) = 1`,
+  ) => `SELECT 1 FROM series_entry se WHERE se.user_id = u.id AND se.series_id = ${item}
+      AND (EXISTS (${SERIES_SEASON_ENTRY_SQL} AND e.pending_review = 0) OR NOT EXISTS (${SERIES_SEASON_ENTRY_SQL}))`,
 };
 
 const OWNER: Readonly<Record<'handle' | 'id' | 'follower', string>> = {

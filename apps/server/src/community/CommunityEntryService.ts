@@ -4,10 +4,9 @@ import {
   normalizeComment,
   type CommunityEntry,
   type EntryComment,
-  type PublicComments,
   type ReactionEmoji,
 } from '@metrack/domain';
-import { entryDetail, renderComment } from '@metrack/site';
+import { entryDetail } from '@metrack/site';
 import { ApiError } from '../api/ApiError.js';
 import { loadItemLibrary } from '../site/loadItemLibrary.js';
 import type { PublicSiteSources } from '../site/PublicSiteSources.js';
@@ -17,6 +16,7 @@ import type { EntryThreadRepository } from '../storage/repositories/EntryThreadR
 import type { PublicProfileRepository } from '../storage/repositories/PublicProfileRepository.js';
 import type { StoredComment } from '../storage/repositories/StoredComment.js';
 import type { UserScope } from '../users/UserScope.js';
+import type { PublicThread } from './PublicThread.js';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -48,12 +48,12 @@ export class CommunityEntryService {
     return { ...detail, person: owner, comments, reactions, myReaction };
   }
 
-  async publicComments(address: EntryAddress): Promise<PublicComments> {
+  async publicThread(address: EntryAddress): Promise<PublicThread> {
     const { comments, reactions } = await this.thread(null, address);
     return {
       comments: comments.map(({ author, body, createdAt, editedAt }) => ({
         author,
-        html: renderComment(body),
+        body,
         day: communityDay(createdAt),
         edited: editedAt !== null,
       })),
