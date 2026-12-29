@@ -1,5 +1,4 @@
-import {
-  gzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import { vi } from 'vitest';
 import type {
   AnimeTable,
