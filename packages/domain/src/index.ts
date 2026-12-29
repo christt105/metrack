@@ -494,6 +494,7 @@ export { IMPORT_MAX_EPISODES } from './import/IMPORT_MAX_EPISODES.js';
 export { IMPORT_SEASONS_PER_READ } from './import/IMPORT_SEASONS_PER_READ.js';
 export type { ImportApplyRequest } from './import/ImportApplyRequest.js';
 export type { ImportApplyResponse } from './import/ImportApplyResponse.js';
+export type { ImportEpisode } from './import/ImportEpisode.js';
 export type { ImportEpisodesResponse } from './import/ImportEpisodesResponse.js';
 export type { ImportItem } from './import/ImportItem.js';
 export type { ImportLibrarySeason } from './import/ImportLibrarySeason.js';

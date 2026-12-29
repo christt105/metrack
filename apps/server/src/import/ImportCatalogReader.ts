@@ -1,8 +1,8 @@
 import type {
   Episode,
+  ImportEpisode,
   ImportEpisodesResponse,
   ImportSeriesResponse,
-  OrderedEpisode,
   Series,
   SourceEpisodesResponse,
 } from '@metrack/domain';
@@ -20,15 +20,18 @@ import type { SeasonRepository } from '../storage/repositories/SeasonRepository.
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
 import { yearFrom } from '../titles/tmdbPreview.js';
 
-function ordered(seasonNumber: number, episodes: readonly Episode[]): OrderedEpisode[] {
-  return episodes.flatMap(({ tmdbId, number, airDate }) =>
-    tmdbId === null ? [] : [{ tmdbId, seasonNumber, number, airDate }],
+/** The language of the titles two episode lists are compared by: the one TVmaze has them in. */
+const COMPARED_LANGUAGE = 'en-US';
+
+function ordered(seasonNumber: number, episodes: readonly Episode[]): ImportEpisode[] {
+  return episodes.flatMap(({ tmdbId, number, airDate, title }) =>
+    tmdbId === null ? [] : [{ tmdbId, seasonNumber, number, airDate, title }],
   );
 }
 
 /**
  * Reads what a dry run of an import needs to place watched episodes: the episode lists of both services, cut down to
- * numbers and dates, and what the user already has of the series. Writes nothing.
+ * numbers, dates and titles in English, and what the user already has of the series. Writes nothing.
  */
 export class ImportCatalogReader {
   constructor(
@@ -72,7 +75,7 @@ export class ImportCatalogReader {
     const series = regular ? undefined : await this.series.findByTmdbId(tmdbId);
     const group = series?.entryTmdbEpisodeGroup ?? null;
     if (group !== null) {
-      const found = await this.ask(() => this.tmdb.episodeGroup(group));
+      const found = await this.ask(() => this.tmdb.episodeGroup(group, COMPARED_LANGUAGE));
       return {
         episodes: mapGroupSeasons(found).flatMap(({ number }) =>
           ordered(number, mapGroupSeasonEpisodes(found, number) ?? []),
@@ -126,7 +129,7 @@ export class ImportCatalogReader {
     number: number,
   ): Promise<TmdbSeasonResponse | undefined> {
     try {
-      return await this.tmdb.season(tmdbId, number);
+      return await this.tmdb.season(tmdbId, number, COMPARED_LANGUAGE);
     } catch (error) {
       const missing = error instanceof HttpError && error.status === 404;
       if (missing || error instanceof ResponseTooLargeError) return undefined;

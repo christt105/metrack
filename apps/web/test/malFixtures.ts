@@ -1,10 +1,11 @@
-import { gzipSync } from 'node:zlib';
+import {
+  gzipSync } from 'node:zlib';
 import { vi } from 'vitest';
 import type {
   AnimeTable,
+  ImportEpisode,
   ImportSeriesLibrary,
   ImportTitleMatch,
-  OrderedEpisode,
 } from '@metrack/domain';
 import type { ImportApi } from '../src/api/areas/ImportApi';
 
@@ -113,17 +114,18 @@ export const ANIME_TABLE: AnimeTable = {
   series: { 11: [500, 1], 12: [500, 1, 2], 13: [600], 15: [500, 0] },
 };
 
-const run = (id: number, ...lengths: number[]): OrderedEpisode[] =>
+const run = (id: number, ...lengths: number[]): ImportEpisode[] =>
   lengths.flatMap((length, i) =>
     Array.from({ length }, (_, n) => ({
       tmdbId: id * 100 + (i + 1) * 10 + n + 1,
       seasonNumber: i + 1,
       number: n + 1,
       airDate: '2010-01-01',
+      title: null,
     })),
   );
 
-export const MAL_EPISODES: Record<number, OrderedEpisode[]> = {
+export const MAL_EPISODES: Record<number, ImportEpisode[]> = {
   500: run(500, 4),
   600: run(600, 3, 2),
   800: run(800, 3, 2),

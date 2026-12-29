@@ -7,10 +7,21 @@ It needs `TMDB_API_KEY`. Without it `features.imports` in `GET /api/health` is f
 ## Finding titles and episodes
 
 - Titles are matched with TMDB by their IMDb id. A movie can also come with its TMDB id, and an animated title can be searched by name, which the user then has to confirm. For a TVmaze id metrack asks TVmaze for the ids it has, and uses the IMDb one and then the TheTVDB one.
-- Services number the same series differently, so an episode is never placed by its number alone. `matchSourceEpisodes` compares both complete episode lists: a day on which both have the same number of episodes pairs them in order, and a season with the same number and length on both sides pairs by position when no two dates are more than three days apart.
+- Services number the same series differently, so an episode is never placed by its number alone. `matchSourceEpisodes` compares both complete episode lists with the signs below.
 - When there is no list to compare, `matchByVerifiedCount` accepts the numbering of the history only if its episode count is TMDB's and every season before the last one watched was watched up to its last TMDB episode.
 - Episodes without a certain place are listed with the reason (specials included) and are not imported.
 - The status of each season comes from `deriveSeriesTracking`, the same rules as marking episodes by hand: every aired episode watched is completed, anything less is in progress.
+
+The signs `matchSourceEpisodes` uses, from the strongest. A wrong place is worse than none, so an episode without a sign, or whose TMDB episode is claimed twice, is left out.
+
+1. **Title**: the same title, once on each side, ignoring case, accents, punctuation and the leading article. It also needs the same season and number or dates at most three days apart. Generic titles ("Episode 5", "Part Two", "TBA") do not count, and a different wording proves nothing.
+2. **Day**: a day on which both sides have the same number of episodes pairs them in order. A shared day can be a coincidence: when TVmaze dates three episodes on the first day and TMDB one a week, every later episode shares its day with an earlier one. So the pairs that break the order of the series are not used, and the others must be as far from the start of the season on both sides (or from the start of the first one, when the services cut the seasons at different places). A pair that is not is only used when both sides start together and just one of them lists episodes the other does not have; otherwise it is left to the titles.
+3. **Position**: a season with the same number and length on both sides pairs by position when no two dates are more than three days apart.
+4. **Next day**: the same season and number one day apart, when no other free episode is as close.
+
+Position and next day are not used in a season whose numbering looks shifted: a day on which each side has an episode the other numbers differently, or a title at another place. That is what a daily series numbered one episode off looks like. A title that belongs to another episode rules out a pair made by any other sign.
+
+The report asks TMDB for the episodes in English, because TVmaze has them in English. It is the same request as in the user's language, not another one, and those titles are only compared: the page shows TMDB's title of the series and TVmaze's title of an episode left out, and what is imported is stored in the configured language.
 
 A series the user follows in another TMDB episode ordering is matched against that ordering.
 

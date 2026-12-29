@@ -222,6 +222,12 @@ describe('importing against the Workers free plan subrequest limit', { timeout: 
     );
   });
 
+  it('reads each season once in the dry run', async () => {
+    const before = network.calls.length;
+    await request('/api/import/series/600/episodes?seasons=1,2,3,4');
+    expect(network.calls.slice(before)).toHaveLength(4);
+  });
+
   it('stays far from the limit in the dry run', async () => {
     const refs = MANY.map((series) => `series:tvmaze:${series.tvmazeId}`).join(',');
     for (const path of [

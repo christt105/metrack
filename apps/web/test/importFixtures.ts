@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { ImportSeriesLibrary, ImportTitleMatch, OrderedEpisode } from '@metrack/domain';
+import type { ImportEpisode, ImportSeriesLibrary, ImportTitleMatch } from '@metrack/domain';
 
 /** An invented CornPop export: a series numbered another way, one TVmaze lacks, one unknown, and two movies. */
 export const CORNPOP_FILE = {
@@ -75,9 +75,9 @@ const episode = (
   seasonNumber: number,
   number: number,
   airDate: string,
-): OrderedEpisode => ({ tmdbId, seasonNumber, number, airDate });
+): ImportEpisode => ({ tmdbId, seasonNumber, number, airDate, title: null });
 
-const EPISODES: Record<number, OrderedEpisode[]> = {
+const EPISODES: Record<number, ImportEpisode[]> = {
   500: [
     episode(501, 1, 1, '2001-01-01'),
     episode(502, 1, 2, '2001-01-08'),
