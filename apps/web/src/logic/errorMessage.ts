@@ -29,6 +29,9 @@ export function errorMessage(
     if (error.code === 'time_below_entries') return messages.errors.timeBelowEntries;
     if (error.code === 'comment_limit') return messages.community.commentLimit;
     if (error.code === 'steam_managed') return messages.errors.steamManaged;
+    if (error.code === 'source_busy' || error.code === 'source_unavailable') {
+      return messages.imports.sourceUnavailable;
+    }
     if (error.status === 404) return messages.errors.notFound;
     return error.message;
   }

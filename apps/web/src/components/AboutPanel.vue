@@ -60,6 +60,9 @@ const KOFI = 'https://ko-fi.com/christt105';
       }}</a>,
       <a href="https://www.steamgriddb.com" target="_blank" rel="noopener noreferrer">{{
         messages.about.steamGridDb
+      }}</a>,
+      <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">{{
+        messages.about.tvmaze
       }}</a>
       &amp;
       <a href="https://www.animefillerlist.com" target="_blank" rel="noopener noreferrer">{{

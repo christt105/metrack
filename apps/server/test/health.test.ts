@@ -23,7 +23,7 @@ describe('GET /api/health', () => {
       status: 'ok',
       appVersion: 'test',
       schemaVersion: LATEST_SCHEMA_VERSION,
-      features: { backups: false, sync: false, googleLogin: false, steam: false },
+      features: { backups: false, sync: false, googleLogin: false, steam: false, imports: false },
     });
   });
 
@@ -41,7 +41,7 @@ describe('GET /api/health', () => {
       status: 'degraded',
       appVersion: 'test',
       schemaVersion: 0,
-      features: { backups: false, sync: false, googleLogin: false, steam: false },
+      features: { backups: false, sync: false, googleLogin: false, steam: false, imports: false },
     });
   });
 
@@ -60,6 +60,7 @@ describe('GET /api/health', () => {
       sync: false,
       googleLogin: false,
       steam: false,
+      imports: false,
     });
   });
 

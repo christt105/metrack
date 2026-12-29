@@ -80,6 +80,14 @@ export class TmdbClient {
     });
   }
 
+  /** What TMDB knows by the id of another service, with titles in the configured language. */
+  find(externalId: string, source: 'imdb_id' | 'tvdb_id'): Promise<TmdbFindResponse> {
+    return this.get(`/find/${encodeURIComponent(externalId)}`, {
+      external_source: source,
+      language: this.options.language,
+    });
+  }
+
   /** The TMDB id of the series TheTVDB knows by `tvdbId`, or null when TMDB has no match. */
   async seriesIdForTvdb(tvdbId: number): Promise<number | null> {
     const found = await this.get<TmdbFindResponse>(`/find/${tvdbId}`, {

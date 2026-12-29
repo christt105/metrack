@@ -23,6 +23,7 @@ import { SteamGridDbClient } from '../providers/steamgriddb/SteamGridDbClient.js
 import { D1ContentVersions } from '../storage/d1/D1ContentVersions.js';
 import { D1ConnectorSilenceRepository } from '../storage/d1/D1ConnectorSilenceRepository.js';
 import { createD1Repositories } from '../storage/d1/createD1Repositories.js';
+import { createImportServices } from '../import/createImportServices.js';
 import { createSteamServices } from '../steam/createSteamServices.js';
 import { IgdbGameProvider } from '../titles/IgdbGameProvider.js';
 import { OWNER_ID } from '../users/OWNER_ID.js';
@@ -227,6 +228,9 @@ export function createWorkerServices(
     metadataCache,
     edit,
     steam,
+    ...(tmdb
+      ? { imports: createImportServices(tmdb, fetchForWorker, repositories, logger, now) }
+      : {}),
     accountDeletion,
     pushNotifierFor,
     reviewAlerts,

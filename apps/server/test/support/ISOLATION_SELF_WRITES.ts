@@ -43,6 +43,10 @@ export const ISOLATION_SELF_WRITES: Readonly<Record<string, IsolationSelfWrite>>
   },
   'POST /api/push/test': { payload: {}, statuses: [200] },
   'POST /api/steam/achievements': { payload: {}, statuses: [400] },
+  'POST /api/import/apply': {
+    payload: { items: [{ kind: 'movie', key: 'u2', tmdbId: 603, watchedOn: '2024-01-01' }] },
+    statuses: [200],
+  },
   'POST /api/steam/apply': { payload: { appIds: ['1'] }, statuses: [501] },
   'POST /api/steam/artwork': { payload: {}, statuses: [501] },
   'POST /api/sync/apply': { payload: { confirm: true }, statuses: [501] },

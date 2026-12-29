@@ -16,6 +16,7 @@ import type {
 } from '@metrack/domain';
 import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH, USER_NAME_MAX } from '@metrack/domain';
 import { communityEn } from './communityEn';
+import { importsEn } from './importsEn';
 import { wrappedEn } from './wrappedEn';
 import { calendarMessages } from './calendarMessages';
 
@@ -35,6 +36,7 @@ export const en = {
   offline: 'You are offline. Changes cannot be saved until the connection is back.',
   wrapped: wrappedEn,
   community: communityEn,
+  imports: importsEn,
   nav: {
     community: 'Community',
     library: 'Library',
@@ -793,6 +795,7 @@ export const en = {
     steam: 'Steam',
     steamGridDb: 'SteamGridDB',
     animeFillerList: 'AnimeFillerList',
+    tvmaze: 'TVmaze',
     tvdbPrefix: 'Metadata provided by',
     tvdb: 'TheTVDB',
     tvdbSuffix: 'Please consider adding missing information or',

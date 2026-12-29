@@ -46,6 +46,7 @@ describe('backup routes', () => {
       sync: false,
       googleLogin: false,
       steam: false,
+      imports: false,
     });
     const created = await app.inject({ method: 'POST', url: '/api/backups' });
     expect(created.statusCode).toBe(201);

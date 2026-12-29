@@ -16,6 +16,7 @@ import type {
 import { HANDLE_MAX_LENGTH, HANDLE_MIN_LENGTH, USER_NAME_MAX } from '@metrack/domain';
 import type { Messages } from './Messages';
 import { communityEs } from './communityEs';
+import { importsEs } from './importsEs';
 import { wrappedEs } from './wrappedEs';
 import { calendarMessages } from './calendarMessages';
 
@@ -54,6 +55,7 @@ export const es: Messages = {
   offline: 'Estás sin conexión. Los cambios no se podrán guardar hasta que vuelva.',
   wrapped: wrappedEs,
   community: communityEs,
+  imports: importsEs,
   nav: {
     community: 'Comunidad',
     library: 'Biblioteca',
@@ -799,6 +801,7 @@ export const es: Messages = {
     steam: 'Steam',
     steamGridDb: 'SteamGridDB',
     animeFillerList: 'AnimeFillerList',
+    tvmaze: 'TVmaze',
     tvdbPrefix: 'Metadata provided by',
     tvdb: 'TheTVDB',
     tvdbSuffix: 'Please consider adding missing information or',

@@ -1,0 +1,194 @@
+import type { Miniflare } from 'miniflare';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ImportedSeriesItem, ImportItem, ImportOutcome } from '@metrack/domain';
+import { hashSecret } from '../src/auth/hashSecret.js';
+import { IMPORT_BUDGET } from '../src/import/IMPORT_BUDGET.js';
+import type { D1Database } from '../src/storage/d1/D1Database.js';
+import { createWorkerApp } from '../src/worker/createWorkerApp.js';
+import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
+import { D1_OWNER } from './support/d1Backend.js';
+import { applyD1Migrations } from './support/d1Migrations.js';
+import type { FakeImportSeries } from './support/FakeImportSeries.js';
+import { ImportNetwork } from './support/ImportNetwork.js';
+import { localMiniflare } from './support/localMiniflare.js';
+import { SubrequestCounter } from './support/SubrequestCounter.js';
+
+const FREE_PLAN_SUBREQUESTS = 50;
+const SECRET = 'mt_import-budget-secret';
+
+const fake = (tmdbId: number, seasons: number[]): FakeImportSeries => ({
+  tmdbId,
+  tvmazeId: 9000 + tmdbId,
+  imdbId: null,
+  tvdbId: 7000 + tmdbId,
+  name: `Series ${tmdbId}`,
+  seasons,
+});
+const SHORT = fake(500, [6]);
+const LONG = fake(
+  600,
+  Array.from({ length: 40 }, () => 25),
+);
+const HUGE = fake(800, [40, 6]);
+const MANY = [901, 902, 903, 904, 905].map((tmdbId) => fake(tmdbId, [8, 8]));
+const MOVIES = [1, 2, 3, 4, 5].map((n) => ({
+  tmdbId: 700 + n,
+  imdbId: `tt900000${n}`,
+  title: `Movie ${n}`,
+}));
+
+const network = new ImportNetwork([SHORT, LONG, HUGE, ...MANY], MOVIES);
+network.oversized.add('800/1');
+const counter = new SubrequestCounter();
+let miniflare: Miniflare;
+let rawDb: D1Database;
+let app: ReturnType<typeof createWorkerApp>;
+
+beforeAll(async () => {
+  vi.stubGlobal('fetch', (input: string | URL | Request) => {
+    counter.fetch += 1;
+    return network.fetch(input);
+  });
+  miniflare = localMiniflare({ d1: 'metrack-import-budget' });
+  const DB = await miniflare.getD1Database('DB');
+  rawDb = DB as unknown as D1Database;
+  await applyD1Migrations(DB);
+  await DB.batch(
+    [
+      D1_OWNER,
+      `INSERT INTO api_token (user_id, name, secret_hash, scope, created_at) VALUES (1, 'test', '${hashSecret(SECRET)}', 'write', '2026-01-01T00:00:00.000Z')`,
+    ].map((sql) => DB.prepare(sql)),
+  );
+  app = createWorkerApp({
+    DB: counter.database(DB as never),
+    IMAGES: {},
+    IMAGE_ENCODED_BY: 'client',
+    TMDB_API_KEY: 'key',
+  } as unknown as WorkerEnv);
+}, 60_000);
+
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  await miniflare.dispose();
+});
+
+async function request(path: string, body?: unknown): Promise<{ body: unknown; spent: number }> {
+  counter.reset();
+  const response = await app.request(`http://localhost${path}`, {
+    headers: { authorization: `Bearer ${SECRET}`, 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+  });
+  const spent = counter.billed;
+  const text = await response.text();
+  expect(response.status, text).toBe(200);
+  expect(spent, counter.sql.join('\n')).toBeLessThanOrEqual(FREE_PLAN_SUBREQUESTS);
+  return { body: JSON.parse(text), spent };
+}
+
+function itemFor({ tmdbId, seasons }: FakeImportSeries): ImportedSeriesItem {
+  return {
+    kind: 'series',
+    key: `series-${tmdbId}`,
+    tmdbId,
+    seasons: seasons.map((count, i) => ({
+      number: i + 1,
+      episodes: Array.from({ length: count }, (_, n) => ({
+        tmdbId: ImportNetwork.episodeId(tmdbId, i + 1, n + 1),
+        watchedOn: '2024-01-01',
+      })),
+    })),
+  };
+}
+
+const movieItem = (n: number): ImportItem => ({
+  kind: 'movie',
+  key: `movie-${n}`,
+  tmdbId: 700 + n,
+  watchedOn: '2024-01-01',
+});
+
+/** Sends the items again until none is pending, as the web app does. */
+async function applyAll(items: ImportItem[]): Promise<{ spent: number[]; added: number }> {
+  let pending = items;
+  const spent: number[] = [];
+  let added = 0;
+  while (pending.length > 0) {
+    expect(spent.length).toBeLessThan(80);
+    const answer = await request('/api/import/apply', { items: pending });
+    spent.push(answer.spent);
+    const { outcomes } = answer.body as { outcomes: ImportOutcome[] };
+    added += outcomes.reduce((sum, outcome) => sum + outcome.added, 0);
+    expect(outcomes.filter((o) => o.result === 'failed' || o.rejected > 0)).toEqual([]);
+    pending = outcomes.flatMap((outcome) => {
+      const item = pending.find(({ key }) => key === outcome.key);
+      if (!item || (outcome.result !== 'deferred' && outcome.result !== 'partial')) return [];
+      const left = outcome.pendingSeasons;
+      return item.kind === 'series' && left
+        ? [{ ...item, seasons: item.seasons.filter(({ number }) => left.includes(number)) }]
+        : [item];
+    });
+  }
+  return { spent, added };
+}
+
+describe('importing against the Workers free plan subrequest limit', { timeout: 60_000 }, () => {
+  it('stays within the limit and the budgeted cost for movies', async () => {
+    const one = await request('/api/import/apply', { items: [movieItem(1)] });
+    expect(one.spent).toBeLessThanOrEqual(IMPORT_BUDGET.overhead + IMPORT_BUDGET.movie);
+    const rest = await applyAll([2, 3, 4, 5].map(movieItem));
+    expect(rest.added).toBe(4);
+    expect(rest.spent).toHaveLength(1);
+  });
+
+  it('adds a short series in one request within its budgeted cost', async () => {
+    const { spent, added } = await applyAll([itemFor(SHORT)]);
+    expect(added).toBe(6);
+    expect(spent).toHaveLength(1);
+    const budgeted =
+      IMPORT_BUDGET.overhead +
+      IMPORT_BUDGET.findSeries +
+      IMPORT_BUDGET.createSeries +
+      IMPORT_BUDGET.createSeason +
+      IMPORT_BUDGET.readCatalog +
+      IMPORT_BUDGET.fetchCatalog +
+      IMPORT_BUDGET.writeWatches +
+      IMPORT_BUDGET.writeSeason;
+    expect(spent[0], counter.sql.join('\n')).toBeLessThanOrEqual(budgeted);
+  });
+
+  it('finishes a series of 40 seasons and 1000 episodes over several requests', async () => {
+    const { spent, added } = await applyAll([itemFor(LONG)]);
+    expect(added, `subrequests: ${spent.join(', ')}`).toBe(1000);
+    const seasons = await rawDb
+      .prepare(
+        `SELECT status, COUNT(*) AS n FROM season_entry JOIN season ON season.id = season_id
+         JOIN series ON series.id = series_id WHERE tmdb_id = 600 GROUP BY status`,
+      )
+      .all();
+    expect(seasons.results).toEqual([{ status: 'completed', n: 40 }]);
+    const again = await request('/api/import/apply', { items: [itemFor(LONG)] });
+    expect(again.body).toMatchObject({ outcomes: [{ result: 'skipped', added: 0 }] });
+  });
+
+  it('finishes a season TMDB answers with more than 1 MB', async () => {
+    const { added, spent } = await applyAll([itemFor(HUGE)]);
+    expect(added, `subrequests: ${spent.join(', ')}`).toBe(46);
+  });
+
+  it('finishes a full batch of new series', async () => {
+    const { added, spent } = await applyAll(MANY.map(itemFor));
+    expect(added, `subrequests: ${spent.join(', ')}`).toBe(80);
+  });
+
+  it('stays far from the limit in the dry run', async () => {
+    const refs = MANY.map((series) => `series:tvmaze:${series.tvmazeId}`).join(',');
+    for (const path of [
+      `/api/import/titles?refs=${refs}`,
+      '/api/import/series/600',
+      '/api/import/series/600/episodes?seasons=1,2,3,4',
+      '/api/import/tvmaze/9600/episodes',
+    ]) {
+      expect((await request(path)).spent, path).toBeLessThanOrEqual(25);
+    }
+  });
+});

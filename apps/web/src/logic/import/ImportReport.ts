@@ -1,0 +1,17 @@
+import type { ImportReportRow } from './ImportReportRow';
+import type { UnmatchedTitle } from './UnmatchedTitle';
+import type { UnplacedTitle } from './UnplacedTitle';
+
+/** What importing a history would do, whatever service it comes from. Nothing has been written. */
+export interface ImportReport {
+  rows: ImportReportRow[];
+  /** Titles whose watched episodes, or viewing, the library already has. */
+  upToDate: number;
+  /** Titles of the history with nothing watched. */
+  unwatched: number;
+  /** Titles marked as favourites, which metrack does not import. */
+  favorites: number;
+  unmatched: UnmatchedTitle[];
+  /** Series with watched episodes that have no certain place on TMDB. */
+  unplaced: UnplacedTitle[];
+}

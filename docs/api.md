@@ -217,6 +217,16 @@ The release alert routes below follow the same rules, except that the release-st
 - `POST /api/connector/users/{id}/push` with `{ title, message, imageUrl?, url?, tag? }` (`url` is a path of the app, `tag` replaces a notification with the same tag): sends a Web Push notification to every device of the user and answers `{ delivered }`, true when at least one push service accepted it (false for a user with no device, or when every one refused it). A subscription the push service says is gone (404 or 410) is deleted. The same token rules as the other connector routes: a `connector` token for any user, a `write` or `read` token only for its own.
 - `POST /api/connector/users/{id}/release-alerts` with `{ alerts: [{ subjectType, subjectId, kind, title, message, sentAt }] }`: records alerts the connector delivered, once per (subject, kind), and answers `{ recorded }` with how many were new.
 
+## History import
+
+See [history-import.md](history-import.md). The routes answer 501 `provider_not_configured` without `TMDB_API_KEY`. The `GET` ones write nothing; when TVmaze or TMDB asks to slow down they answer 503 `source_busy`, and 502 `source_unavailable` when it fails.
+
+- `GET /api/import/titles?refs=`: finds up to 5 titles on TMDB by comma separated references, `movie:imdb:<tt id>`, `series:imdb:<tt id>` or `series:tvmaze:<id>`. Answers `ImportTitlesResponse`, `{ titles: ImportTitleMatch[] }`, each with `result` (`found`, `not_found`, `unavailable`, or `busy` to ask again shortly), `tmdbId`, `title`, `year`, `tvmazeId` and `tracked` (a movie the library already has a viewing or status for).
+- `GET /api/import/series/{tmdbId}`: `ImportSeriesResponse`, the season numbers of the series in the ordering the user follows, and what their library has of it (`library`, `null` when it is not there).
+- `GET /api/import/series/{tmdbId}/episodes?seasons=1,2`: `ImportEpisodesResponse`, the numbers, ids and air dates of the episodes of up to 4 seasons; `unread` lists the seasons TMDB does not have or answers with more than 1 MB. For an episode group every season comes at once.
+- `GET /api/import/tvmaze/{showId}/episodes`: `SourceEpisodesResponse`, the regular episodes of a TVmaze show.
+- `POST /api/import/apply` with `{ "items": ImportItem[] }` (1 to 5 titles with different `key`s and at most 10000 episodes in all): a movie is `{ kind: "movie", key, tmdbId, watchedOn }` and a series `{ kind: "series", key, tmdbId, seasons: [{ number, episodes: [{ tmdbId, watchedOn }] }] }`, where `watchedOn` is a day or `null`. Adds only what the library lacks. Answers `{ outcomes: ImportOutcome[] }` with `result` `imported`, `skipped`, `failed`, `deferred` (not reached, send it again) or `partial` (send it again with the seasons in `pendingSeasons`), `added` and `rejected` (episodes that are not in that season on TMDB).
+
 ## Steam import
 
 See [steam-import.md](steam-import.md). The routes answer 501 `steam_not_configured` when the server has no `STEAM_API_KEY` or no IGDB credentials, and `report` and `apply` answer 400 `steam_id_missing` when the user has not linked a Steam account.
