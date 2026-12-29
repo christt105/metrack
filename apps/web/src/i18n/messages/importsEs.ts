@@ -1,4 +1,5 @@
 import { CORNPOP_MAX_MEGABYTES } from '../../logic/import/CORNPOP_MAX_MEGABYTES';
+import { MAL_EXPORT_URL } from '../../logic/import/MAL_EXPORT_URL';
 import { MAL_MAX_MEGABYTES } from '../../logic/import/MAL_MAX_MEGABYTES';
 import type { importsEn } from './importsEn';
 
@@ -31,6 +32,7 @@ export const importsEs: typeof importsEn = {
     link: 'Importar desde MyAnimeList',
     title: 'Importar desde MyAnimeList',
     hint: 'Elige el archivo que exporta MyAnimeList, tal como lo descargaste, para ver qué añadiría. El archivo no sale de este dispositivo: al servidor solo van nombres de títulos e ids de TMDB para buscarlos, y no se escribe nada hasta que importes.',
+    download: `Descarga tu lista en ${MAL_EXPORT_URL}. Tienes que haber iniciado sesión en MyAnimeList. Elige el archivo .xml.gz tal como se descarga, sin descomprimirlo.`,
     choose: 'Lista de anime exportada (.xml.gz o .xml)',
     formatErrors: {
       too_large: `El archivo es demasiado grande para una lista. El límite es ${MAL_MAX_MEGABYTES.packed} MB tal como se descarga y ${MAL_MAX_MEGABYTES.unpacked} MB descomprimido.`,

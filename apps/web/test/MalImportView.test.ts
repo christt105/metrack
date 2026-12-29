@@ -4,6 +4,7 @@ import type { ImportItem } from '@metrack/domain';
 import ImportPanel from '../src/components/import/ImportPanel.vue';
 import { Locale } from '../src/i18n/Locale';
 import { localeKey } from '../src/i18n/localeKey';
+import { MAL_EXPORT_URL } from '../src/logic/import/MAL_EXPORT_URL';
 import MalImportView from '../src/views/MalImportView.vue';
 import { ANIME_TABLE, fakeMalApi, gzipped, MAL_XML } from './malFixtures';
 import { mountWithApi } from './mountWithApi';
@@ -45,6 +46,20 @@ async function setUp(provide: Record<symbol, unknown> = {}) {
 }
 
 describe('MalImportView', () => {
+  it.each(['en-GB', 'es-ES'])('says where to download the list (%s)', async (language) => {
+    const { wrapper } = await setUp({ [localeKey as symbol]: new Locale([language]) });
+    const note = wrapper.get('[data-test="mal-download"]');
+    const link = note.get('a');
+    expect(link.attributes()).toMatchObject({
+      href: MAL_EXPORT_URL,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
+    expect(note.text()).toContain(`${link.text()}. `);
+    expect(note.text()).toContain('MyAnimeList');
+    expect(note.text()).toContain('.xml.gz');
+  });
+
   it('shows the report, with the titles found by name apart and not chosen', async () => {
     const { wrapper, imports } = await setUp();
     expect(fetchTable).not.toHaveBeenCalled();
