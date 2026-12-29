@@ -1,4 +1,5 @@
 import {
+  applyImportedTracking,
   episodeKey,
   planImportedWatches,
   type ImportedSeason,
@@ -6,6 +7,7 @@ import {
   type ImportOutcome,
   type Season,
   type SeasonEpisodes,
+  type SeasonTracking,
   type Series,
 } from '@metrack/domain';
 import type { SeasonCatalogUpdater } from '../seasons/SeasonCatalogUpdater.js';
@@ -27,7 +29,8 @@ const CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  * `pendingSeasons` to be sent again. Every episode is checked against the TMDB episodes of its season, so none is
  * written where it does not exist, and `planImportedWatches` leaves alone what the user already recorded. Nothing
  * goes to the community feed or to the pending reviews, and the last activity of the series is the day of the
- * latest imported episode, not today. A season TMDB does not answer for is left out, with an `error`.
+ * latest imported episode, or of the season dates when no episode has one, not today. A season TMDB does not answer for
+ * is left out, with an `error`.
  */
 export class SeriesWatchImporter {
   constructor(
@@ -53,17 +56,20 @@ export class SeriesWatchImporter {
     const stored = await this.series.findByTmdbId(item.tmdbId);
     if (stored) budget.spend(IMPORT_BUDGET.readSeries);
     const recorded = stored ? ((await this.watches.getEntry(stored.id))?.watched ?? {}) : {};
-    const pending = item.seasons.filter(({ episodes }) =>
-      episodes.some(({ tmdbId }) => !(String(tmdbId) in recorded)),
-    );
-    if (pending.length === 0) return { key: item.key, result: 'skipped', added: 0, rejected: 0 };
     const seasons = stored
       ? await this.seasons.listByOrdering(stored.id, stored.entryTmdbEpisodeGroup ?? null)
       : [];
+    const rows = new Map(seasons.map((season) => [providerNumber(season), season]));
+    const pending = item.seasons.flatMap((season): ImportedSeason[] => {
+      const missing = season.episodes.some(({ tmdbId }) => !(String(tmdbId) in recorded));
+      if (missing) return [season];
+      return hasTrackingToAdd(season, rows.get(season.number)) ? [{ ...season, episodes: [] }] : [];
+    });
+    if (pending.length === 0) return { key: item.key, result: 'skipped', added: 0, rejected: 0 };
     const wanted = new Set(pending.map(({ number }) => number));
-    const known = new Set(seasons.map(providerNumber));
+    const present = stored && [...wanted].every((number) => rows.has(number));
     const state =
-      stored && [...wanted].every((number) => known.has(number))
+      stored && present
         ? { series: stored, seasons, complete: true }
         : await this.store.ensure(
             item.tmdbId,
@@ -71,8 +77,13 @@ export class SeriesWatchImporter {
             wanted,
             budget,
           );
-    if (!state.complete) return this.partial(item.key, pending);
-    return this.importSeasons(item.key, state.series, state.seasons, pending, budget);
+    const created = !present && pending.some(({ tracking }) => tracking !== undefined);
+    const outcome = state.complete
+      ? await this.importSeasons(item.key, state.series, state.seasons, pending, budget)
+      : this.partial(item.key, pending);
+    if (!created) return outcome;
+    const result = outcome.result === 'skipped' ? 'imported' : outcome.result;
+    return { ...outcome, result, changed: true };
   }
 
   private async importSeasons(
@@ -95,6 +106,12 @@ export class SeriesWatchImporter {
         continue;
       }
       const reserved = IMPORT_BUDGET.writeWatches + (ready.length + 1) * IMPORT_BUDGET.writeSeason;
+      if (wanted.episodes.length === 0) {
+        if (!budget.fits(reserved)) break;
+        done += 1;
+        ready.push({ wanted, season, episodes: [] });
+        continue;
+      }
       const read = IMPORT_BUDGET.readCatalog + IMPORT_BUDGET.fetchCatalogChunk;
       if (!budget.fits(read + reserved)) break;
       const catalog = await this.catalog(season, series, wanted, budget);
@@ -108,15 +125,21 @@ export class SeriesWatchImporter {
       rejected += wanted.episodes.filter(({ tmdbId }) => !ids.has(tmdbId)).length;
       ready.push({ wanted, season, episodes: catalog.episodes });
     }
-    const added = ready.length === 0 ? 0 : await this.write(series.id, ready, budget);
-    if (added === null) return this.partial(key, pending);
+    const written =
+      ready.length === 0
+        ? { added: 0, changed: false }
+        : await this.write(series.id, ready, budget);
+    if (written === null) return this.partial(key, pending);
+    const { added } = written;
+    const changed = written.changed ? { changed: true as const } : {};
     const error = unanswered ? 'TMDB did not answer for every season' : undefined;
     if (done < pending.length) {
       const rest = this.partial(key, pending.slice(done), added, rejected);
-      return error === undefined ? rest : { ...rest, error };
+      return { ...rest, ...changed, ...(error === undefined ? {} : { error }) };
     }
-    if (error !== undefined) return { key, result: 'failed', added, rejected, error };
-    return { key, result: added > 0 ? 'imported' : 'skipped', added, rejected };
+    if (error !== undefined) return { key, result: 'failed', added, ...changed, rejected, error };
+    const result = added > 0 || written.changed ? 'imported' : 'skipped';
+    return { key, result, added, ...changed, rejected };
   }
 
   private partial(
@@ -152,12 +175,12 @@ export class SeriesWatchImporter {
     return fetched ?? (stored?.complete ? stored : undefined);
   }
 
-  /** Answers how many episodes became watched, or null when the entry changed meanwhile and nothing was written. */
+  /** Answers null when the entry changed meanwhile and nothing was written. */
   private async write(
     seriesId: number,
     ready: readonly ReadySeason[],
     budget: SubrequestBudget,
-  ): Promise<number | null> {
+  ): Promise<{ added: number; changed: boolean } | null> {
     budget.spend(IMPORT_BUDGET.writeWatches + ready.length * IMPORT_BUDGET.writeSeason);
     const entry = await this.watches.getEntry(seriesId);
     const incoming = new Map(
@@ -168,14 +191,7 @@ export class SeriesWatchImporter {
     const plan = planImportedWatches({
       seasons: ready.map(({ season, episodes }) => ({
         seasonId: season.id,
-        tracking: {
-          status: season.status,
-          startedAt: season.startedAt,
-          finishedAt: season.finishedAt,
-          rewatches: season.rewatches,
-          wantsRewatch: season.wantsRewatch,
-          manual: season.manualTracking ?? null,
-        },
+        tracking: trackingOf(season),
         watchedCount: season.watchedCount,
         skippedCount: season.skippedCount,
         episodes: episodes.map((episode) => ({
@@ -186,11 +202,20 @@ export class SeriesWatchImporter {
       watches: entry?.watched ?? {},
       skipped: entry?.skipped ?? [],
       incoming,
+      tracking: new Map(
+        ready.flatMap(({ season, wanted }) =>
+          wanted.tracking ? [[season.id, wanted.tracking] as const] : [],
+        ),
+      ),
+      ratings: new Map(ready.map(({ season }) => [season.id, season.rating])),
       today: this.now().toISOString().slice(0, 10),
     });
-    if (plan.added.length === 0) return 0;
-    const days = plan.added.flatMap((key) => incoming.get(key) ?? []).sort();
-    const latest = days.at(-1);
+    if (plan.added.length === 0 && plan.updates.length === 0) return { added: 0, changed: false };
+    const dated = plan.added.flatMap((key) => incoming.get(key) ?? []);
+    const seasonDays = ready.flatMap(({ wanted: { episodes, tracking } }) =>
+      episodes.length === 0 ? [] : (tracking?.finishedOn ?? tracking?.startedOn ?? []),
+    );
+    const latest = [...dated, ...seasonDays].sort().at(-1);
     const activityAt = latest === undefined ? undefined : `${latest}T00:00:00.000Z`;
     const newer = activityAt !== undefined && activityAt > (entry?.lastActivityAt ?? '');
     try {
@@ -206,10 +231,35 @@ export class SeriesWatchImporter {
       if (error instanceof EntryWriteConflict) return null;
       throw error;
     }
-    return plan.added.length;
+    const bySeason = new Map(plan.updates.map((update) => [update.seasonId, update]));
+    const changed = ready.some(({ season, wanted }) => {
+      return wanted.tracking !== undefined && bySeason.has(season.id);
+    });
+    return { added: plan.added.length, changed };
   }
 }
 
 function providerNumber(season: Season): number {
   return season.tmdbSeasonNumber ?? season.number;
+}
+
+function trackingOf(season: Season): SeasonTracking {
+  return {
+    status: season.status,
+    startedAt: season.startedAt,
+    finishedAt: season.finishedAt,
+    rewatches: season.rewatches,
+    wantsRewatch: season.wantsRewatch,
+    manual: season.manualTracking ?? null,
+  };
+}
+
+/** Whether what the history says of a season would change it apart from its episodes, or the library lacks it. */
+function hasTrackingToAdd({ tracking }: ImportedSeason, stored: Season | undefined): boolean {
+  if (tracking === undefined) return false;
+  if (stored === undefined) return true;
+  const { id: seasonId, watchedCount, skippedCount, rating } = stored;
+  const own = trackingOf(stored);
+  const update = { seasonId, watchedCount, skippedCount, tracking: own, completes: false };
+  return applyImportedTracking(own, rating, update, tracking) !== null;
 }

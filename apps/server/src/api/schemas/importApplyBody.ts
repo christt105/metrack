@@ -1,10 +1,24 @@
-const watchedOn = { type: ['string', 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' } as const;
+import { MEDIA_STATUSES, RATING_MAX, RATING_MIN } from '@metrack/domain';
+
+const day = { type: ['string', 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' } as const;
 const tmdbId = { type: 'integer', minimum: 1, maximum: 2_147_483_647 } as const;
 const key = { type: 'string', minLength: 1, maxLength: 80 } as const;
 
+const tracking = {
+  type: 'object',
+  properties: {
+    status: { enum: MEDIA_STATUSES },
+    startedOn: day,
+    finishedOn: day,
+    rating: { type: ['integer', 'null'], minimum: RATING_MIN, maximum: RATING_MAX },
+  },
+  required: ['status', 'startedOn', 'finishedOn', 'rating'],
+  additionalProperties: false,
+} as const;
+
 const movie = {
   type: 'object',
-  properties: { kind: { const: 'movie' }, key, tmdbId, watchedOn },
+  properties: { kind: { const: 'movie' }, key, tmdbId, watchedOn: day, tracking },
   required: ['kind', 'key', 'tmdbId', 'watchedOn'],
   additionalProperties: false,
 } as const;
@@ -25,11 +39,12 @@ const series = {
             type: 'array',
             items: {
               type: 'object',
-              properties: { tmdbId, watchedOn },
+              properties: { tmdbId, watchedOn: day },
               required: ['tmdbId', 'watchedOn'],
               additionalProperties: false,
             },
           },
+          tracking,
         },
         required: ['number', 'episodes'],
         additionalProperties: false,

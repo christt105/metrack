@@ -193,10 +193,72 @@ describe('the dry run of an import', () => {
     expect(response.json()).toMatchObject({ titles: [{ tracked: true }] });
   });
 
+  it('finds movies by their TMDB id, with what the library has of them', async () => {
+    await apply([FILM]);
+    const response = await get('/api/import/titles?refs=movie:tmdb:700,movie:tmdb:9');
+    expect(response.json()).toMatchObject({
+      titles: [
+        {
+          result: 'found',
+          tmdbId: 700,
+          title: 'The Quiet Tide',
+          tracked: true,
+          library: {
+            status: 'completed',
+            startedAt: '2023-03-04',
+            finishedAt: '2023-03-04',
+            rating: null,
+          },
+        },
+        { result: 'not_found', tmdbId: null },
+      ],
+    });
+    expect((await get('/api/import/titles?refs=series:tmdb:500')).statusCode).toBe(400);
+  });
+
+  it('searches by name only among animated titles', async () => {
+    const search = (title: string) =>
+      get(`/api/import/search?${new URLSearchParams({ kind: 'series', title })}`);
+    expect((await search('Lighthouse')).json()).toMatchObject({
+      titles: [{ ref: 'Lighthouse', result: 'found', tmdbId: 500, title: 'Lighthouse Diaries' }],
+    });
+    expect((await search('Nobody, Knows')).json()).toMatchObject({
+      titles: [{ ref: 'Nobody, Knows', result: 'not_found' }],
+    });
+    expect((await get('/api/import/search?kind=game&title=a')).statusCode).toBe(400);
+    expect((await get('/api/import/search?kind=movie')).statusCode).toBe(400);
+  });
+
+  it("lists TMDB's own seasons for a user who follows an episode group", async () => {
+    await apply([SERIES]);
+    api.db.prepare("UPDATE series_entry SET tmdb_episode_group = 'group'").run();
+    network.groups.set('group', [[id(2, 1), id(1, 1)]]);
+    expect((await get('/api/import/series/500')).json()).toMatchObject({
+      title: 'Lighthouse Diaries',
+      seasons: [1],
+      grouped: true,
+    });
+    expect((await get('/api/import/series/500?regular=true')).json()).toMatchObject({
+      seasons: [1, 2],
+      grouped: true,
+    });
+    const read = async (query: string) =>
+      (
+        (await get(`/api/import/series/500/episodes?seasons=1${query}`)).json() as {
+          episodes: { tmdbId: number }[];
+        }
+      ).episodes.map(({ tmdbId }) => tmdbId);
+    expect(await read('')).toEqual([id(2, 1), id(1, 1)]);
+    expect(await read('&regular=true')).toEqual([id(1, 1), id(1, 2), id(1, 3)]);
+  });
+
   it('lists the episodes of both services and what the library has', async () => {
     expect((await get('/api/import/series/500')).json()).toEqual({
       tmdbId: 500,
+      title: 'Lighthouse Diaries',
+      year: 1981,
       seasons: [1, 2],
+      grouped: false,
       library: null,
     });
     const episodes = (await get('/api/import/series/500/episodes?seasons=1,2,3')).json();
@@ -213,8 +275,8 @@ describe('the dry run of an import', () => {
     expect((await get('/api/import/series/500')).json()).toMatchObject({
       library: {
         seasons: [
-          { number: 1, ownNumber: 1, status: 'planned' },
-          { number: 2, ownNumber: 2, status: 'in_progress' },
+          { number: 1, ownNumber: 1, status: 'planned', startedAt: null, rating: null },
+          { number: 2, ownNumber: 2, status: 'in_progress', startedAt: '2024-02-01' },
         ],
         recorded: [String(id(2, 1))],
         skipped: [],
@@ -453,6 +515,114 @@ describe('applying an import', () => {
     expect(rows('series')).toHaveLength(1);
     expect(rows('season')).toHaveLength(2);
     expect(rows('movie')).toHaveLength(1);
+  });
+
+  describe('with the status, dates and rating of the history', () => {
+    const done = {
+      status: 'completed',
+      startedOn: '2021-01-01',
+      finishedOn: '2021-02-01',
+      rating: 6,
+    } as const;
+    const blank = { startedOn: null, finishedOn: null, rating: null };
+    const undated = SEASON_1.episodes.map(({ tmdbId }) => ({ tmdbId, watchedOn: null }));
+    const LIST: ImportItem = {
+      ...SERIES,
+      seasons: [
+        { number: 1, episodes: undated, tracking: done },
+        { number: 2, episodes: [], tracking: { ...blank, status: 'paused', rating: 3 } },
+      ],
+    };
+    const RATED: ImportItem = { ...FILM, watchedOn: null, tracking: done };
+
+    it('writes them on the seasons and the movie', async () => {
+      expect(await apply([LIST, RATED])).toEqual([
+        { key: 'show', result: 'imported', added: 3, changed: true, rejected: 0 },
+        { key: 'film', result: 'imported', added: 1, rejected: 0 },
+      ]);
+      const { seasons, watched, lastActivityAt } = await stored();
+      expect(seasons[0]).toMatchObject({
+        status: 'completed',
+        startedAt: '2021-01-01',
+        finishedAt: '2021-02-01',
+        rating: 6,
+        watchedCount: 3,
+      });
+      expect(seasons[1]).toMatchObject({ status: 'paused', startedAt: null, rating: 3 });
+      expect(watched).toEqual({ [id(1, 1)]: [], [id(1, 2)]: [], [id(1, 3)]: [] });
+      expect(lastActivityAt).toBe('2021-02-01T00:00:00.000Z');
+      expect(await api.movies.findByTmdbId(700)).toMatchObject({
+        status: 'completed',
+        startedAt: '2021-01-01',
+        finishedAt: '2021-02-01',
+        rating: 6,
+      });
+      for (const table of ['activity', 'review_reminder', 'image']) {
+        expect(rows(table), table).toEqual([]);
+      }
+      expect(seasons.some((season) => season.pendingReview)).toBe(false);
+    });
+
+    it('writes nothing the second time', async () => {
+      await apply([LIST, RATED]);
+      const before = snapshot();
+      const calls = network.calls.length;
+      expect((await apply([LIST, RATED])).map(({ result }) => result)).toEqual([
+        'skipped',
+        'skipped',
+      ]);
+      expect(snapshot()).toBe(before);
+      expect(network.calls).toHaveLength(calls);
+    });
+
+    it('adds a planned series and movie with nothing watched', async () => {
+      const planned = { ...blank, status: 'planned' } as const;
+      const items: ImportItem[] = [
+        { ...SERIES, seasons: [{ number: 2, episodes: [], tracking: planned }] },
+        { ...FILM, watchedOn: null, tracking: planned },
+      ];
+      expect(await apply(items)).toEqual([
+        { key: 'show', result: 'imported', added: 0, changed: true, rejected: 0 },
+        { key: 'film', result: 'imported', added: 0, changed: true, rejected: 0 },
+      ]);
+      expect((await stored()).seasons.map(({ status }) => status)).toEqual(['planned', 'planned']);
+      expect((await api.movies.findByTmdbId(700))?.status).toBe('planned');
+      expect((await apply(items)).map(({ result }) => result)).toEqual(['skipped', 'skipped']);
+    });
+
+    it('keeps what the user has and fills in only what is missing', async () => {
+      await apply([LIST, RATED]);
+      const [first, second] = (await stored()).seasons;
+      const own = { status: 'dropped', startedAt: '2019-01-01', finishedAt: null } as const;
+      await api.seasons.update(first!.id, { ...own, rating: 1, review: 'Mine' });
+      await api.seasons.update(second!.id, { status: 'in_progress', rating: null });
+      const film = (await api.movies.findByTmdbId(700))!;
+      await api.movies.update(film.id, { rating: 2, review: 'Mine too', startedAt: null });
+      expect(await apply([LIST, RATED])).toMatchObject([
+        { result: 'imported', added: 0, changed: true },
+        { result: 'imported', added: 0, changed: true },
+      ]);
+      const { seasons } = await stored();
+      expect(seasons[0]).toMatchObject({ ...own, rating: 1, review: 'Mine' });
+      expect(seasons[1]).toMatchObject({ status: 'in_progress', rating: 3 });
+      expect(await api.movies.findByTmdbId(700)).toMatchObject({
+        rating: 2,
+        review: 'Mine too',
+        startedAt: '2021-01-01',
+      });
+    });
+
+    it('refuses ratings, statuses and dates that cannot be', async () => {
+      const tracked = (over: object) => ({ ...FILM, tracking: { ...done, ...over } });
+      expect(await refused([tracked({ rating: 8 })])).toBe('validation_error');
+      expect(await refused([tracked({ rating: 0 })])).toBe('validation_error');
+      expect(await refused([tracked({ status: 'watching' })])).toBe('validation_error');
+      expect(await refused([tracked({ startedOn: '2024-00-00' })])).toBe('invalid_date');
+      expect(await refused([tracked({ finishedOn: '2999-01-01' })])).toBe('future_date');
+      expect(await refused([tracked({ startedOn: '2022-01-01' })])).toBe('invalid_dates');
+      const season = { number: 1, episodes: [], tracking: { ...done, startedOn: '2022-01-01' } };
+      expect(await refused([{ ...SERIES, seasons: [season] }])).toBe('invalid_dates');
+    });
   });
 
   it('checks everything the browser sends', async () => {

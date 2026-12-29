@@ -6,4 +6,6 @@ export interface ImportSeasonPreview {
   status: MediaStatus;
   /** Episodes that would become watched. */
   added: number;
+  /** The rating it would get; left out when it would get none. */
+  rating?: number;
 }

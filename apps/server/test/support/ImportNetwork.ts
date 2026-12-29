@@ -11,6 +11,9 @@ export class ImportNetwork {
   /** Seasons, as `<tmdbId>/<number>`, whose whole answer is over the 1 MB metrack reads. */
   readonly oversized = new Set<string>();
 
+  /** Episode groups by id: the TMDB episode ids of each of their seasons. */
+  readonly groups = new Map<string, number[][]>();
+
   constructor(
     private readonly series: readonly FakeImportSeries[],
     private readonly movies: readonly { tmdbId: number; imdbId: string; title: string }[] = [],
@@ -62,6 +65,29 @@ export class ImportNetwork {
   }
 
   private tmdb(url: URL): unknown {
+    if (url.pathname === '/3/search/tv') {
+      const query = url.searchParams.get('query') ?? '';
+      const results = this.series
+        .filter(({ name }) => name.includes(query))
+        .map((s) => ({
+          id: s.tmdbId,
+          name: s.name,
+          first_air_date: '1981-01-01',
+          genre_ids: [16],
+        }));
+      return { results: [{ id: 1, name: query, genre_ids: [18] }, ...results] };
+    }
+    const group = this.groups.get(url.pathname.replace('/3/tv/episode_group/', ''));
+    if (group) {
+      return {
+        id: 'group',
+        groups: group.map((ids, i) => ({
+          order: i + 1,
+          name: `Block ${i + 1}`,
+          episodes: ids.map((id, order) => ({ id, order, name: '', air_date: '1981-01-01' })),
+        })),
+      };
+    }
     const [, , area, id, , seasonText, , episodeText] = url.pathname.split('/');
     if (area === 'find') {
       return {
@@ -110,6 +136,7 @@ export class ImportNetwork {
     return {
       id: series.tmdbId,
       name: series.name,
+      first_air_date: '1981-01-01',
       poster_path: '/series.jpg',
       status: 'Ended',
       number_of_seasons: series.seasons.length,

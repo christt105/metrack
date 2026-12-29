@@ -13,6 +13,7 @@ export function seasonEntryUpdateParams(
   string,
   number,
   string | null,
+  number | null,
   number,
   number,
 ] {
@@ -26,6 +27,7 @@ export function seasonEntryUpdateParams(
     JSON.stringify(normalizeViewings(tracking.rewatches)),
     tracking.wantsRewatch ? 1 : 0,
     tracking.manual ? JSON.stringify(tracking.manual) : null,
+    update.rating ?? null,
     userId,
     update.seasonId,
   ];

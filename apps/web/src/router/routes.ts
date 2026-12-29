@@ -6,6 +6,7 @@ import PeopleView from '../views/PeopleView.vue';
 import HelpView from '../views/HelpView.vue';
 import InviteView from '../views/InviteView.vue';
 import LoginView from '../views/LoginView.vue';
+import MalImportView from '../views/MalImportView.vue';
 import MediaDetailView from '../views/MediaDetailView.vue';
 import MediaEditView from '../views/MediaEditView.vue';
 import MediaListView from '../views/MediaListView.vue';
@@ -56,6 +57,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/unlinked', name: 'unlinked', component: UnlinkedView },
   { path: '/steam', name: 'steam', component: SteamImportView },
   { path: '/import/cornpop', name: 'cornpop-import', component: CornPopImportView },
+  { path: '/import/myanimelist', name: 'mal-import', component: MalImportView },
   { path: '/settings', name: 'settings', component: SettingsView },
   { path: '/help', name: 'help', component: HelpView },
   {

@@ -8,6 +8,7 @@ import {
   type ImportApplyRequest,
   type ImportItem,
   type ImportRef,
+  type ImportedTracking,
 } from '@metrack/domain';
 import type { ImportServices } from '../import/ImportServices.js';
 import { isIsoDate } from '../media/isIsoDate.js';
@@ -22,9 +23,30 @@ const refsQuery = {
   additionalProperties: false,
 } as const;
 
+const regular = { type: 'boolean', default: false } as const;
+
+const regularQuery = {
+  type: 'object',
+  properties: { regular },
+  additionalProperties: false,
+} as const;
+
+const searchQuery = {
+  type: 'object',
+  properties: {
+    kind: { enum: ['movie', 'series'] },
+    title: { type: 'string', minLength: 1, maxLength: 300 },
+  },
+  required: ['kind', 'title'],
+  additionalProperties: false,
+} as const;
+
 const seasonsQuery = {
   type: 'object',
-  properties: { seasons: { type: 'string', pattern: '^[0-9]{1,5}(,[0-9]{1,5})*$', maxLength: 60 } },
+  properties: {
+    seasons: { type: 'string', pattern: '^[0-9]{1,5}(,[0-9]{1,5})*$', maxLength: 60 },
+    regular,
+  },
   required: ['seasons'],
   additionalProperties: false,
 } as const;
@@ -56,22 +78,34 @@ function checkItems(items: readonly ImportItem[], latest: string): void {
   if (new Set(items.map((item) => item.key)).size !== items.length) {
     throw ApiError.badRequest('invalid_batch', 'Every title needs a key of its own');
   }
-  const days = items.flatMap((item) =>
-    item.kind === 'movie'
-      ? [item.watchedOn]
-      : item.seasons.flatMap((season) => season.episodes.map((episode) => episode.watchedOn)),
+  const viewings = items.flatMap((item) =>
+    item.kind === 'movie' ? [item] : item.seasons.flatMap((season) => season.episodes),
   );
-  if (days.length > IMPORT_MAX_EPISODES) {
+  if (viewings.length > IMPORT_MAX_EPISODES) {
     throw ApiError.badRequest(
       'invalid_batch',
       `Send at most ${IMPORT_MAX_EPISODES} episodes per request`,
     );
   }
+  const spans = items
+    .flatMap((item): { tracking?: ImportedTracking }[] =>
+      item.kind === 'movie' ? [item] : item.seasons,
+    )
+    .flatMap(({ tracking }) => tracking ?? []);
+  const days = [
+    ...viewings.map(({ watchedOn }) => watchedOn),
+    ...spans.flatMap(({ startedOn, finishedOn }) => [startedOn, finishedOn]),
+  ];
   for (const day of days) {
     if (day === null) continue;
     if (!isIsoDate(day)) throw ApiError.badRequest('invalid_date', `Not a valid date: ${day}`);
     if (day > latest) {
       throw ApiError.badRequest('future_date', 'A viewing cannot have a date in the future');
+    }
+  }
+  for (const { startedOn, finishedOn } of spans) {
+    if (startedOn !== null && finishedOn !== null && startedOn > finishedOn) {
+      throw ApiError.badRequest('invalid_dates', 'A title cannot start after it finishes');
     }
   }
 }
@@ -101,13 +135,24 @@ export function registerImportRoutes(
     async (request) => ({ titles: await ready().matcher.match(parseRefs(request.query.refs)) }),
   );
 
-  routes.get<{ Params: { tmdbId: number } }>(
-    '/api/import/series/:tmdbId',
-    { schema: { params: idParams('tmdbId') } },
-    async (request) => ready().catalog.describe(request.params.tmdbId),
+  routes.get<{ Querystring: { kind: ImportRef['kind']; title: string } }>(
+    '/api/import/search',
+    { schema: { querystring: searchQuery } },
+    async ({ query }) => ({
+      titles: [await ready().matcher.searchAnimation(query.kind, query.title)],
+    }),
   );
 
-  routes.get<{ Params: { tmdbId: number }; Querystring: { seasons: string } }>(
+  routes.get<{ Params: { tmdbId: number }; Querystring: { regular: boolean } }>(
+    '/api/import/series/:tmdbId',
+    { schema: { params: idParams('tmdbId'), querystring: regularQuery } },
+    async ({ params, query }) => ready().catalog.describe(params.tmdbId, query.regular),
+  );
+
+  routes.get<{
+    Params: { tmdbId: number };
+    Querystring: { seasons: string; regular: boolean };
+  }>(
     '/api/import/series/:tmdbId/episodes',
     { schema: { params: idParams('tmdbId'), querystring: seasonsQuery } },
     async (request) => {
@@ -118,7 +163,7 @@ export function registerImportRoutes(
           `Ask for at most ${IMPORT_SEASONS_PER_READ} seasons per request`,
         );
       }
-      return ready().catalog.episodes(request.params.tmdbId, numbers);
+      return ready().catalog.episodes(request.params.tmdbId, numbers, request.query.regular);
     },
   );
 

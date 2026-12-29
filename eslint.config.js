@@ -25,6 +25,7 @@ export default tseslint.config(
     files: [
       'apps/server/**/*.ts',
       'apps/e2e/**/*.ts',
+      'apps/web/scripts/*.ts',
       'packages/export/**/*.ts',
       '*.js',
       '**/*.config.ts',

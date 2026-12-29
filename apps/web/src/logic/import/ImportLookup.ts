@@ -48,18 +48,31 @@ export class ImportLookup {
     return found;
   }
 
-  /** The seasons TMDB has of a series, and what the library has of it. */
-  series(tmdbId: number): Promise<ImportSeriesResponse> {
-    return this.whenFree(() => this.api.series(tmdbId));
+  /** The seasons TMDB has of a series, and what the library has of it. With `regular`, never an episode group's. */
+  series(tmdbId: number, regular = false): Promise<ImportSeriesResponse> {
+    return this.whenFree(() => this.api.series(tmdbId, regular));
+  }
+
+  /** The animated title TMDB finds first by name. */
+  search(kind: ImportRef['kind'], title: string): Promise<ImportTitleMatch> {
+    return retryWhileBusy(
+      () => this.api.search(kind, title),
+      ({ result }) => result === 'busy',
+      this.wait,
+    );
   }
 
   /** The TMDB episodes of all these seasons. */
-  async episodes(tmdbId: number, seasons: readonly number[]): Promise<ImportEpisodesResponse> {
+  async episodes(
+    tmdbId: number,
+    seasons: readonly number[],
+    regular = false,
+  ): Promise<ImportEpisodesResponse> {
     const all: ImportEpisodesResponse = { episodes: [], unread: [] };
     let left = [...seasons];
     while (left.length > 0) {
       const asked = left.slice(0, IMPORT_SEASONS_PER_READ);
-      const answer = await this.whenFree(() => this.api.episodes(tmdbId, asked));
+      const answer = await this.whenFree(() => this.api.episodes(tmdbId, asked, regular));
       const wanted = new Set(left);
       all.episodes.push(...answer.episodes.filter((e) => wanted.has(e.seasonNumber)));
       all.unread.push(...answer.unread);
