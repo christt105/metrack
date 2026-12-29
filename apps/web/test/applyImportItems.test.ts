@@ -74,4 +74,13 @@ describe('applyImportItems', () => {
     await expect(applyImportItems([series([1])], stuck)).rejects.toThrow('no progress');
     expect(stuck.mock.calls.length).toBeLessThan(110);
   });
+
+  it('counts a title that only got a status, date or rating, even over several requests', async () => {
+    const send = answers(
+      [outcome('s', { result: 'partial', added: 0, changed: true, pendingSeasons: [2] })],
+      [outcome('s', { result: 'skipped', added: 0 })],
+    );
+    const tally = await applyImportItems([series([1, 2])], send);
+    expect(tally).toEqual({ titles: 1, added: 0, skipped: 0, rejected: 0, failed: [] });
+  });
 });

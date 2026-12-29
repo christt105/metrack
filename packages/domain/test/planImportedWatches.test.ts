@@ -9,6 +9,7 @@ import {
 } from '../src/index.js';
 
 const TODAY = '2026-06-01';
+const UNDATED = { startedAt: null, finishedAt: null, rating: null };
 const PLANNED: SeasonTracking = {
   status: 'planned',
   startedAt: null,
@@ -142,8 +143,8 @@ describe('previewSeriesImport', () => {
   it('leaves out what the library has, also under the number the user gave a season', () => {
     const library = {
       seasons: [
-        { number: 1, ownNumber: 5, status: 'in_progress' as const },
-        { number: 2, ownNumber: 2, status: 'completed' as const },
+        { number: 1, ownNumber: 5, status: 'in_progress' as const, ...UNDATED },
+        { number: 2, ownNumber: 2, status: 'completed' as const, ...UNDATED },
       ],
       recorded: ['s5e1'],
       skipped: [],

@@ -4,6 +4,8 @@ import type { TmdbSeasonSummary } from './TmdbSeasonSummary.js';
 export interface TmdbTitleResponse {
   id: number;
   media_type?: string;
+  /** Only in the results of a search. */
+  genre_ids?: number[];
   title?: string;
   name?: string;
   original_title?: string;

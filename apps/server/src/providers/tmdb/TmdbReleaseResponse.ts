@@ -6,6 +6,8 @@ interface TmdbProviderEntry {
 
 /** The subset of a TMDB movie or TV response, with `watch/providers` and `release_dates` appended, used for alerts. */
 export interface TmdbReleaseResponse {
+  name?: string;
+  first_air_date?: string;
   poster_path?: string | null;
   release_date?: string;
   status?: string;

@@ -14,6 +14,11 @@ const messages = useMessages();
         {{ messages.imports.cornPop.link }}
       </RouterLink>
     </p>
+    <p v-if="available">
+      <RouterLink :to="{ name: 'mal-import' }" data-test="mal-import-link">
+        {{ messages.imports.mal.link }}
+      </RouterLink>
+    </p>
     <p v-else class="muted">{{ messages.imports.notConfigured }}</p>
   </div>
 </template>

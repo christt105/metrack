@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { ImportSeasonPreview } from '@metrack/domain';
 import { useMessages } from '../../composables/useMessages';
 import type { ImportReportRow } from '../../logic/import/ImportReportRow';
+import { ratingDisplay } from '../../logic/ratingDisplay';
 import StatusBadge from '../StatusBadge.vue';
 
 const props = defineProps<{ row: ImportReportRow; selected: boolean; disabled: boolean }>();
@@ -13,11 +15,32 @@ const dates = computed(() =>
     ? messages.imports.dates(props.row.from, props.row.to)
     : messages.imports.noDates,
 );
-const amount = computed(() =>
-  props.row.item.kind === 'movie'
-    ? messages.imports.movie
-    : messages.imports.episodes(props.row.added),
+const amount = computed(() => {
+  if (props.row.item.kind === 'movie') return messages.imports.movie;
+  return props.row.added > 0 ? messages.imports.episodes(props.row.added) : null;
+});
+const ratingOf = (rating: number | null | undefined): string | null =>
+  rating == null ? null : ratingDisplay(rating, messages).label;
+const facts = computed(() =>
+  [
+    amount.value,
+    ratingOf(props.row.movie?.rating),
+    dates.value,
+    props.row.known > 0 ? messages.imports.known(props.row.known) : null,
+  ]
+    .filter((fact) => fact !== null)
+    .join(' · '),
 );
+const origin = computed(() => {
+  const sources = props.row.sources ?? [];
+  return sources.length > 1 || (sources[0] ?? props.row.title) !== props.row.title
+    ? messages.imports.from(sources)
+    : null;
+});
+const seasonFacts = (season: ImportSeasonPreview): string =>
+  [season.added > 0 ? messages.imports.episodes(season.added) : null, ratingOf(season.rating)]
+    .filter((fact) => fact !== null)
+    .join(' · ');
 </script>
 
 <template>
@@ -27,10 +50,9 @@ const amount = computed(() =>
       <span class="text">
         <span class="title">{{ row.title }}</span>
         <span v-if="row.year !== null" class="muted"> ({{ row.year }})</span>
-        <span class="facts muted">
-          {{ amount }} · {{ dates }}
-          <template v-if="row.known > 0"> · {{ messages.imports.known(row.known) }}</template>
-        </span>
+        <span class="facts muted">{{ facts }}</span>
+        <span v-if="origin" class="facts muted">{{ origin }}</span>
+        <StatusBadge v-if="row.movie" :status="row.movie.status" />
       </span>
     </label>
     <details v-if="row.seasons.length > 0">
@@ -38,7 +60,7 @@ const amount = computed(() =>
       <ul>
         <li v-for="season in row.seasons" :key="season.number">
           <span>{{ messages.imports.season(season.number) }}</span>
-          <span class="muted">{{ messages.imports.episodes(season.added) }}</span>
+          <span class="muted">{{ seasonFacts(season) }}</span>
           <StatusBadge :status="season.status" />
         </li>
       </ul>

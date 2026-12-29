@@ -16,18 +16,24 @@ const emit = defineEmits<{ busy: [busy: boolean] }>();
 const messages = useMessages();
 const api = useApi();
 
-const selected = ref(new Set(props.report.rows.map((row) => row.key)));
+const sure = computed(() => props.report.rows.filter((row) => !row.doubtful));
+const doubtful = computed(() => props.report.rows.filter((row) => row.doubtful));
+const selected = ref(new Set(sure.value.map((row) => row.key)));
 const progress = ref<BatchProgress | null>(null);
 const result = ref<ImportTally | null>(null);
 const error = ref<unknown>(null);
 
-const added = computed(() => props.report.rows.reduce((sum, row) => sum + row.added, 0));
+const added = computed(() => sure.value.reduce((sum, row) => sum + row.added, 0));
 const notes = computed(() => {
-  const { upToDate, unwatched, favorites } = props.report;
+  const { upToDate, unwatched, favorites, extras } = props.report;
   return [
     ...(upToDate > 0 ? [messages.imports.upToDate(upToDate)] : []),
     ...(unwatched > 0 ? [messages.imports.unwatched(unwatched)] : []),
     ...(favorites > 0 ? [messages.imports.favorites(favorites)] : []),
+    ...(extras?.dates ? [messages.imports.mal.dates(extras.dates)] : []),
+    ...(extras?.rewatched ? [messages.imports.mal.rewatched(extras.rewatched)] : []),
+    ...(extras?.comments ? [messages.imports.mal.comments(extras.comments)] : []),
+    ...(extras?.tags ? [messages.imports.mal.tags(extras.tags)] : []),
   ];
 });
 const titleOf = (key: string): string =>
@@ -39,7 +45,9 @@ function toggle(key: string): void {
   selected.value = next;
 }
 
-const selectAll = () => (selected.value = new Set(props.report.rows.map((row) => row.key)));
+function selectAll(): void {
+  selected.value = new Set([...selected.value, ...sure.value.map((row) => row.key)]);
+}
 const selectNone = () => (selected.value = new Set());
 
 async function importSelected(): Promise<void> {
@@ -76,12 +84,14 @@ async function importSelected(): Promise<void> {
       </template>
     </div>
     <template v-else>
-      <p data-test="import-summary">{{ messages.imports.summary(report.rows.length, added) }}</p>
+      <p v-if="sure.length > 0 || doubtful.length === 0" data-test="import-summary">
+        {{ messages.imports.summary(sure.length, added) }}
+      </p>
       <ul v-if="notes.length > 0" class="notes muted" data-test="import-notes">
         <li v-for="note in notes" :key="note">{{ note }}</li>
       </ul>
       <template v-if="report.rows.length > 0">
-        <div class="row">
+        <div v-if="sure.length > 0" class="row">
           <button
             type="button"
             class="small"
@@ -101,9 +111,9 @@ async function importSelected(): Promise<void> {
             {{ messages.imports.selectNone }}
           </button>
         </div>
-        <ul class="rows" data-test="import-rows">
+        <ul v-if="sure.length > 0" class="rows" data-test="import-rows">
           <ImportRowCard
-            v-for="row in report.rows"
+            v-for="row in sure"
             :key="row.key"
             :row="row"
             :selected="selected.has(row.key)"
@@ -111,6 +121,20 @@ async function importSelected(): Promise<void> {
             @toggle="toggle(row.key)"
           />
         </ul>
+        <section v-if="doubtful.length > 0" data-test="import-doubtful">
+          <h2>{{ messages.imports.doubtful(doubtful.length) }}</h2>
+          <p class="muted">{{ messages.imports.doubtfulHint }}</p>
+          <ul class="rows">
+            <ImportRowCard
+              v-for="row in doubtful"
+              :key="row.key"
+              :row="row"
+              :selected="selected.has(row.key)"
+              :disabled="progress !== null"
+              @toggle="toggle(row.key)"
+            />
+          </ul>
+        </section>
         <ImportProgress
           v-if="progress"
           v-bind="progress"
@@ -129,7 +153,11 @@ async function importSelected(): Promise<void> {
       </template>
     </template>
     <ErrorNotice :error="error" />
-    <ImportLeftOut :unmatched="report.unmatched" :unplaced="report.unplaced" />
+    <ImportLeftOut
+      :unmatched="report.unmatched"
+      :unplaced="report.unplaced"
+      :entries="report.leftOut"
+    />
   </div>
 </template>
 

@@ -18,6 +18,7 @@ import type { TvmazeClient } from '../providers/tvmaze/TvmazeClient.js';
 import type { EpisodeWatchRepository } from '../storage/repositories/EpisodeWatchRepository.js';
 import type { SeasonRepository } from '../storage/repositories/SeasonRepository.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
+import { yearFrom } from '../titles/tmdbPreview.js';
 
 /** The language of the titles two episode lists are compared by: the one TVmaze has them in. */
 const COMPARED_LANGUAGE = 'en-US';
@@ -41,25 +42,38 @@ export class ImportCatalogReader {
     private readonly watches: EpisodeWatchRepository,
   ) {}
 
-  /** The seasons of a TMDB series, in the ordering the user follows when they have it, and what they recorded of it. */
-  async describe(tmdbId: number): Promise<ImportSeriesResponse> {
+  /**
+   * The seasons of a TMDB series, in the ordering the user follows when they have it, and what they recorded of it.
+   * With `regular` the seasons are always TMDB's own.
+   */
+  async describe(tmdbId: number, regular = false): Promise<ImportSeriesResponse> {
     const series = await this.series.findByTmdbId(tmdbId);
     const group = series?.entryTmdbEpisodeGroup ?? null;
-    const provider = await this.ask(async () =>
-      group === null
-        ? mapRegularSeasons((await this.tmdb.tvReleases(tmdbId)).seasons)
-        : mapGroupSeasons(await this.tmdb.episodeGroup(group)),
-    );
+    const found = await this.ask(async () => {
+      if (group !== null && !regular) {
+        return { seasons: mapGroupSeasons(await this.tmdb.episodeGroup(group)) };
+      }
+      const { name, first_air_date, seasons } = await this.tmdb.tvReleases(tmdbId);
+      return { name, firstAirDate: first_air_date, seasons: mapRegularSeasons(seasons) };
+    });
     return {
       tmdbId,
-      seasons: provider.map((season) => season.number),
+      title: found.name ?? series?.title ?? null,
+      year: yearFrom(found.firstAirDate ?? series?.firstAirDate ?? undefined),
+      seasons: found.seasons.map((season) => season.number),
+      grouped: group !== null,
       library: series ? await this.library(series, group) : null,
     };
   }
 
-  /** The episodes of some seasons of that ordering. An episode group comes whole, whichever seasons are asked for. */
-  async episodes(tmdbId: number, numbers: readonly number[]): Promise<ImportEpisodesResponse> {
-    const group = (await this.series.findByTmdbId(tmdbId))?.entryTmdbEpisodeGroup ?? null;
+  /** The episodes of some of those seasons. An episode group comes whole, whichever seasons are asked for. */
+  async episodes(
+    tmdbId: number,
+    numbers: readonly number[],
+    regular = false,
+  ): Promise<ImportEpisodesResponse> {
+    const series = regular ? undefined : await this.series.findByTmdbId(tmdbId);
+    const group = series?.entryTmdbEpisodeGroup ?? null;
     if (group !== null) {
       const found = await this.ask(() => this.tmdb.episodeGroup(group, COMPARED_LANGUAGE));
       return {
@@ -100,6 +114,9 @@ export class ImportCatalogReader {
         number: season.tmdbSeasonNumber ?? season.number,
         ownNumber: season.number,
         status: season.status,
+        startedAt: season.startedAt,
+        finishedAt: season.finishedAt,
+        rating: season.rating,
       })),
       recorded: Object.keys(entry?.watched ?? {}),
       skipped: entry?.skipped ?? [],

@@ -101,6 +101,9 @@ export function fakeImportApi(library: Record<number, ImportSeriesLibrary> = {})
     })),
     series: vi.fn(async (tmdbId: number) => ({
       tmdbId,
+      title: null,
+      year: null,
+      grouped: false,
       seasons: [...new Set((EPISODES[tmdbId] ?? []).map((e) => e.seasonNumber))],
       library: library[tmdbId] ?? null,
     })),

@@ -31,13 +31,18 @@ const LONG = fake(
 );
 const HUGE = fake(800, [40, 6]);
 const MANY = [901, 902, 903, 904, 905].map((tmdbId) => fake(tmdbId, [8, 8]));
-const MOVIES = [1, 2, 3, 4, 5].map((n) => ({
+const LISTED = [911, 912, 913].map((tmdbId) => fake(tmdbId, [8, 8]));
+const LISTED_LONG = fake(
+  920,
+  Array.from({ length: 40 }, () => 25),
+);
+const MOVIES = [1, 2, 3, 4, 5, 6].map((n) => ({
   tmdbId: 700 + n,
   imdbId: `tt900000${n}`,
   title: `Movie ${n}`,
 }));
 
-const network = new ImportNetwork([SHORT, LONG, HUGE, ...MANY], MOVIES);
+const network = new ImportNetwork([SHORT, LONG, HUGE, ...MANY, ...LISTED, LISTED_LONG], MOVIES);
 network.oversized.add('800/1');
 const counter = new SubrequestCounter();
 let miniflare: Miniflare;
@@ -84,6 +89,13 @@ async function request(path: string, body?: unknown): Promise<{ body: unknown; s
   expect(spent, counter.sql.join('\n')).toBeLessThanOrEqual(FREE_PLAN_SUBREQUESTS);
   return { body: JSON.parse(text), spent };
 }
+
+const DONE = {
+  status: 'completed',
+  startedOn: '2024-01-01',
+  finishedOn: '2024-02-01',
+  rating: 6,
+} as const;
 
 function itemFor({ tmdbId, seasons }: FakeImportSeries): ImportedSeriesItem {
   return {
@@ -180,6 +192,36 @@ describe('importing against the Workers free plan subrequest limit', { timeout: 
     expect(added, `subrequests: ${spent.join(', ')}`).toBe(80);
   });
 
+  it('stays within it with statuses, dates and ratings, whole series planned included', async () => {
+    const listed = (series: FakeImportSeries): ImportedSeriesItem => {
+      const item = itemFor(series);
+      return { ...item, seasons: item.seasons.map((season) => ({ ...season, tracking: DONE })) };
+    };
+    const planned: ImportedSeriesItem = {
+      kind: 'series',
+      key: 'planned',
+      tmdbId: LISTED_LONG.tmdbId,
+      seasons: [
+        {
+          number: 40,
+          episodes: [],
+          tracking: { status: 'planned', startedOn: null, finishedOn: null, rating: null },
+        },
+      ],
+    };
+    const movie: ImportItem = { ...movieItem(6), tracking: DONE } as ImportItem;
+    const { added, spent } = await applyAll([...LISTED.map(listed), movie, planned]);
+    expect(added, `subrequests: ${spent.join(', ')}`).toBe(49);
+    const all = await applyAll([listed(LISTED_LONG)]);
+    expect(all.added, `subrequests: ${all.spent.join(', ')}`).toBe(1000);
+    const again = await request('/api/import/apply', {
+      items: [...LISTED.map(listed), movie, listed(LISTED_LONG)],
+    });
+    expect((again.body as { outcomes: ImportOutcome[] }).outcomes.map((o) => o.result)).toEqual(
+      Array.from({ length: 5 }, () => 'skipped'),
+    );
+  });
+
   it('reads each season once in the dry run', async () => {
     const before = network.calls.length;
     await request('/api/import/series/600/episodes?seasons=1,2,3,4');
@@ -193,6 +235,11 @@ describe('importing against the Workers free plan subrequest limit', { timeout: 
       '/api/import/series/600',
       '/api/import/series/600/episodes?seasons=1,2,3,4',
       '/api/import/tvmaze/9600/episodes',
+      '/api/import/search?kind=series&title=Series%20600',
+      '/api/import/search?kind=movie&title=Movie%201',
+      `/api/import/titles?refs=${MOVIES.slice(0, 5).map((m) => `movie:tmdb:${m.tmdbId}`)}`,
+      '/api/import/series/600?regular=true',
+      '/api/import/series/600/episodes?seasons=1,2,3,4&regular=true',
     ]) {
       expect((await request(path)).spent, path).toBeLessThanOrEqual(25);
     }

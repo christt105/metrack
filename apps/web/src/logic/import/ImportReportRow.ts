@@ -1,4 +1,4 @@
-import type { ImportItem, ImportSeasonPreview } from '@metrack/domain';
+import type { ImportItem, ImportMovieLibrary, ImportSeasonPreview } from '@metrack/domain';
 
 /** One title an import can write, and what it would write. */
 export interface ImportReportRow {
@@ -17,4 +17,10 @@ export interface ImportReportRow {
   to: string | null;
   /** What to send to import it. */
   item: ImportItem;
+  /** What a movie would be left at, when the history has more than its viewing. */
+  movie?: Pick<ImportMovieLibrary, 'status' | 'rating'>;
+  /** The titles of the history it comes from, when several may be joined in one. */
+  sources?: string[];
+  /** Set when it was only found by its title, so the user has to confirm it. */
+  doubtful?: true;
 }

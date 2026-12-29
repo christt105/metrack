@@ -6,7 +6,7 @@ It needs `TMDB_API_KEY`. Without it `features.imports` in `GET /api/health` is f
 
 ## Finding titles and episodes
 
-- Titles are matched with TMDB by their IMDb id. For a TVmaze id metrack asks TVmaze for the ids it has, and uses the IMDb one and then the TheTVDB one.
+- Titles are matched with TMDB by their IMDb id. A movie can also come with its TMDB id, and an animated title can be searched by name, which the user then has to confirm. For a TVmaze id metrack asks TVmaze for the ids it has, and uses the IMDb one and then the TheTVDB one.
 - Services number the same series differently, so an episode is never placed by its number alone. `matchSourceEpisodes` compares both complete episode lists with the signs below.
 - When there is no list to compare, `matchByVerifiedCount` accepts the numbering of the history only if its episode count is TMDB's and every season before the last one watched was watched up to its last TMDB episode.
 - Episodes without a certain place are listed with the reason (specials included) and are not imported.
@@ -30,10 +30,11 @@ A series the user follows in another TMDB episode ordering is matched against th
 `POST /api/import/apply` receives titles already matched and episodes by TMDB id, and checks all of it again: real days that are not in the future, and episodes that exist in their season on TMDB (the others are refused one by one and counted).
 
 - A movie the library lacks, or has as planned without dates, becomes completed on the day it was watched. Any other movie stays as it is.
+- A season or movie can also bring `tracking`: its status, start, finish and rating (`ImportedTracking`). Only one not started yet takes the status, and a season is only completed by its episodes. On any other, the dates and rating it lacks are filled in and the rest stays.
 - An episode is only added when nothing is recorded for it: watched, skipped and abandoned episodes stay as they are, and so does a season completed without its episodes. Importing the same history again writes nothing.
-- A season the user had not started takes the derived status and dates. One they had keeps its status, dates and rewatches; a missing date is filled in, and one in progress completes when every episode is watched. Rating and review are never touched.
+- A season the user had not started takes the derived status and dates. One they had keeps its status, dates and rewatches; a missing date is filled in, and one in progress completes when every episode is watched. A review is never touched, nor a rating the user gave.
 - New series follow the regular TMDB seasons. Covers and banners are linked; the store archives its copy the next time the metadata is refreshed.
-- Nothing goes to the community feed, no notification is sent and no title is left pending review. The last activity of a series is the day of its latest imported episode, so an old one does not come up first in Up next. New series are not followed for release alerts.
+- Nothing goes to the community feed, no notification is sent and no title is left pending review. The last activity of a series is the day of its latest imported episode, or the finish or start of the season when its episodes have no day, so an old one does not come up first in Up next. New series are not followed for release alerts.
 
 ## Limits
 
@@ -48,6 +49,7 @@ A season whose TMDB answer is over 1 MB cannot be compared in the report, so its
 A new importer brings a parser, a builder that produces an `ImportReport` (`apps/web/src/logic/import`) and a view that shows it in `ImportReview`. These parts are shared:
 
 - `ImportLookup` and the `GET /api/import/*` routes: title matching, TMDB and TVmaze episodes, and what the library has.
-- `matchSourceEpisodes`, `matchByVerifiedCount` and `previewSeriesImport` in `packages/domain/src/import`. Days may be `null`.
-- `ImportReview`, which shows the report, the selection, the progress and the result, and `applyImportItems`, which sends the batches. `runBatches` under it is also what the Steam import uses.
+- `matchSourceEpisodes`, `matchByVerifiedCount`, `previewSeriesImport` and `planImportedMovie` in `packages/domain/src/import`. Days may be `null`.
+- `useImportReport`, the state of a page that reads a file into a report.
+- `ImportReview`, which shows the report, with the rows marked `doubtful` apart and not selected, the selection, the progress and the result, and `applyImportItems`, which sends the batches. `runBatches` under it is also what the Steam import uses.
 - `POST /api/import/apply`, which knows nothing about the service the history comes from.

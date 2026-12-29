@@ -7,7 +7,10 @@ export function seriesReportRow(
   preview: SeriesImportPreview,
 ): ImportReportRow {
   const days = preview.watches
-    .flatMap((season) => season.episodes.flatMap((episode) => episode.watchedOn ?? []))
+    .flatMap(({ episodes, tracking }) => [
+      ...episodes.flatMap((episode) => episode.watchedOn ?? []),
+      ...[tracking?.startedOn ?? [], tracking?.finishedOn ?? []].flat(),
+    ])
     .sort();
   return {
     key: title.key,

@@ -57,7 +57,16 @@ describe('CornPopReportBuilder', () => {
   it('proposes nothing the library has', async () => {
     const api = fakeImportApi({
       500: {
-        seasons: [{ number: 1, ownNumber: 1, status: 'completed' }],
+        seasons: [
+          {
+            number: 1,
+            ownNumber: 1,
+            status: 'completed',
+            startedAt: null,
+            finishedAt: null,
+            rating: null,
+          },
+        ],
         recorded: ['501', '502'],
         skipped: ['503'],
       },

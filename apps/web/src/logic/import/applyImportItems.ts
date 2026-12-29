@@ -25,6 +25,7 @@ export async function applyImportItems(
   const tally: ImportTally = { titles: 0, added: 0, skipped: 0, rejected: 0, failed: [] };
   const added = new Map<string, number>();
   const failed = new Set<string>();
+  const changed = new Set<string>();
   await runBatches<ImportItem, ImportOutcome>({
     items,
     batchSize: IMPORT_APPLY_BATCH_SIZE,
@@ -36,12 +37,14 @@ export async function applyImportItems(
       tally.rejected += outcome.rejected;
       const total = (added.get(item.key) ?? 0) + outcome.added;
       added.set(item.key, total);
+      if (outcome.changed) changed.add(item.key);
       if (outcome.result === 'failed' || outcome.error !== undefined) failed.add(item.key);
       if (outcome.result === 'partial') return { item: remainderOf(item, outcome), moved: true };
       tally.added += total;
-      if (total > 0) tally.titles += 1;
+      const written = total > 0 || changed.has(item.key);
+      if (written) tally.titles += 1;
       if (failed.has(item.key)) tally.failed.push(item.key);
-      else if (total === 0) tally.skipped += 1;
+      else if (!written) tally.skipped += 1;
       return null;
     },
     weightOf: (item) => (item.kind === 'movie' ? 1 : item.seasons.length),

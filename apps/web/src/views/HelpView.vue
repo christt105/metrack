@@ -5,6 +5,7 @@ const messages = useMessages();
 const settingsHash: Record<string, string> = {
   following: 'connections',
   import: 'connections',
+  'import-mal': 'connections',
   public: 'profile',
   account: 'profile',
 };

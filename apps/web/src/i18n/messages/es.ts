@@ -1326,6 +1326,16 @@ export const es: Messages = {
         ],
       },
       {
+        id: 'import-mal',
+        title: 'Trae tu lista de MyAnimeList',
+        steps: [
+          'En myanimelist.net/panel.php?go=export, exporta tu lista de anime. Te da un archivo .xml.gz: no hace falta descomprimirlo. Después abre Ajustes, Conexiones, «Importar un historial» y elige «Importar desde MyAnimeList».',
+          'metrack enseña qué añadiría: episodios, estado, fechas y nota de cada temporada o película. Las notas de MyAnimeList van de 1 a 10 y las de metrack de 1 a 7, así que 10 pasa a Obra maestra, 9 y 8 a Increíble, 7 a Buena, 6 y 5 a Pasable, 4 a Mala, 3 y 2 a Terrible y 1 a Pésima.',
+          'MyAnimeList pone cada parte de una temporada por separado. Las partes de la misma temporada de TMDB se juntan, con la media de sus notas. No dice cuándo viste cada episodio, así que los episodios quedan sin fecha.',
+          'Los títulos encontrados solo por su nombre salen aparte, sin seleccionar, para que los confirmes. Los especiales y los episodios sin un sitio seguro salen como excluidos. Lo que ya tienes se queda como está.',
+        ],
+      },
+      {
         id: 'public',
         title: 'Tu página pública',
         steps: [

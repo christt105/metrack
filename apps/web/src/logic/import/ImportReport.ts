@@ -1,4 +1,6 @@
+import type { MalExtras } from '@metrack/domain';
 import type { ImportReportRow } from './ImportReportRow';
+import type { LeftOutEntry } from './LeftOutEntry';
 import type { UnmatchedTitle } from './UnmatchedTitle';
 import type { UnplacedTitle } from './UnplacedTitle';
 
@@ -14,4 +16,8 @@ export interface ImportReport {
   unmatched: UnmatchedTitle[];
   /** Series with watched episodes that have no certain place on TMDB. */
   unplaced: UnplacedTitle[];
+  /** Entries of a list that keeps no episode numbers, whole or in part, without a certain place on TMDB. */
+  leftOut?: LeftOutEntry[];
+  /** What a MyAnimeList export has that is not imported. */
+  extras?: MalExtras;
 }
