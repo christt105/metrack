@@ -47,6 +47,7 @@ describe('ImportLookup', () => {
       seasonNumber: n,
       number: 1,
       airDate: null,
+      title: null,
     }));
     const episodes = vi.fn(async () => ({ episodes: whole, unread: [] }));
     const read = await lookupOver({ episodes }).episodes(500, [1, 2, 3, 4, 5, 6]);
