@@ -40,6 +40,15 @@ A count that happens to match proves little, so an entry can only cover what goe
 
 Everything left out is listed with the reason.
 
+### Seasons TMDB merged
+
+TMDB sometimes joins in one season what the table still has as two. It shows when the table names seasons TMDB does not have; only then does the report read the episodes that `seasonsToCheck` asks for, and `settleAnimePlaces` decides.
+
+- **At the end**: the seasons after the last one of TMDB are looked for inside it. Each has to start at a break of 60 days or more in the dates, and every break has to be the start of one of them or of another entry of the table. A break proves nothing on its own, since normal seasons have them too, so the counts of the user's list have to agree exactly on both sides: an entry that ends right before the break and another that starts at it, planned ones included. If the list lacks one of the two, a count is unknown or any entry of those seasons does not fit, nothing is moved and the rules above apply.
+- **Earlier**: when a season before the last one was merged, the later ones have another number, and an entry could fit the wrong season by its count. So everything after a break that nothing explains in an earlier season is left out, planned entries too. An entry of the table that starts at the break explains it, and so does one of the list that goes over it with exactly the episodes up to the next entry. An entry that counts through all the seasons does not depend on their numbers and is not affected.
+
+If TMDB has every season the table names, nothing is checked.
+
 ## Seasons, status and rating
 
 Entries that fall in the same TMDB season are joined (`joinMalEntries`): their episodes add up, with the earliest start, the latest finish and the status of the last one started. An entry spread over several seasons gives its start to the first, its finish and status to the last one reached, and its score to all of them.

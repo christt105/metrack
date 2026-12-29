@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AnimeTable, ImportSeriesLibrary, MalExport } from '@metrack/domain';
+import {
+  shiftDay,
+  type AnimeTable,
+  type ImportEpisode,
+  type ImportSeriesLibrary,
+  type MalExport,
+} from '@metrack/domain';
 import { ApiRequestError } from '../src/api/ApiRequestError';
 import type { ImportApi } from '../src/api/areas/ImportApi';
 import { ImportLookup } from '../src/logic/import/ImportLookup';
@@ -145,6 +151,104 @@ describe('MalReportBuilder', () => {
     });
   });
 
+  describe('with seasons TMDB merged', () => {
+    /** Weekly episodes of one series, each season given as the lengths of its parts, half a year apart. */
+    const weekly = (...seasons: number[][]): ImportEpisode[] => {
+      let day = '2015-01-01';
+      return seasons.flatMap((parts, i) => {
+        let number = 0;
+        return parts.flatMap((length) => {
+          day = shiftDay(day, 180);
+          return Array.from({ length }, () => {
+            day = shiftDay(day, 7);
+            number += 1;
+            return {
+              tmdbId: (i + 1) * 100 + number,
+              seasonNumber: i + 1,
+              number,
+              airDate: day,
+              title: null,
+            };
+          });
+        });
+      });
+    };
+    const list = (...totals: number[]) =>
+      read(
+        malXml(
+          ...totals.map((total, i) =>
+            animeXml({
+              series_animedb_id: 21 + i,
+              series_title: `Glass Meadow ${i + 1}`,
+              series_episodes: total,
+              my_watched_episodes: total,
+            }),
+          ),
+        ),
+      );
+    const series = { 21: [900, 1], 22: [900, 2], 23: [900, 3] } satisfies AnimeTable['series'];
+    const over = (all: ImportEpisode[]) => {
+      const api = fakeMalApi();
+      api.series.mockImplementation(async (tmdbId) => ({
+        tmdbId,
+        title: 'Glass Meadow',
+        year: 2015,
+        grouped: false,
+        seasons: [...new Set(all.map((e) => e.seasonNumber))],
+        library: null,
+      }));
+      api.episodes.mockImplementation(async (_id, asked) => ({
+        episodes: all.filter((e) => asked.includes(e.seasonNumber)),
+        unread: [],
+        large: [],
+      }));
+      return api;
+    };
+
+    it('joins them in the season that has both, reading it once', async () => {
+      const api = over(weekly([12], [11, 13]));
+      const report = await build(api, list(12, 11, 13), { series });
+      expect(report.leftOut).toEqual([]);
+      expect(report.rows[0]).toMatchObject({ added: 36 });
+      expect(report.rows[0]?.seasons.map((s) => [s.number, s.status, s.added])).toEqual([
+        [1, 'completed', 12],
+        [2, 'completed', 24],
+      ]);
+      expect(api.episodes.mock.calls.flatMap(([, asked]) => asked).sort()).toEqual([1, 2]);
+    });
+
+    it('leaves both out when the counts do not agree', async () => {
+      const report = await build(over(weekly([12], [11, 13])), list(12, 12, 13), { series });
+      expect(report.rows[0]).toMatchObject({ added: 12 });
+      expect(report.leftOut?.map(({ reason }) => reason)).toEqual(['unverified', 'missing']);
+    });
+
+    it('leaves out what follows two early seasons that may be merged', async () => {
+      const merged = await build(over(weekly([12, 12], [12])), list(12, 12, 12), { series });
+      expect(merged.rows).toEqual([]);
+      expect(merged.leftOut).toHaveLength(3);
+    });
+
+    it('places a normal season with a break when one more is announced', async () => {
+      const report = await build(over(weekly([12, 12], [12])), list(24, 12), { series });
+      expect(report.rows[0]).toMatchObject({ added: 36 });
+      expect(report.leftOut).toEqual([]);
+    });
+
+    it('says so when a season it has to check cannot be read', async () => {
+      const api = over(weekly([12], [12]));
+      const all = weekly([12], [12]);
+      api.episodes.mockImplementation(async (_id, asked) => ({
+        episodes: all.filter((e) => asked.includes(e.seasonNumber) && e.seasonNumber > 1),
+        unread: asked.filter((n) => n === 1),
+        large: [],
+      }));
+      const report = await build(api, list(12, 12), { series });
+      expect(report.rows).toEqual([]);
+      expect(report.leftOut?.map(({ reason }) => reason)).toEqual(['unread', 'unread']);
+    });
+  });
+
   it('adds a planned title without asking for its episodes', async () => {
     const api = fakeMalApi();
     const planned = animeXml({
@@ -183,6 +287,7 @@ describe('MalReportBuilder', () => {
     api.episodes.mockImplementation(async (_id, _seasons, regular) => ({
       episodes: regular ? MAL_EPISODES[500]! : regrouped,
       unread: [],
+      large: [],
     }));
     const file = read(MAL_XML);
     const report = await build(api, { ...file, entries: file.entries.slice(0, 2) });
@@ -197,6 +302,7 @@ describe('MalReportBuilder', () => {
     api.episodes.mockImplementation(async (tmdbId, seasons) => ({
       episodes: MAL_EPISODES[tmdbId]!.filter((e) => e.seasonNumber === 1),
       unread: seasons.filter((number) => number > 1),
+      large: [],
     }));
     const report = await build(api);
     expect(report.leftOut).toContainEqual({

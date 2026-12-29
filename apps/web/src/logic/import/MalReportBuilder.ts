@@ -8,6 +8,8 @@ import {
   previewSeriesImport,
   ratingFromMal,
   readAnimeTitle,
+  seasonsToCheck,
+  settleAnimePlaces,
   type AnimePlace,
   type AnimeTable,
   type ImportEpisodesResponse,
@@ -189,8 +191,20 @@ export class MalReportBuilder {
     const { key, tmdbId, doubtful = false } = found;
     const { title, year, seasons, grouped, library } = await this.lookup.series(tmdbId);
     const regular = grouped ? (await this.lookup.series(tmdbId, true)).seasons : seasons;
-    const catalog = await this.catalogOf(tmdbId, regular, entries);
-    let placed = entries.flatMap(({ entry, place }): PlacedEntry[] => {
+    const known = this.known.get(tmdbId) ?? [];
+    const check = { places: known.map((other) => other.place), entries, seasons: regular };
+    const checked = await this.lookup.episodes(tmdbId, seasonsToCheck(check), true);
+    const settle = settleAnimePlaces(check, checked.unread.length > 0 ? [] : checked.episodes);
+    const settled = entries.flatMap(({ entry, place }): MalSeriesEntry[] => {
+      const { season } = place;
+      const unread = season !== null && checked.unread.some((number) => number < season);
+      const now = unread ? null : settle(place);
+      if (now) return [{ entry, place: now }];
+      this.leaveOut(entry, unread ? 'unread' : 'unverified');
+      return [];
+    });
+    const catalog = await this.catalogOf(tmdbId, regular, settled, checked);
+    let placed = settled.flatMap(({ entry, place }): PlacedEntry[] => {
       if (entry.watched === 0) return [placeUnwatchedEntry(entry, place, regular)];
       if (this.isUnread(entry, place, catalog)) {
         this.leaveOut(entry, 'unread');
@@ -202,14 +216,14 @@ export class MalReportBuilder {
         this.leaveOut(entry, 'unverified');
         return [];
       }
-      const others = (this.known.get(tmdbId) ?? []).filter(({ malId }) => malId !== entry.malId);
+      const others = known.filter(({ malId }) => malId !== entry.malId);
       return [
         placeMalEntry(
           entry,
           place,
           catalog.episodes,
           this.today,
-          others.map((other) => other.place),
+          others.map((other) => settle(other.place) ?? other.place),
         ),
       ];
     });
@@ -247,22 +261,40 @@ export class MalReportBuilder {
     tmdbId: number,
     seasons: readonly number[],
     entries: readonly MalSeriesEntry[],
+    checked: ImportEpisodesResponse,
   ): Promise<ImportEpisodesResponse> {
     const watched = entries.filter(({ entry }) => entry.watched > 0);
     const wanted = seasons.filter((number) =>
       watched.some(({ place: { season } }) => season === null || season === number),
     );
-    const read = await this.lookup.episodes(tmdbId, wanted, true);
+    const known = new Set([
+      ...checked.episodes.map(({ seasonNumber }) => seasonNumber),
+      ...checked.unread,
+    ]);
+    const asked = await this.lookup.episodes(
+      tmdbId,
+      wanted.filter((number) => !known.has(number)),
+      true,
+    );
+    const read = this.joinCatalogs(checked, asked);
     const past = watched.flatMap(({ entry, place }) =>
       this.goesPast(entry, place, read) ? [place.season ?? 0] : [],
     );
     const rest = seasons.filter(
-      (number) => !wanted.includes(number) && number > Math.min(...past, Infinity),
+      (number) =>
+        !wanted.includes(number) && !known.has(number) && number > Math.min(...past, Infinity),
     );
-    const more = await this.lookup.episodes(tmdbId, rest, true);
+    return this.joinCatalogs(read, await this.lookup.episodes(tmdbId, rest, true));
+  }
+
+  private joinCatalogs(
+    one: ImportEpisodesResponse,
+    other: ImportEpisodesResponse,
+  ): ImportEpisodesResponse {
     return {
-      episodes: [...read.episodes, ...more.episodes],
-      unread: [...read.unread, ...more.unread],
+      episodes: [...one.episodes, ...other.episodes],
+      unread: [...one.unread, ...other.unread],
+      large: [],
     };
   }
 

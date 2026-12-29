@@ -74,14 +74,15 @@ export class TmdbClient {
     });
   }
 
-  /** One episode of a regular season, for seasons too large to read whole. */
+  /** One episode of a regular season, for seasons too large to read whole, in the configured language unless told otherwise. */
   seasonEpisode(
     tvId: number,
     seasonNumber: number,
     episodeNumber: number,
+    language = this.options.language,
   ): Promise<TmdbSeasonEpisode> {
     return this.get(`/tv/${tvId}/season/${seasonNumber}/episode/${episodeNumber}`, {
-      language: this.options.language,
+      language,
     });
   }
 
