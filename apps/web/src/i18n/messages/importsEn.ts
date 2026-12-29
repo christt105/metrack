@@ -1,5 +1,6 @@
 import type { MalFormatError } from '@metrack/domain';
 import { CORNPOP_MAX_MEGABYTES } from '../../logic/import/CORNPOP_MAX_MEGABYTES';
+import { MAL_EXPORT_URL } from '../../logic/import/MAL_EXPORT_URL';
 import { MAL_MAX_MEGABYTES } from '../../logic/import/MAL_MAX_MEGABYTES';
 import type { LeftOutReason } from '../../logic/import/LeftOutReason';
 import type { UnmatchedTitle } from '../../logic/import/UnmatchedTitle';
@@ -32,6 +33,7 @@ export const importsEn = {
     link: 'Import from MyAnimeList',
     title: 'Import from MyAnimeList',
     hint: 'Choose the file MyAnimeList exports, as you downloaded it, to see what it would add. The file stays on this device: only title names and TMDB ids go to the server to look them up, and nothing is written until you import.',
+    download: `Download your list from ${MAL_EXPORT_URL}. You need to be signed in to MyAnimeList. Choose the .xml.gz file as downloaded, without unpacking it.`,
     choose: 'Exported anime list (.xml.gz or .xml)',
     formatErrors: {
       too_large: `The file is too large for a list. The limit is ${MAL_MAX_MEGABYTES.packed} MB as downloaded and ${MAL_MAX_MEGABYTES.unpacked} MB unpacked.`,

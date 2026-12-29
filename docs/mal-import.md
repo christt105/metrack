@@ -4,7 +4,7 @@ Imports the anime list a user exports from MyAnimeList into their library: watch
 
 ## The file
 
-The export of `myanimelist.net/panel.php?go=export`, as it is downloaded (`.xml.gz`) or unpacked (`.xml`). The browser reads it, so the file is never uploaded: the server only gets TMDB ids, and the names of the titles the table lacks. `readMalFile` unpacks it with `DecompressionStream`, tells gzip by its first bytes, and stops at 5 MB as downloaded or 25 MB unpacked. `parseMalExport` refuses a document type or entity declaration before parsing with `DOMParser`, and `readMalEntries` (`packages/domain/src/mal`) checks every field it uses and says where one is wrong.
+The export of [myanimelist.net/panel.php?go=export](https://myanimelist.net/panel.php?go=export), which needs being signed in there and which the page links to, as it is downloaded (`.xml.gz`) or unpacked (`.xml`). The browser reads it, so the file is never uploaded: the server only gets TMDB ids, and the names of the titles the table lacks. `readMalFile` unpacks it with `DecompressionStream`, tells gzip by its first bytes, and stops at 5 MB as downloaded or 25 MB unpacked. `parseMalExport` refuses a document type or entity declaration before parsing with `DOMParser`, and `readMalEntries` (`packages/domain/src/mal`) checks every field it uses and says where one is wrong.
 
 `0000-00-00` is no date. A date without a whole day (`2020-00-00`), in the future, or a start after its finish is left empty and counted. Rewatches, comments and tags are only counted: the file has no dates for the first, and metrack does not import the other two.
 

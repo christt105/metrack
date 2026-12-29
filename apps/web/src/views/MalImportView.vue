@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { MalFormatError, shiftDay } from '@metrack/domain';
 import ErrorNotice from '../components/ErrorNotice.vue';
+import LinkedText from '../components/LinkedText.vue';
 import ImportProgress from '../components/import/ImportProgress.vue';
 import ImportReview from '../components/import/ImportReview.vue';
 import { useApi } from '../composables/useApi';
@@ -39,6 +40,7 @@ const { report, progress, problem, error, read } = useImportReport(
   <section>
     <h1>{{ messages.imports.mal.title }}</h1>
     <p class="muted">{{ messages.imports.mal.hint }}</p>
+    <p data-test="mal-download"><LinkedText :text="messages.imports.mal.download" /></p>
     <label class="file">
       {{ messages.imports.mal.choose }}
       <input

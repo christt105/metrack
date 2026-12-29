@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LinkedText from '../components/LinkedText.vue';
 import { useMessages } from '../composables/useMessages';
 
 const messages = useMessages();
@@ -17,7 +18,7 @@ const settingsHash: Record<string, string> = {
     <p class="muted">{{ messages.help.intro }}</p>
     <div v-for="section in messages.help.sections" :id="section.id" :key="section.id" class="panel">
       <h2>{{ section.title }}</h2>
-      <p v-for="step in section.steps" :key="step">{{ step }}</p>
+      <p v-for="step in section.steps" :key="step"><LinkedText :text="step" /></p>
       <p v-if="settingsHash[section.id]">
         <RouterLink
           :to="{ name: 'settings', hash: `#${settingsHash[section.id]}` }"

@@ -19,6 +19,11 @@ test('reads a compressed MyAnimeList export and shows it without writing', async
     });
   });
   await page.goto('/import/myanimelist');
+  const link = page.getByRole('link', { name: 'myanimelist.net/panel.php?go=export' });
+  await expect(link).toHaveAttribute('href', 'https://myanimelist.net/panel.php?go=export');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
   const table = page.waitForResponse(/\/assets\/animeTmdb-.*\.json$/);
   await page.getByLabel(/Lista de anime exportada/).setInputFiles({
     name: 'animelist.xml.gz',
