@@ -277,6 +277,18 @@ describe('the item page route', () => {
     expect(Number(row?.n)).toBe(0);
   });
 
+  it('reads as little for the comments of a series with many seasons as for a short one', async () => {
+    const long = await repositories.series.create({ ...emptySeries(), title: 'Long' });
+    for (let number = 1; number <= 30; number++) {
+      await repositories.seasons.create({ ...emptySeason(), seriesId: long.id, number });
+    }
+    const short = await visit(`/api/public/comments/ana/series/${ids.solo![1]}`);
+    const result = await visit(`/api/public/comments/ana/series/${long.id}`);
+    expect(result.status).toBe(200);
+    expect(result.rows).toBe(short.rows);
+    expect(result.rows).toBeLessThanOrEqual(12);
+  });
+
   it('renders a known item and serves the second visit from the stored page', async () => {
     const [kind, id] = ids.dune!;
     const plain = await visit(`/u/ana/movie/${ids.arrival![1]}`);
