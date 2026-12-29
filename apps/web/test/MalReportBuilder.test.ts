@@ -96,14 +96,33 @@ describe('MalReportBuilder', () => {
     expect(report.rows.map(({ title }) => title)).not.toContain('Clockwork Orchard');
   });
 
-  it('leaves out two entries that claim the same episodes', async () => {
-    const report = await build(fakeMalApi(), undefined, {
-      series: { ...ANIME_TABLE.series, 12: [500, 1, 1] },
-    });
-    expect(report.leftOut?.filter(({ reason }) => reason === 'overlap')).toEqual([
-      { title: 'Clockwork Orchard', episodes: 2, reason: 'overlap' },
-      { title: 'Clockwork Orchard Part 2', episodes: 2, reason: 'overlap' },
+  it('leaves out an entry that claims the season of another', async () => {
+    const twice = [98, 99].map((id) =>
+      animeXml({
+        series_animedb_id: id,
+        series_title: 'Tin Garden 2nd Season',
+        series_episodes: 2,
+        my_watched_episodes: 2,
+      }),
+    );
+    const report = await build(fakeMalApi(), read(malXml(...twice)));
+    expect(report.rows).toHaveLength(1);
+    expect(report.leftOut).toEqual([
+      { title: 'Tin Garden 2nd Season', episodes: 2, reason: 'overlap' },
     ]);
+  });
+
+  it('uses where the other entries of the table start, even when the user lacks them', async () => {
+    const first = animeXml({
+      series_animedb_id: 11,
+      series_title: 'Clockwork Orchard',
+      series_episodes: 2,
+      my_watched_episodes: 2,
+    });
+    const reasons = async (series: AnimeTable['series']) =>
+      (await build(fakeMalApi(), read(malXml(first)), { series })).leftOut?.map((e) => e.reason);
+    expect(await reasons({ 11: [500, 1], 12: [500, 1, 2] })).toEqual([]);
+    expect(await reasons({ 11: [500, 1] })).toEqual(['unverified']);
   });
 
   it('leaves out a title found by name when the counts differ or its place is taken', async () => {
@@ -122,7 +141,7 @@ describe('MalReportBuilder', () => {
     expect(taken.leftOut).toContainEqual({
       title: 'Tin Garden 2nd Season',
       episodes: 2,
-      reason: 'overlap',
+      reason: 'unverified',
     });
   });
 

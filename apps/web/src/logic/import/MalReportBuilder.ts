@@ -35,7 +35,7 @@ const movieRef = (tmdbId: number): ImportRef => ({
   id: String(tmdbId),
 });
 
-function placeIn(table: AnimeTable, { malId }: MalEntry): AnimePlace | null {
+function placeIn(table: AnimeTable, malId: number): AnimePlace | null {
   const found = table.series[malId];
   if (!found) return null;
   const [tmdbId, season = null, offset = 0] = found;
@@ -54,6 +54,8 @@ export class MalReportBuilder {
     unplaced: [],
     leftOut: this.leftOut,
   };
+  /** Every entry the table has of each series, whether or not the export has it. */
+  private readonly known = new Map<number, { malId: number; place: AnimePlace }[]>();
   /** The movies and seasons some entry already has, as `movie:<id>` and `series:<id>:<season>`. */
   private readonly claimed = new Set<string>();
 
@@ -61,7 +63,13 @@ export class MalReportBuilder {
     private readonly lookup: ImportLookup,
     private readonly table: AnimeTable,
     private readonly today: string,
-  ) {}
+  ) {
+    for (const malId of Object.keys(table.series).map(Number)) {
+      const place = placeIn(table, malId);
+      if (!place || place.season === 0) continue;
+      this.known.set(place.tmdbId, [...(this.known.get(place.tmdbId) ?? []), { malId, place }]);
+    }
+  }
 
   /** For one export only: a builder keeps the report it is making. */
   async build(
@@ -74,7 +82,7 @@ export class MalReportBuilder {
     const unknown: MalEntry[] = [];
     for (const entry of file.entries) {
       const movie = this.table.movies[entry.malId];
-      const place = placeIn(this.table, entry);
+      const place = placeIn(this.table, entry.malId);
       if (movie !== undefined) movies.push({ entry, tmdbId: movie });
       else if (!place) unknown.push(entry);
       else if (place.season === 0) this.leaveOut(entry, 'special');
@@ -194,7 +202,16 @@ export class MalReportBuilder {
         this.leaveOut(entry, 'unverified');
         return [];
       }
-      return [placeMalEntry(entry, place, catalog.episodes, this.today)];
+      const others = (this.known.get(tmdbId) ?? []).filter(({ malId }) => malId !== entry.malId);
+      return [
+        placeMalEntry(
+          entry,
+          place,
+          catalog.episodes,
+          this.today,
+          others.map((other) => other.place),
+        ),
+      ];
     });
     let { episodes } = catalog;
     if (grouped) {

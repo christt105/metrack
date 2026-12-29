@@ -54,11 +54,48 @@ describe('placeMalEntry', () => {
     ]);
   });
 
-  it('spreads them too when the count ends with a season, or with what has aired', () => {
+  it('spreads them too when the count ends where the next entry starts, or with what has aired', () => {
     const whole = entry({ total: 9, watched: 9 });
-    expect(ids(placeMalEntry(whole, at(null), seasons(4, 5, 6), TODAY))).toHaveLength(9);
+    expect(ids(placeMalEntry(whole, at(null), seasons(4, 5, 6), TODAY, [at(3)]))).toHaveLength(9);
     const airing = seasons(4, 8).map((e) => (e.tmdbId > 205 ? { ...e, airDate: '2027-01-01' } : e));
     expect(ids(placeMalEntry(whole, at(null), airing, TODAY))).toHaveLength(9);
+  });
+
+  it('does not take a count that ends with a season as proof', () => {
+    const cour = entry({ total: 12, watched: 12 });
+    const none = { parts: [], watched: [], left: { count: 12, reason: 'unverified' } };
+    expect(placeMalEntry(cour, at(null), seasons(12, 12, 12), TODAY)).toMatchObject(none);
+    const two = placeMalEntry(entry({ total: 24, watched: 20 }), at(1), seasons(12, 12, 12), TODAY);
+    expect(two).toMatchObject({ watched: [], left: { count: 20, reason: 'unverified' } });
+  });
+
+  it('leaves out an entry shorter than its season when nothing explains the rest', () => {
+    const short = entry({ total: 12, watched: 12 });
+    expect(placeMalEntry(short, at(1), seasons(13), TODAY)).toMatchObject({
+      parts: [],
+      left: { count: 12, reason: 'unverified' },
+    });
+    expect(ids(placeMalEntry(short, at(1), seasons(24), TODAY, [at(1, 12)]))).toHaveLength(12);
+    const undated = seasons(13).map((e) => (e.number > 12 ? { ...e, airDate: null } : e));
+    expect(placeMalEntry(short, at(1), undated, TODAY).watched).toEqual([]);
+    const coming = seasons(24).map((e) => (e.number > 12 ? { ...e, airDate: '2027-01-01' } : e));
+    expect(ids(placeMalEntry(short, at(1), coming, TODAY))).toHaveLength(12);
+  });
+
+  it('never reaches the episodes of the next entry', () => {
+    const placed = placeMalEntry(entry({ total: 13, watched: 13 }), at(1), seasons(24), TODAY, [
+      at(1, 12),
+    ]);
+    expect(placed.watched.at(-1)?.number).toBe(12);
+    expect(placed.left?.count).toBe(1);
+    expect(placeMalEntry(entry(), at(1), seasons(12), TODAY, [at(1)]).left?.reason).toBe(
+      'unverified',
+    );
+  });
+
+  it('takes the first ones of a season whose count MyAnimeList does not know', () => {
+    const airing = entry({ total: 0, watched: 5, status: 'in_progress' });
+    expect(ids(placeMalEntry(airing, at(1), seasons(12), TODAY))).toHaveLength(5);
   });
 
   it.each([
@@ -74,8 +111,10 @@ describe('placeMalEntry', () => {
     });
   });
 
-  it('goes on into the next season only when the count ends with one', () => {
-    const placed = placeMalEntry(entry({ total: 9, watched: 8 }), at(1), seasons(4, 5, 5), TODAY);
+  it('goes on into the next season only when the count ends where the next entry starts', () => {
+    const placed = placeMalEntry(entry({ total: 9, watched: 8 }), at(1), seasons(4, 5, 5), TODAY, [
+      at(3),
+    ]);
     expect(ids(placed)).toEqual([101, 102, 103, 104, 201, 202, 203, 204]);
     const uneven = placeMalEntry(entry({ total: 7, watched: 5 }), at(1), seasons(4, 5), TODAY);
     expect(uneven).toMatchObject({ watched: [], left: { count: 5, reason: 'unverified' } });
@@ -123,7 +162,7 @@ describe('placeUnwatchedEntry', () => {
 
 describe('joinMalEntries', () => {
   const placedIn = (offset: number, over: Partial<MalEntry>) =>
-    placeMalEntry(entry(over), at(1, offset), seasons(24, 10), TODAY);
+    placeMalEntry(entry(over), at(1, offset), seasons(24, 10), TODAY, [at(1, 12 - offset)]);
 
   it('joins two parts of a season', () => {
     const second = placedIn(12, { score: 10, startedOn: '2024-05-01', finishedOn: '2024-06-01' });

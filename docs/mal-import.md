@@ -12,7 +12,7 @@ The export of `myanimelist.net/panel.php?go=export`, as it is downloaded (`.xml.
 
 `apps/web/src/assets/animeTmdb.json` says which TMDB movie, or series with its season and the episodes before it, each MyAnimeList id is. It is a static file of the web app, fetched only when a file is chosen on this page. The table decides, not the type MyAnimeList gives: some of its movies are episodes of a series on TMDB, and some ONA are movies.
 
-A title the table lacks is searched on TMDB by its name, without endings such as `2nd Season` or `Part 2`, and only among animated titles. It is listed apart and not selected, for the user to confirm, and its episodes are placed only when it has exactly as many as the season its name gives, or as whole seasons from the first one.
+A title the table lacks is searched on TMDB by its name, without endings such as `2nd Season` or `Part 2`, and only among animated titles. It is listed apart and not selected, for the user to confirm, and its episodes are placed only when it has exactly as many as the season its name gives, or as the whole series when it names none.
 
 ### The table
 
@@ -28,9 +28,13 @@ Entries without one certain place are left out of it, so they are searched by na
 
 MyAnimeList says how many episodes were watched, not which ones or when. The first ones of the entry, after its offset, are imported with an unknown date (`placeMalEntry`).
 
-- An entry that fits in its season goes there.
-- One that has no season in the table counts through all of them (absolute numbering). It is spread over the TMDB seasons in order only when its episode count ends exactly where a season does, or with the last episode aired. So does one that goes past the end of its season.
-- When the counts do not agree, an entry watched to the end still fills its season, and the episodes TMDB lacks are left out. Any other is left out whole, and so is a long series still airing without a season in the table, because MyAnimeList gives no count for it.
+A count that happens to match proves little, so an entry can only cover what goes from its place to where the next entry of the series starts in the table, whether or not the user has that one.
+
+- An entry with as many episodes as its season has there goes in it. If the season has more, and they are not dated after today, it is left out: an extra or recap episode on TMDB would move the others.
+- One that has no season in the table counts through all of them (absolute numbering). It is spread over the TMDB seasons in order only when its count is that of the whole series up to the next entry. The same goes for one longer than its season.
+- An entry watched to the end that is longer than its season, without agreeing with what follows, still fills it, and the rest is left out.
+- Any other is left out whole, and so is a long series still airing without a season in the table, because MyAnimeList gives no count for it. When it has a season, the first episodes of it are used.
+- No episode of a title found by name goes where the table has another entry.
 - Specials (season 0) are left out, since metrack does not track them, and so are two entries that claim the same episodes.
 - For a user who follows an episode group, the episodes are found in it by their TMDB id.
 
