@@ -2,7 +2,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CommunityEntry, EntryComment, PublicComments } from '@metrack/domain';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { renderComment } from '@metrack/site';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountDeletionService } from '../src/account/AccountDeletionService.js';
 import { AccountExporter } from '../src/account/AccountExporter.js';
 import { SessionCookieAuthenticator } from '../src/auth/SessionCookieAuthenticator.js';
@@ -27,6 +28,11 @@ import { NO_CATALOG_VERSION } from './support/NO_CATALOG_VERSION.js';
 import type { StorageHarness } from './support/StorageHarness.js';
 import type { TestApp } from './support/TestApp.js';
 import { testUrlGuard } from './support/testUrlGuard.js';
+
+vi.mock('@metrack/site', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@metrack/site')>();
+  return { ...actual, renderComment: vi.fn(actual.renderComment) };
+});
 
 const NOW = new Date('2026-12-21T10:00:00Z');
 const HASH = 'a'.repeat(64);
@@ -395,6 +401,109 @@ describe.each(createBackends())('$name community entries', (backend) => {
       { html: '<p><strong>Mejor</strong></p>', edited: true },
     ]);
     expect(await (await visitor(`/u/ana/movie/${movieId}`)).text()).toBe(page);
+  });
+
+  const revalidate = async (etag: string): Promise<{ status: number; etag: string }> => {
+    const response = await visitor(publicPath(), { 'if-none-match': etag });
+    return { status: response.status, etag: response.headers.get('etag') ?? '' };
+  };
+
+  it('answers a 304 without rendering any comment', async () => {
+    await say(LUIS, '**Hola**');
+    const etag = (await visitor(publicPath())).headers.get('etag')!;
+    vi.mocked(renderComment).mockClear();
+    expect(await revalidate(etag)).toEqual({ status: 304, etag });
+    expect(renderComment).not.toHaveBeenCalled();
+    expect((await revalidate('"other"')).status).toBe(200);
+    expect(renderComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('changes the ETag with every change of the comments and reactions', async () => {
+    let etag = (await visitor(publicPath())).headers.get('etag')!;
+    const changes = async (change: () => unknown) => {
+      await change();
+      const answer = await revalidate(etag);
+      expect(answer.status).toBe(200);
+      expect(answer.etag).not.toBe(etag);
+      etag = answer.etag;
+      expect((await revalidate(etag)).status).toBe(304);
+    };
+    let id = 0;
+    await changes(async () => ({ id } = await say(LUIS, 'Uno')));
+    await changes(() => request(LUIS, 'PATCH', `/api/community/comments/${id}`, { body: 'Dos' }));
+    await changes(() => react(OWNER, 'heart'));
+    await changes(() => react(OWNER, 'fire'));
+    await changes(() => publish(LUIS, 'luis'));
+    await changes(() => request(OWNER, 'DELETE', `${movie()}/reaction`));
+    await changes(() => request(LUIS, 'DELETE', `/api/community/comments/${id}`));
+  });
+
+  it('does not answer a 304 for what visitors may no longer see', async () => {
+    await say(LUIS, 'Hola');
+    const etag = (await visitor(publicPath())).headers.get('etag')!;
+    await db.run("UPDATE user SET deletion_requested_at = '2026-12-20' WHERE id = 3");
+    const without = await visitor(publicPath(), { 'if-none-match': etag });
+    expect(without.status).toBe(200);
+    expect(await without.json()).toEqual({ comments: [], reactions: {} });
+    await publish(ANA, 'ana', false);
+    for (const tag of [without.headers.get('etag')!, '*']) {
+      expect((await revalidate(tag)).status).toBe(404);
+    }
+  });
+
+  it('shows a series while one season of the ordering its owner follows is not pending', async () => {
+    const series = await scope.run(ANA, () =>
+      repos.series.create({ ...emptySeries(), title: 'Lupin' }),
+    );
+    const path = publicPath('series', series.id);
+    const status = async () => (await visitor(path)).status;
+    expect(await status()).toBe(200);
+    const pending = (number: number) =>
+      repos.seasons.create({
+        ...emptySeason(),
+        seriesId: series.id,
+        number,
+        pendingReview: true,
+      });
+    const second = await scope.run(ANA, async () => {
+      await pending(1);
+      return pending(2);
+    });
+    expect(await status()).toBe(404);
+    await scope.run(ANA, () => repos.seasons.update(second.id, { pendingReview: false }));
+    await say(LUIS, 'Hola', at('series', series.id));
+    const response = await visitor(path);
+    expect(await response.json()).toEqual({
+      comments: [
+        {
+          author: { name: 'Luis', handle: null, avatar: null },
+          html: '<p>Hola</p>',
+          day: '2026-12-21',
+          edited: false,
+        },
+      ],
+      reactions: {},
+    });
+    const follow = (group: string | null) =>
+      db.run(
+        'UPDATE series_entry SET tmdb_episode_group = ? WHERE user_id = 2 AND series_id = ?',
+        group,
+        series.id,
+      );
+    await follow('arcs');
+    expect(await status()).toBe(200);
+    await db.run(
+      "INSERT INTO season (series_id, number, episode_group) VALUES (?, 1, 'arcs')",
+      series.id,
+    );
+    expect(await status()).toBe(200);
+    await db.run(
+      "INSERT INTO season_entry (user_id, season_id, pending_review) SELECT 2, id, 1 FROM season WHERE series_id = ? AND episode_group = 'arcs'",
+      series.id,
+    );
+    expect(await status()).toBe(404);
+    await follow(null);
+    expect(await status()).toBe(200);
   });
 
   it('shows the new name of who wrote a comment, in the app and to visitors', async () => {
