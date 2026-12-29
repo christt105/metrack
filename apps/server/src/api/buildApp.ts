@@ -221,7 +221,8 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   if (deps.push) registerPushRoutes(routes, deps.push);
   if (deps.account) registerAccountRoutes(routes, deps.account);
   if (deps.community) registerCommunityRoutes(routes, deps.community);
-  if (deps.communityEntries) registerCommunityEntryRoutes(routes, deps.communityEntries);
+  if (deps.communityEntries)
+    registerCommunityEntryRoutes(routes, deps.communityEntries, deps.appVersion);
   if (deps.invites) registerInviteRoutes(routes, deps.invites);
   if (deps.userAdmin)
     registerUserAdminRoutes(routes, { ...deps.userAdmin, images: deps.imageStore });
