@@ -4,7 +4,26 @@ import type { UnplacedReason } from '../../logic/import/UnplacedReason';
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const importsEn = {
+  title: 'Import a history',
+  hint: 'Bring what you watched in another service, with its dates.',
+  notConfigured: 'This server has no TMDB API key, so the import is off.',
   sourceUnavailable: 'A service the import needs is not answering. Try again in a few minutes.',
+  cornPop: {
+    link: 'Import from CornPop',
+    title: 'Import from CornPop',
+    hint: 'Choose the JSON file CornPop exports to see what it would add. The file stays on this device and nothing is written until you import.',
+    choose: 'Exported file',
+    tooLarge: (megabytes: number) => `The file is over ${megabytes} MB, too large for a history.`,
+    formatErrors: {
+      not_json: 'This file is not JSON. Choose the file exactly as CornPop exported it.',
+      not_cornpop: 'This is not a CornPop export.',
+      unsupported_version:
+        'This export has a format version metrack does not know. It reads version 1.',
+      invalid: 'The file has data metrack does not understand',
+    },
+    credit: 'Show data from',
+    license: 'licensed under CC BY-SA.',
+  },
   checking: (done: number, total: number) => `Looking up your titles, ${done} of ${total}`,
   checkingHint: 'Long series take a while. Keep this page open.',
   summary: (rows: number, added: number) =>

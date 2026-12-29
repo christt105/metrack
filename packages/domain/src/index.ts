@@ -524,3 +524,8 @@ export { matchSourceEpisodes } from './import/matchSourceEpisodes.js';
 export { parseImportRefKey } from './import/parseImportRefKey.js';
 export { planImportedWatches } from './import/planImportedWatches.js';
 export { previewSeriesImport } from './import/previewSeriesImport.js';
+export type { CornPopExport } from './cornpop/CornPopExport.js';
+export { CornPopFormatError } from './cornpop/CornPopFormatError.js';
+export type { CornPopMovie } from './cornpop/CornPopMovie.js';
+export type { CornPopShow } from './cornpop/CornPopShow.js';
+export { parseCornPopExport } from './cornpop/parseCornPopExport.js';
