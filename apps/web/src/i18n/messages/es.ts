@@ -1317,6 +1317,15 @@ export const es: Messages = {
         ],
       },
       {
+        id: 'import',
+        title: 'Trae tu historial de CornPop',
+        steps: [
+          'En CornPop, exporta tus datos a un archivo JSON. Después abre Ajustes, Conexiones, «Importar un historial» y elige «Importar desde CornPop».',
+          'metrack lee el archivo y enseña qué añadiría: series, temporadas y películas con los días en que las viste. No se escribe nada hasta que eliges los títulos y los importas.',
+          'Lo que ya tienes se queda como está, así que puedes importar el mismo archivo otra vez. El historial importado no aparece en la comunidad.',
+        ],
+      },
+      {
         id: 'public',
         title: 'Tu página pública',
         steps: [

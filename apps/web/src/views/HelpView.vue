@@ -4,6 +4,7 @@ import { useMessages } from '../composables/useMessages';
 const messages = useMessages();
 const settingsHash: Record<string, string> = {
   following: 'connections',
+  import: 'connections',
   public: 'profile',
   account: 'profile',
 };

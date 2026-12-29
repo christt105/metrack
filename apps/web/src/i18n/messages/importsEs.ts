@@ -3,8 +3,29 @@ import type { importsEn } from './importsEn';
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const importsEs: typeof importsEn = {
+  title: 'Importar un historial',
+  hint: 'Trae lo que viste en otro servicio, con sus fechas.',
+  notConfigured:
+    'Este servidor no tiene clave de la API de TMDB, así que la importación está desactivada.',
   sourceUnavailable:
     'Un servicio que la importación necesita no responde. Vuelve a intentarlo en unos minutos.',
+  cornPop: {
+    link: 'Importar desde CornPop',
+    title: 'Importar desde CornPop',
+    hint: 'Elige el archivo JSON que exporta CornPop para ver qué añadiría. El archivo no sale de este dispositivo y no se escribe nada hasta que importes.',
+    choose: 'Archivo exportado',
+    tooLarge: (megabytes) =>
+      `El archivo pasa de ${megabytes} MB, demasiado grande para un historial.`,
+    formatErrors: {
+      not_json: 'Este archivo no es JSON. Elige el archivo tal como lo exportó CornPop.',
+      not_cornpop: 'Esto no es una exportación de CornPop.',
+      unsupported_version:
+        'Esta exportación tiene una versión de formato que metrack no conoce. Lee la versión 1.',
+      invalid: 'El archivo tiene datos que metrack no entiende',
+    },
+    credit: 'Datos de series de',
+    license: 'con licencia CC BY-SA.',
+  },
   checking: (done, total) => `Buscando tus títulos, ${done} de ${total}`,
   checkingHint: 'Las series largas tardan un poco. Deja esta página abierta.',
   summary: (rows, added) =>

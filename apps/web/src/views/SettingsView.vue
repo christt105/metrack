@@ -4,6 +4,7 @@ import type { HealthReport, OwnSettings, SyncPlan } from '@metrack/domain';
 import AboutPanel from '../components/AboutPanel.vue';
 import AccountPanel from '../components/AccountPanel.vue';
 import ErrorNotice from '../components/ErrorNotice.vue';
+import ImportPanel from '../components/import/ImportPanel.vue';
 import InvitationsPanel from '../components/InvitationsPanel.vue';
 import LanguagePanel from '../components/LanguagePanel.vue';
 import NamePanel from '../components/NamePanel.vue';
@@ -131,6 +132,7 @@ const groups = computed(() =>
             :can-import="health?.features.steam === true"
             @saved="refreshOwn"
           />
+          <ImportPanel v-if="health" :available="health.features.imports === true" />
           <TokensPanel :connector="owner" />
           <div v-if="own?.settings.jellyfinUser" class="panel">
             <h2>{{ messages.settings.sync }}</h2>

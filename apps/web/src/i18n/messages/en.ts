@@ -1302,6 +1302,15 @@ export const en = {
         ],
       },
       {
+        id: 'import',
+        title: 'Bring your history from CornPop',
+        steps: [
+          'In CornPop, export your data to a JSON file. Then open Settings, Connections, "Import a history" and choose "Import from CornPop".',
+          'metrack reads the file and shows what it would add: series, seasons and movies with the days you watched them. Nothing is written until you choose the titles and import them.',
+          'What you already have stays as it is, so you can import the same file again. Imported history does not appear in the community feed.',
+        ],
+      },
+      {
         id: 'public',
         title: 'Your public page',
         steps: [
