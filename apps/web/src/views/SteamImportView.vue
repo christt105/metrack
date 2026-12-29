@@ -7,7 +7,7 @@ import { useMessages } from '../composables/useMessages';
 import { applySteamRows } from '../logic/applySteamRows';
 import { prepareSteamArtwork } from '../logic/prepareSteamArtwork';
 import { formatDuration } from '../logic/formatDuration';
-import type { SteamApplyProgress } from '../logic/SteamApplyProgress';
+import type { BatchProgress } from '../logic/BatchProgress';
 import type { SteamApplyTally } from '../logic/SteamApplyTally';
 
 const messages = useMessages();
@@ -17,7 +17,7 @@ const report = ref<SteamImportReport | null>(null);
 const selected = ref(new Set<string>());
 const error = ref<unknown>(null);
 const checking = ref(false);
-const progress = ref<SteamApplyProgress | null>(null);
+const progress = ref<BatchProgress | null>(null);
 const result = ref<SteamApplyTally | null>(null);
 const artworkLeft = ref<number | null>(null);
 const importing = computed(() => progress.value !== null || artworkLeft.value !== null);
