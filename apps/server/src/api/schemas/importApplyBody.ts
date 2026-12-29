@@ -1,0 +1,49 @@
+const watchedOn = { type: ['string', 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' } as const;
+const tmdbId = { type: 'integer', minimum: 1, maximum: 2_147_483_647 } as const;
+const key = { type: 'string', minLength: 1, maxLength: 80 } as const;
+
+const movie = {
+  type: 'object',
+  properties: { kind: { const: 'movie' }, key, tmdbId, watchedOn },
+  required: ['kind', 'key', 'tmdbId', 'watchedOn'],
+  additionalProperties: false,
+} as const;
+
+const series = {
+  type: 'object',
+  properties: {
+    kind: { const: 'series' },
+    key,
+    tmdbId,
+    seasons: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          number: { type: 'integer', minimum: 1, maximum: 100_000 },
+          episodes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { tmdbId, watchedOn },
+              required: ['tmdbId', 'watchedOn'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['number', 'episodes'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['kind', 'key', 'tmdbId', 'seasons'],
+  additionalProperties: false,
+} as const;
+
+/** The titles of a history to write, as `ImportApplyRequest`. */
+export const importApplyBody = {
+  type: 'object',
+  properties: { items: { type: 'array', items: { anyOf: [movie, series] } } },
+  required: ['items'],
+  additionalProperties: false,
+} as const;

@@ -1,5 +1,5 @@
 /** How far an import has got, for the progress bar. */
-export interface SteamApplyProgress {
+export interface BatchProgress {
   done: number;
   total: number;
 }

@@ -44,4 +44,7 @@ export const ISOLATION_ALLOWLIST: Readonly<Record<string, string>> = {
   'GET /u/:handle/feed.xml': 'public page of a user who turned it on',
   'GET /u/:handle/images/:hash': 'public image of a user who turned the page on',
   'GET /u/:handle/:type/:id': 'public page of a user who turned it on',
+  'GET /api/import/series/:tmdbId/episodes':
+    'reads the public episode list of TMDB in the ordering the caller follows',
+  'GET /api/import/tvmaze/:showId/episodes': 'reads the public episode list of TVmaze',
 };

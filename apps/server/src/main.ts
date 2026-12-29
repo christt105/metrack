@@ -66,6 +66,7 @@ import { createCloudflareUsageScheduler } from './cloudflare-usage/createCloudfl
 import { createOwnerPushNotifier } from './push/createOwnerPushNotifier.js';
 import { MigrationRunner } from './storage/MigrationRunner.js';
 import { migrations } from './storage/migrations/index.js';
+import { createImportServices } from './import/createImportServices.js';
 import { createSteamServices } from './steam/createSteamServices.js';
 import { IgdbGameProvider } from './titles/IgdbGameProvider.js';
 import { createSyncService } from './sync/createSyncService.js';
@@ -428,6 +429,7 @@ const app = buildApp({
   sync: syncServices,
   steam: steam.importer,
   steamAchievements: steam.achievements,
+  ...(tmdb ? { imports: createImportServices(tmdb, fetchForServer, repositories, logger) } : {}),
   syncQueues,
   connector,
   contentVersions,

@@ -22,6 +22,7 @@ const NAMED: Readonly<Record<string, (world: IsolationWorld) => number | string>
   collection: () => 'series',
   type: () => 'movie',
   titleId: (world) => world.movieId,
+  tmdbId: (world) => world.seriesId,
   gameId: (world) => world.gameId,
   entryId: (world) => world.timeEntryId,
   pass: () => 1,

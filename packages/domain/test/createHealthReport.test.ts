@@ -9,12 +9,13 @@ describe('createHealthReport', () => {
         sync: true,
         googleLogin: false,
         steam: false,
+        imports: false,
       }),
     ).toEqual({
       status: 'ok',
       appVersion: '1.2.3',
       schemaVersion: 1,
-      features: { backups: true, sync: true, googleLogin: false, steam: false },
+      features: { backups: true, sync: true, googleLogin: false, steam: false, imports: false },
     });
   });
 
@@ -25,6 +26,7 @@ describe('createHealthReport', () => {
         sync: false,
         googleLogin: false,
         steam: false,
+        imports: false,
       }).status,
     ).toBe('degraded');
   });

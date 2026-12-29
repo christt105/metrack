@@ -32,6 +32,7 @@ describe('AboutPanel', () => {
       'hardcover.app',
       'steampowered.com',
       'steamgriddb.com',
+      'tvmaze.com',
     ]) {
       expect(credits.find(`a[href*="${host}"]`).exists()).toBe(true);
     }

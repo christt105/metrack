@@ -85,6 +85,7 @@ export function createWorkerApp(
     reviewReminders: services.reviewReminders,
     steam: services.steam.importer,
     steamAchievements: services.steam.achievements,
+    ...(services.imports ? { imports: services.imports } : {}),
     account: {
       exporter: new AccountExporter(
         { ...repositories, images: imageStore },

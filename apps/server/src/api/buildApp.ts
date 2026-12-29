@@ -26,6 +26,8 @@ import { jsonResponse } from './jsonResponse.js';
 import { ApiRoutes } from './ApiRoutes.js';
 import type { ApiEnv } from './ApiEnv.js';
 import type { StaticFiles } from '../web/StaticFiles.js';
+import type { ImportServices } from '../import/ImportServices.js';
+import { registerImportRoutes } from './registerImportRoutes.js';
 import { registerSteamRoutes } from './registerSteamRoutes.js';
 import type { SteamIdResolver } from '../steam/SteamIdResolver.js';
 import type { SteamAchievementsService } from '../steam/SteamAchievementsService.js';
@@ -100,6 +102,8 @@ export interface AppDeps {
   steam?: SteamImportService;
   /** Checks the Steam achievements of the signed-in user's games; the route answers 501 without it. */
   steamAchievements?: SteamAchievementsService;
+  /** Imports a history from another service for the signed-in user; the routes answer 501 without it. */
+  imports?: ImportServices;
   syncQueues?: UserQueues;
   /** Shows each user their settings and lets the owner change everyone's. */
   settings?: {
@@ -176,6 +180,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
         sync: deps.sync !== undefined,
         googleLogin: deps.auth?.google !== undefined,
         steam: deps.steam !== undefined,
+        imports: deps.imports !== undefined,
       },
     );
     return jsonResponse(report, report.status === 'ok' ? 200 : 503);
@@ -207,6 +212,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
   if (deps.watch) registerWatchlistRoutes(routes, deps.watch.watchlist, deps.watch.alerts);
   registerSyncRoutes(routes, deps.sync, deps.syncQueues, deps.syncWebhookSecret);
   registerSteamRoutes(routes, deps.steam, deps.steamAchievements);
+  registerImportRoutes(routes, deps.imports);
   if (deps.connector) registerConnectorRoutes(routes, deps.connector);
   deps.connectorPreviews?.(routes);
   if (deps.settings)

@@ -7,4 +7,6 @@ export interface HealthFeatures {
   googleLogin: boolean;
   /** Whether Steam libraries can be imported: a Steam Web API key and IGDB are set up. */
   steam: boolean;
+  /** Whether a history from another service can be imported. */
+  imports: boolean;
 }

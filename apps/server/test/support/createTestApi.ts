@@ -26,6 +26,8 @@ import { SqliteMetadataStateRepository } from '../../src/storage/sqlite/SqliteMe
 import { movieLifecycle } from '../../src/metadata/movieLifecycle.js';
 import { seriesLifecycle } from '../../src/metadata/seriesLifecycle.js';
 import { SteamGridDbClient } from '../../src/providers/steamgriddb/SteamGridDbClient.js';
+import { createImportServices } from '../../src/import/createImportServices.js';
+import { createSqliteRepositories } from '../../src/storage/sqlite/createSqliteRepositories.js';
 import { TmdbClient } from '../../src/providers/tmdb/TmdbClient.js';
 import { TmdbMovieSource } from '../../src/providers/tmdb/TmdbMovieSource.js';
 import { SeasonRefresher } from '../../src/seasons/SeasonRefresher.js';
@@ -286,6 +288,13 @@ export async function createTestApi(
       trustForwardedHeaders: options.trustForwardedHeaders ?? true,
       contactEmail: 'privacy@example.test',
     },
+    imports: createImportServices(
+      tmdb,
+      fetchFn,
+      createSqliteRepositories(db, scope),
+      { info: () => {}, error: () => {} },
+      () => clock.now,
+    ),
     ...options.extend?.({ db, scope, dir, store }),
   });
   return {

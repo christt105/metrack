@@ -7,6 +7,7 @@ import type { MetadataCache } from '../metadata/MetadataCache.js';
 import type { PushNotifier } from '../push/PushNotifier.js';
 import type { Logger } from '../notify/Logger.js';
 import type { Repositories } from '../storage/repositories/Repositories.js';
+import type { ImportServices } from '../import/ImportServices.js';
 import type { SteamServices } from '../steam/SteamServices.js';
 import type { UserScope } from '../users/UserScope.js';
 import type { ConnectorMaintenance } from '../sync/ConnectorMaintenance.js';
@@ -25,6 +26,8 @@ export interface WorkerServices {
   metadataCache: MetadataCache;
   edit: EditServices;
   steam: SteamServices;
+  /** Absent without a TMDB key. */
+  imports?: ImportServices;
   accountDeletion: AccountDeletionService;
   /** Sends to one user's devices. */
   pushNotifierFor: (userId: number) => PushNotifier;
