@@ -55,17 +55,22 @@ export class TmdbClient {
     return this.get(`/tv/${tvId}/episode_groups`, {});
   }
 
-  /** One episode group with its seasons and their episodes. */
-  episodeGroup(groupId: string): Promise<TmdbEpisodeGroup> {
-    return this.get(`/tv/episode_group/${encodeURIComponent(groupId)}`, {
-      language: this.options.language,
-    });
+  /** One episode group with its seasons and their episodes, in the configured language unless told otherwise. */
+  episodeGroup(groupId: string, language = this.options.language): Promise<TmdbEpisodeGroup> {
+    return this.get(`/tv/episode_group/${encodeURIComponent(groupId)}`, { language });
   }
 
-  /** One regular season with its episodes. Refuses (`ResponseTooLargeError`) a document over 1 MB without parsing it. */
-  season(tvId: number, seasonNumber: number): Promise<TmdbSeasonResponse> {
+  /**
+   * One regular season with its episodes, in the configured language unless told otherwise. Refuses
+   * (`ResponseTooLargeError`) a document over 1 MB without parsing it.
+   */
+  season(
+    tvId: number,
+    seasonNumber: number,
+    language = this.options.language,
+  ): Promise<TmdbSeasonResponse> {
     return this.getCapped(`/tv/${tvId}/season/${seasonNumber}`, TMDB_SEASON_MAX_BYTES, {
-      language: this.options.language,
+      language,
     });
   }
 

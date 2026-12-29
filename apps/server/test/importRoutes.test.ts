@@ -201,7 +201,15 @@ describe('the dry run of an import', () => {
     });
     const episodes = (await get('/api/import/series/500/episodes?seasons=1,2,3')).json();
     expect(episodes).toMatchObject({ unread: [3] });
-    expect((episodes as { episodes: unknown[] }).episodes).toHaveLength(5);
+    const listed = (episodes as { episodes: unknown[] }).episodes;
+    expect(listed).toHaveLength(5);
+    expect(listed[0]).toEqual({
+      tmdbId: id(1, 1),
+      seasonNumber: 1,
+      number: 1,
+      airDate: '1981-01-01',
+      title: 'Part 1',
+    });
     const source = (await get('/api/import/tvmaze/9001/episodes')).json();
     expect((source as { episodes: unknown[] }).episodes[0]).toEqual({
       season: 1,
@@ -220,6 +228,15 @@ describe('the dry run of an import', () => {
         skipped: [],
       },
     });
+  });
+
+  it('reads titles in English only to compare them', async () => {
+    const answer = (await get('/api/import/series/500/episodes?seasons=2')).json();
+    expect(answer).toMatchObject({ episodes: [{ title: 'Part 1' }, { title: 'Part 2' }] });
+    await apply([SERIES]);
+    const catalogs = rows('season_episodes').map((row) => (row as { episodes: string }).episodes);
+    expect(catalogs.join()).toContain('"Parte 1"');
+    expect(catalogs.join()).not.toContain('"Part 1"');
   });
 
   it('writes nothing', async () => {
