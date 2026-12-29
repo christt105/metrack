@@ -22,6 +22,12 @@ function startOf(all: readonly OrderedEpisode[], { season, offset }: Place): num
   return first + Math.min(offset, length);
 }
 
+/** Whether TMDB has the first episode of a place. */
+function exists(all: readonly OrderedEpisode[], place: Place): boolean {
+  const first = all[startOf(all, place)];
+  return first !== undefined && (place.season === null || first.seasonNumber === place.season);
+}
+
 /** Whether `total` episodes are the whole run, or all of it but what is dated after today. */
 function fills(run: readonly OrderedEpisode[], total: number, today: string): boolean {
   return (
@@ -82,9 +88,11 @@ export function placeMalEntry(
   });
   const all = inOrder(episodes);
   const start = startOf(all, place);
-  if (season !== null && all[start]?.seasonNumber !== season) return none('missing');
+  if (season !== null && !exists(all, place)) return none('missing');
+  if (others.some((other) => exists(all, other) && startOf(all, other) === start)) {
+    return none('unverified');
+  }
   const starts = others.map((other) => startOf(all, other));
-  if (starts.includes(start)) return none('unverified');
   const run = all.slice(start, Math.min(...starts.filter((other) => other > start), all.length));
   if (fills(run, total, today)) return spread(run);
   if (season === null) return none('unverified');

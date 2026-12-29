@@ -93,6 +93,11 @@ describe('placeMalEntry', () => {
     );
   });
 
+  it('does not let an entry past the end of its season take the next one', () => {
+    const placed = placeMalEntry(entry(), at(2), seasons(24, 12), TODAY, [at(1, 24)]);
+    expect(placed.watched).toHaveLength(12);
+  });
+
   it('takes the first ones of a season whose count MyAnimeList does not know', () => {
     const airing = entry({ total: 0, watched: 5, status: 'in_progress' });
     expect(ids(placeMalEntry(airing, at(1), seasons(12), TODAY))).toHaveLength(5);
