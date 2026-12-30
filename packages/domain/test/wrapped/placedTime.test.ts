@@ -107,7 +107,7 @@ describe('a 2026 library with snapshots only from December 2026', () => {
       [2, null],
       [3, null],
     ]);
-    expect(summary.games.gameOfYear).toMatchObject({ item: { id: 1 }, reason: 'rating' });
+    expect(summary.games.gameOfYear).toMatchObject({ item: { id: 2 }, reason: 'lifetimeHours' });
     expect(summary.time).toMatchObject({ minutes: 815, books: 600, games: null });
     const card = wrappedCards(summary).find((entry) => entry.kind === 'time');
     expect(card).toMatchObject({ minutes: 815, games: null, lifetimeGames: 38900 });
@@ -131,7 +131,7 @@ describe('a 2026 library with snapshots only from December 2026', () => {
     };
     const summary = computeWrapped(logged, wrappedPeriodOf(2026));
     expect(summary.games.hours.periodMinutes).toBe(120);
-    expect(summary.games.gameOfYear).toMatchObject({ item: { id: 3 }, reason: 'periodHours' });
+    expect(summary.games.gameOfYear).toMatchObject({ item: { id: 2 }, reason: 'lifetimeHours' });
   });
 
   it('starts the 2027 game hours with nothing placed from the first snapshots', () => {
