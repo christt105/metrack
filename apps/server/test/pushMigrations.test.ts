@@ -2,7 +2,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MigrationRunner } from '../src/storage/MigrationRunner.js';
 import { migrations } from '../src/storage/migrations/index.js';
-import { LATEST_SCHEMA_VERSION } from './support/latestSchemaVersion.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
 import { localMiniflare } from './support/localMiniflare.js';
 
@@ -50,7 +49,8 @@ describe('push subscription migration', () => {
       migrations.filter(({ version }) => version <= 41),
     ).run();
     db.exec(SEED);
-    expect(new MigrationRunner(db, migrations).run()).toBe(LATEST_SCHEMA_VERSION);
+    const beforeTopicDrop = migrations.filter(({ version }) => version <= 59);
+    expect(new MigrationRunner(db, beforeTopicDrop).run()).toBe(59);
     await check(async (sql) => db.prepare(sql).all());
     db.exec(
       "INSERT INTO push_subscription (user_id, endpoint, p256dh, auth, created_at) VALUES (7, 'https://p/a', 'k', 'a', 't')",
@@ -82,7 +82,7 @@ describe('push subscription migration', () => {
           .filter(Boolean)
           .map((sql) => db.prepare(sql)),
       );
-      await applyD1Migrations(db, { after: 27 });
+      await applyD1Migrations(db, { after: 27, through: 45 });
       await check(async (sql) => (await db.prepare(sql).all()).results);
     });
   });
