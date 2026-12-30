@@ -58,6 +58,7 @@ import { activityRetentionMigration } from './0056-activity-retention.js';
 import { episodeWatchStateMigration } from './0057-episode-watch-state.js';
 import { commentsMigration } from './0058-comments.js';
 import { communityPushMigration } from './0059-community-push.js';
+import { dropNtfyTopicMigration } from './0060-drop-ntfy-topic.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -119,4 +120,5 @@ export const migrations: readonly Migration[] = [
   episodeWatchStateMigration,
   commentsMigration,
   communityPushMigration,
+  dropNtfyTopicMigration,
 ];

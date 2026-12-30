@@ -14,6 +14,7 @@ export const MIGRATION_CONTRACTS: Readonly<Record<string, string>> = {
     'empties the public page cache, which is rebuilt on demand',
   'd1/0027_episode_ordering.sql': 'rebuilds season and its dependants to add episode ordering',
   'd1/0045_community_push.sql': 'removes the giscus settings columns no code reads',
+  'd1/0046_drop_ntfy_topic.sql': 'removes the ntfy topic column no code reads',
   'ts/0009-catalog-entries.ts':
     'rebuilds the catalog tables when splitting entries from the shared catalog',
   'ts/0011-data-owners.ts': 'rebuilds the data tables to add owners',
@@ -22,4 +23,5 @@ export const MIGRATION_CONTRACTS: Readonly<Record<string, string>> = {
   'ts/0030-drop-publish-settings.ts': 'removes the unused publish settings columns',
   'ts/0041-episode-ordering.ts': 'rebuilds season and its dependants to add episode ordering',
   'ts/0059-community-push.ts': 'removes the giscus settings columns no code reads',
+  'ts/0060-drop-ntfy-topic.ts': 'removes the ntfy topic column no code reads',
 };
