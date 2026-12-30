@@ -169,6 +169,7 @@ export const wrappedEs: typeof wrappedEn = {
       kicker: 'Juego del año',
       periodHours: (minutes) => `${f.hours(minutes)} este año.`,
       rating: 'El mejor valorado de los que jugaste.',
+      finishedRating: 'El mejor valorado de los que terminaste.',
       lifetimeHours: (minutes) => `${f.hours(minutes)} en total, no solo este año.`,
     },
     gamesPlayed: {

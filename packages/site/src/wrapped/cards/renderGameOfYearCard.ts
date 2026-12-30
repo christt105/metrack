@@ -10,8 +10,8 @@ export function renderGameOfYearCard(card: WrappedGameOfYearCard, context: Wrapp
   const t = context.t.card.gameOfYear;
   const { game } = card;
   const line =
-    game.reason === 'rating'
-      ? t.rating
+    game.reason === 'rating' || game.reason === 'finishedRating'
+      ? t[game.reason]
       : game.minutes === null
         ? null
         : game.reason === 'periodHours'
