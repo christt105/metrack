@@ -208,14 +208,14 @@ watch(
       :watched="watchedEpisodes"
     >
       <template #before-title>
-        <RouterLink v-if="seasonOf" :to="`/series/${seasonOf.seriesId}`" class="back">
+        <RouterLink v-if="seasonOf" :to="`/series/${seasonOf.seriesId}`" class="back tap">
           <AppIcon name="back" :size="18" />
           {{ parent?.title ?? `${messages.detail.seasonOf} #${seasonOf.seriesId}` }}
         </RouterLink>
         <RouterLink
           v-else-if="game?.parent"
           :to="`/games/${game.parent.id}`"
-          class="back"
+          class="back tap"
           data-test="game-base-link"
         >
           <AppIcon name="back" :size="18" />
@@ -247,7 +247,7 @@ watch(
           :href="sourceUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="source-link"
+          class="source-link tap"
         >
           {{ sourceLabel }}
         </a>

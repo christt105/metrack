@@ -87,7 +87,7 @@ function dayLabel(date: string): string {
             today: day.date === today,
             busy: byDate.has(day.date),
           }"
-          :aria-pressed="day.date === selected"
+          :aria-selected="day.date === selected"
           :aria-label="dayLabel(day.date)"
           @click="selected = day.date"
         >
@@ -196,14 +196,13 @@ function dayLabel(date: string): string {
   transform: none;
 }
 
-.day[aria-pressed='true'] {
+.day[aria-selected='true'] {
   background: var(--surface-low);
   box-shadow: inset 0 0 0 2px var(--primary);
 }
 
 .out .num {
   color: var(--muted);
-  opacity: 0.6;
 }
 
 .num {

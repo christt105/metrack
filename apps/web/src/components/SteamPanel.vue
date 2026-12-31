@@ -49,7 +49,7 @@ async function save(): Promise<void> {
       <span v-if="saved" class="muted">{{ messages.common.saved }}</span>
     </form>
     <p v-if="props.steamId && canImport">
-      <RouterLink :to="{ name: 'steam' }" data-test="steam-import-link">
+      <RouterLink :to="{ name: 'steam' }" class="tap" data-test="steam-import-link">
         {{ messages.steam.importLink }}
       </RouterLink>
     </p>

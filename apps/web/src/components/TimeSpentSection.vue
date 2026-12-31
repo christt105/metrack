@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { preferredScrollBehavior } from '../logic/preferredScrollBehavior';
 import { computed, onMounted, ref, watch } from 'vue';
 import type { TimeEntriesResponse } from '@metrack/domain';
 import type { TimeEntryCollection } from '../api/areas/TimeEntryCollection';
@@ -79,7 +80,7 @@ async function remove(entryId: number): Promise<void> {
 }
 
 function reveal(openForm: boolean): void {
-  root.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  root.value?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
   if (openForm && (!response.value || canAdd.value)) adding.value = true;
 }
 

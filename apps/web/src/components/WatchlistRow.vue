@@ -45,7 +45,7 @@ async function unfollow(): Promise<void> {
       <span v-else class="placeholder">{{ entry.title.slice(0, 1) }}</span>
     </RouterLink>
     <div class="body">
-      <RouterLink :to="to" class="title">{{ entry.title }}</RouterLink>
+      <RouterLink :to="to" class="title tap">{{ entry.title }}</RouterLink>
       <span class="muted">
         {{ messages.typeLabels[entry.type] }} ·
         {{

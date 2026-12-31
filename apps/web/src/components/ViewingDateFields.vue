@@ -34,7 +34,7 @@ watch(
         <label :for="endId">{{ messages.rewatches.seenOn[medium] }}</label>
         <DatePicker :id="endId" v-model="end" :max="max" :required="required" />
       </div>
-      <label class="toggle">
+      <label class="toggle tap">
         <input v-model="different" type="checkbox" />
         <span>{{ messages.rewatches.differentStart }}</span>
       </label>

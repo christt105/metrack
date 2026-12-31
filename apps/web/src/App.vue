@@ -47,7 +47,7 @@ async function signOut(): Promise<void> {
   <header v-if="!bare" class="nav" :class="{ focused }">
     <div class="nav__wrap">
       <div class="brand-group">
-        <RouterLink to="/" class="brand" :aria-label="messages.appName">
+        <RouterLink to="/" class="brand tap" :aria-label="messages.appName">
           <span class="mark" aria-hidden="true"></span>
           <span class="brand__word">{{ messages.appName }}</span>
         </RouterLink>
@@ -104,9 +104,11 @@ async function signOut(): Promise<void> {
     <RouterView />
   </main>
   <footer v-if="!bare" class="foot" :class="{ focused }">
-    <RouterLink v-if="signedIn" to="/wrapped">{{ messages.wrapped.menuLink }}</RouterLink>
-    <RouterLink to="/help">{{ messages.help.link }}</RouterLink>
-    <a href="/privacy">{{ messages.account.privacy }}</a>
+    <RouterLink v-if="signedIn" to="/wrapped" class="tap">{{
+      messages.wrapped.menuLink
+    }}</RouterLink>
+    <RouterLink to="/help" class="tap">{{ messages.help.link }}</RouterLink>
+    <a href="/privacy" class="tap">{{ messages.account.privacy }}</a>
   </footer>
   <nav
     v-if="signedIn && !bare"
