@@ -22,7 +22,7 @@ function byPlaytime(a: WrappedGameActivity, b: WrappedGameActivity): number {
   );
 }
 
-function gameOfYear(
+function bestGame(
   played: readonly WrappedGameActivity[],
   covered: boolean,
 ): WrappedGameOfYear | null {
@@ -45,6 +45,25 @@ function gameOfYear(
   return longest !== undefined && lifetime(longest) > 0
     ? { item: longest.item, reason: 'lifetimeHours', minutes: longest.game.timeSpentMinutes }
     : null;
+}
+
+function gameOfYear(
+  facts: WrappedFacts,
+  period: WrappedPeriod,
+  played: readonly WrappedGameActivity[],
+  covered: boolean,
+): WrappedGameOfYear | null {
+  const finished = new Set(
+    finishedIn(facts.games, period)
+      .filter((pass) => pass.source.status !== 'dropped')
+      .map((pass) => pass.source.id),
+  );
+  const best = bestGame(
+    played.filter((activity) => finished.has(activity.game.id)),
+    covered,
+  );
+  if (best === null) return bestGame(played, covered);
+  return best.reason === 'rating' ? { ...best, reason: 'finishedRating' } : best;
 }
 
 /** The game cards of a period from the games played in it. `covered` tells whether their period playtime is known (see `WrappedGameHours`). */
@@ -85,7 +104,7 @@ export function gameCards(
       lifetimeMinutes:
         known.length === 0 ? null : known.reduce((sum, activity) => sum + lifetime(activity), 0),
     },
-    gameOfYear: gameOfYear(played, covered),
+    gameOfYear: gameOfYear(facts, period, played, covered),
     genres: topCounts(
       played.map((activity) => activity.game.genres),
       WRAPPED_LIMITS.topEntries,

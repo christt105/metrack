@@ -147,6 +147,7 @@ export const wrappedEn = {
       kicker: 'Game of the year',
       periodHours: (minutes: number) => `${f.hours(minutes)} this year.`,
       rating: 'The best rated of the games played.',
+      finishedRating: 'The best rated of the games finished.',
       lifetimeHours: (minutes: number) => `${f.hours(minutes)} in total, not just this year.`,
     },
     gamesPlayed: {

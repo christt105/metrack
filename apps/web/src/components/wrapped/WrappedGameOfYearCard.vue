@@ -24,7 +24,9 @@ const game = computed(() => props.card.game);
     <p v-else-if="game.reason === 'lifetimeHours' && game.minutes !== null" class="wc-line">
       {{ t.lifetimeHours(game.minutes) }}
     </p>
-    <p v-else-if="game.reason === 'rating'" class="wc-line">{{ t.rating }}</p>
+    <p v-else-if="game.reason === 'rating' || game.reason === 'finishedRating'" class="wc-line">
+      {{ t[game.reason] }}
+    </p>
     <p v-if="game.item.rating !== null" class="wc-mid">
       <RatingBadge :rating="game.item.rating" :size="28" />
     </p>

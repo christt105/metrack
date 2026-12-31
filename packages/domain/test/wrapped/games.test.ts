@@ -3,6 +3,7 @@ import {
   computeWrapped,
   wrappedPeriodOf,
   type TimeEntry,
+  type Videogame,
   type WrappedPlaytime,
 } from '../../src/index.js';
 import { game, library } from './fixtures.js';
@@ -214,6 +215,83 @@ describe('computeWrapped games', () => {
       { item: expect.objectContaining({ id: 1 }), date: '2026-02-01' },
     ]);
     expect(summary.datedCount).toBe(2);
+  });
+});
+
+describe('the game of the year', () => {
+  const finished = (id: number, finishedAt: string, overrides: Partial<Videogame> = {}) =>
+    game(id, { status: 'completed', finishedAt, ...overrides });
+  const playedOnly = game(1, {
+    rating: 7,
+    timeSpentMinutes: 5000,
+    lastPlayedAt: '2026-12-20T20:00:00Z',
+  });
+  const pick = (videogames: Videogame[], playtime: WrappedPlaytime[] = []) =>
+    computeWrapped(library({ videogames, playtime }), period).games.gameOfYear;
+
+  it('prefers a game finished in the period over one only played with the same rating', () => {
+    expect(pick([playedOnly, finished(2, '2026-03-03', { rating: 7 })])).toEqual({
+      item: expect.objectContaining({ id: 2 }),
+      reason: 'finishedRating',
+      minutes: null,
+    });
+  });
+
+  it('takes the best rated of several finished ones', () => {
+    expect(
+      pick([
+        playedOnly,
+        finished(2, '2026-03-03', { rating: 7 }),
+        finished(3, '2026-07-18', { rating: 6 }),
+      ]),
+    ).toMatchObject({ item: { id: 2 }, reason: 'finishedRating' });
+  });
+
+  it('takes the games played when none finished in the period', () => {
+    expect(pick([playedOnly, finished(2, '2025-03-03', { rating: 7 })])).toMatchObject({
+      item: { id: 1 },
+      reason: 'rating',
+    });
+  });
+
+  it('takes the games played when the finished ones have no rating and no hours', () => {
+    expect(pick([playedOnly, finished(2, '2026-03-03')])).toMatchObject({
+      item: { id: 1 },
+      reason: 'rating',
+    });
+  });
+
+  it('counts a rewatch finished in the period', () => {
+    const replayed = finished(2, '2024-03-03', {
+      rating: 5,
+      rewatches: [{ startedAt: null, finishedAt: '2026-05-01' }],
+    });
+    expect(pick([playedOnly, replayed])).toMatchObject({
+      item: { id: 2 },
+      reason: 'finishedRating',
+    });
+  });
+
+  it('does not count a dropped game as finished', () => {
+    const dropped = finished(2, '2026-03-03', { status: 'dropped', rating: 5 });
+    expect(pick([playedOnly, dropped])).toMatchObject({ item: { id: 1 }, reason: 'rating' });
+  });
+
+  it('applies the period hours to the finished games', () => {
+    const playtime: WrappedPlaytime[] = [1, 2, 3].flatMap((videogameId) => [
+      { videogameId, month: '2025-12', minutes: 0 },
+      { videogameId, month: '2026-12', minutes: videogameId === 1 ? 900 : videogameId * 100 },
+    ]);
+    expect(
+      pick(
+        [
+          playedOnly,
+          finished(2, '2026-03-03', { rating: 7, timeSpentMinutes: 200 }),
+          finished(3, '2026-07-18', { rating: 6, timeSpentMinutes: 300 }),
+        ],
+        playtime,
+      ),
+    ).toEqual({ item: expect.objectContaining({ id: 3 }), reason: 'periodHours', minutes: 300 });
   });
 });
 
