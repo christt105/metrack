@@ -12,6 +12,8 @@ export const NEXT_EPISODE = 'La brújula';
 export const GAME = 'Islas de tinta';
 export const ORDERED_SERIES = 'Caminos del bosque';
 export const ORDERED_REVIEW = 'Una temporada redonda.';
+export const EPISODE_ROWS_USER = 'Filas de episodios';
+export const EPISODE_ROWS_SERIES = 'Mareas del norte';
 
 export function writeUser(project: string, retry: number): string {
   return `Prueba de edición ${project} ${retry + 1}`;

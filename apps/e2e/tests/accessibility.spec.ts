@@ -1,7 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import type { MediaPage, SeriesDetail } from '@metrack/domain';
-import { FOLLOWED_SERIES, GAME, PUBLIC_MOVIE } from '../fixtures.js';
+import {
+  EPISODE_ROWS_SERIES,
+  EPISODE_ROWS_USER,
+  FOLLOWED_SERIES,
+  GAME,
+  PUBLIC_MOVIE,
+} from '../fixtures.js';
 import { expect, signIn, test } from './test.js';
 
 async function expectNoViolations(page: Page, screen: string): Promise<void> {
@@ -52,4 +58,15 @@ test('has no accessibility violations on the main screens', async ({ page }, inf
   await expectNoViolations(page, '/search');
 
   await visit(page, '/settings', 'Ajustes');
+
+  await page.context().clearCookies();
+  await signIn(page, EPISODE_ROWS_USER);
+  await page
+    .getByRole('link', { name: new RegExp(EPISODE_ROWS_SERIES) })
+    .first()
+    .click();
+  await page.getByRole('link', { name: /Temporada 1/ }).click();
+  await expect(page.getByText('Omitido', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Aún no emitido/)).toBeVisible();
+  await expectNoViolations(page, 'skipped and unaired episode rows');
 });
