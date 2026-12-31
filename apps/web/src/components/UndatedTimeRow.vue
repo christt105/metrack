@@ -67,7 +67,9 @@ function save(): void {
           type="button"
           class="small ghost"
           :disabled="busy"
-          :aria-label="messages.timeEntries.editUndated"
+          :aria-label="
+            minutes > 0 ? messages.timeEntries.editUndated : messages.timeEntries.setUndated
+          "
           data-test="time-undated-edit"
           @click="open"
         >

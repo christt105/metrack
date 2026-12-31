@@ -100,7 +100,7 @@ async function save(): Promise<void> {
         <input v-model="handle" type="text" name="handle" maxlength="30" autocomplete="off" />
         <span class="muted hint">{{ messages.publicPage.handleHint }}</span>
       </label>
-      <label class="check">
+      <label class="check tap">
         <input v-model="enabled" type="checkbox" name="enabled" />
         <span>{{ messages.publicPage.enabled }}</span>
       </label>
@@ -146,9 +146,11 @@ async function save(): Promise<void> {
     <p v-if="known" class="notice error" role="alert">{{ known }}</p>
     <ErrorNotice v-else :error="error" />
     <p v-if="page.enabled && base">
-      <a :href="base" target="_blank" rel="noopener">{{ messages.publicPage.open }}</a>
+      <a class="tap" :href="base" target="_blank" rel="noopener">{{ messages.publicPage.open }}</a>
       ·
-      <a :href="`${base}feed.xml`" target="_blank" rel="noopener">{{ messages.publicPage.feed }}</a>
+      <a class="tap" :href="`${base}feed.xml`" target="_blank" rel="noopener">{{
+        messages.publicPage.feed
+      }}</a>
     </p>
   </div>
 </template>

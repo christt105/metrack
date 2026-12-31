@@ -275,4 +275,9 @@ ul {
     justify-content: center;
   }
 }
+
+.note a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 </style>

@@ -104,8 +104,8 @@ function updateSort(sort: LibraryFilterState['sort']): void {
   gap: var(--s-2);
   overflow-x: auto;
   scrollbar-width: none;
-  margin: 0 calc(var(--gut) * -1);
-  padding: 2px var(--gut);
+  margin: -2px calc(var(--gut) * -1);
+  padding: 4px var(--gut);
 }
 
 .types::-webkit-scrollbar {
@@ -147,8 +147,8 @@ label {
 
 @media (min-width: 760px) {
   .types {
-    margin: 0;
-    padding: 2px 0;
+    margin: -2px 0;
+    padding: 4px 0;
     flex-wrap: wrap;
   }
 

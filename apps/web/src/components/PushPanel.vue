@@ -164,7 +164,7 @@ const test = () =>
       </template>
       <template v-if="configured">
         <div v-for="{ key, test: testId } in ALERTS" :key="key" class="alert">
-          <label class="check">
+          <label class="check tap">
             <input
               type="checkbox"
               :name="key"

@@ -11,6 +11,8 @@ import { NO_SETTINGS } from '../server/src/users/NO_SETTINGS.js';
 import { OWNER_ID } from '../server/src/users/OWNER_ID.js';
 import {
   EDIT_MOVIE,
+  EPISODE_ROWS_SERIES,
+  EPISODE_ROWS_USER,
   FOLLOWED_SERIES,
   FRIEND_SERIES,
   GAME,
@@ -135,6 +137,37 @@ export async function seedLibrary(
       undefined,
       now,
     );
+  });
+
+  const rowsUser = await users.create({ name: EPISODE_ROWS_USER, email: null });
+  await scope.run(rowsUser.id, async () => {
+    const show = await series.create({ ...emptySeries(), title: EPISODE_ROWS_SERIES });
+    const season = await seasons.create({
+      ...emptySeason(),
+      seriesId: show.id,
+      status: 'in_progress',
+      startedAt: '2024-05-04',
+      episodeCount: 4,
+      watchedCount: 1,
+      skippedCount: 1,
+    });
+    await seasonEpisodes.put({
+      seasonId: season.id,
+      source: 'jellyfin',
+      fetchedAt: now,
+      complete: true,
+      episodes: ['El puerto', 'La niebla', 'El ancla', 'La marea'].map((title, index) => ({
+        number: index + 1,
+        title,
+        airDate: index === 3 ? '2099-05-04' : '2024-05-04',
+        runtime: 40,
+        tmdbId: null,
+        overview: null,
+        stillPath: null,
+      })),
+    });
+    const viewing = { startedAt: '2024-05-04', finishedAt: '2024-05-04' };
+    await episodeWatches.replace(rowsUser.id, show.id, { s1e1: [viewing] }, [], ['s1e2'], now);
   });
 
   for (const project of projects) {

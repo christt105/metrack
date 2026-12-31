@@ -358,7 +358,7 @@ watch(() => [props.collection, props.id], load, { immediate: true });
               </RouterLink>
             </FieldRow>
             <div v-if="section === 'tracking' && tracked" class="wide pending">
-              <label class="check" :for="fieldId('pendingReview')">
+              <label class="check tap" :for="fieldId('pendingReview')">
                 <input :id="fieldId('pendingReview')" v-model="pendingReview" type="checkbox" />
                 {{ messages.edit.pendingLabel }}
               </label>

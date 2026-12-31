@@ -248,7 +248,6 @@ export const en = {
     watchedTimes: (times: number) => `Watched ${times} times`,
     markWatched: (title: string) => `Mark ${title} as watched`,
     unmarkWatched: (title: string) => `Mark ${title} as not watched`,
-    details: (title: string) => `Details of ${title}`,
     watchedToday: 'Watched today',
     markUpTo: 'Mark up to here',
     skip: 'Skip',
@@ -956,6 +955,7 @@ export const en = {
     undatedLabel: 'Time with no date (1.5, 1:30 or 1h 30m, empty clears it)',
     undatedInvalid: 'Type the time as 1.5, 1:30 or 1h 30m, or leave it empty.',
     editUndated: 'Edit the time with no date',
+    setUndated: 'Set the time with no date',
     steamHint:
       'Steam keeps this time. Adding time on a day places hours from it, so the days cannot add up to more than it.',
     saved: 'Time saved',

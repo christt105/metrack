@@ -84,13 +84,7 @@ const skippable = computed(() => !props.episode.skipped && !hasDatedViewing(prop
         decoding="async"
         @error="stillFailed = true"
       />
-      <button
-        type="button"
-        class="text"
-        :aria-expanded="open"
-        :aria-label="messages.episodes.details(name)"
-        @click="open = !open"
-      >
+      <button type="button" class="text" :aria-expanded="open" @click="open = !open">
         <span class="name">
           <span class="number">{{ episode.number }}</span>
           <span class="title">{{ name }}</span>
@@ -174,12 +168,14 @@ const skippable = computed(() => !props.episode.skipped && !hasDatedViewing(prop
   gap: var(--s-3);
 }
 
-.unaired .line {
+.unaired .still,
+.skipped .still {
   opacity: 0.5;
 }
 
-.skipped .line {
-  opacity: 0.55;
+.unaired .text,
+.skipped .text {
+  color: var(--muted);
 }
 
 .skipped .title {

@@ -17,20 +17,25 @@ const KOFI = 'https://ko-fi.com/christt105';
       <dd data-test="about-version">{{ version ?? '' }}</dd>
       <dt class="muted">{{ messages.about.source }}</dt>
       <dd>
-        <a :href="REPOSITORY" target="_blank" rel="noopener noreferrer">{{
+        <a class="tap" :href="REPOSITORY" target="_blank" rel="noopener noreferrer">{{
           messages.about.sourceLink
         }}</a>
       </dd>
       <dt class="muted">{{ messages.about.support }}</dt>
       <dd>
-        <a :href="KOFI" target="_blank" rel="noopener noreferrer" data-test="about-support">{{
-          messages.about.supportLink
-        }}</a>
+        <a
+          class="tap"
+          :href="KOFI"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="about-support"
+          >{{ messages.about.supportLink }}</a
+        >
       </dd>
     </dl>
     <h3>{{ messages.about.dataTitle }}</h3>
     <p class="tmdb">
-      <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
+      <a class="tap" href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
         <img :src="tmdbLogo" :alt="messages.about.tmdbLogo" height="10" data-test="tmdb-logo" />
       </a>
     </p>
@@ -90,5 +95,10 @@ dd {
 
 .tmdb img {
   display: block;
+}
+
+p:not(.tmdb) a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 </style>

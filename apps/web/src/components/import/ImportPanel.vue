@@ -10,12 +10,12 @@ const messages = useMessages();
     <h2>{{ messages.imports.title }}</h2>
     <p class="muted">{{ messages.imports.hint }}</p>
     <p v-if="available">
-      <RouterLink :to="{ name: 'cornpop-import' }" data-test="cornpop-import-link">
+      <RouterLink :to="{ name: 'cornpop-import' }" class="tap" data-test="cornpop-import-link">
         {{ messages.imports.cornPop.link }}
       </RouterLink>
     </p>
     <p v-if="available">
-      <RouterLink :to="{ name: 'mal-import' }" data-test="mal-import-link">
+      <RouterLink :to="{ name: 'mal-import' }" class="tap" data-test="mal-import-link">
         {{ messages.imports.mal.link }}
       </RouterLink>
     </p>

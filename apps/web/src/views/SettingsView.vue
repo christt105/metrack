@@ -100,7 +100,9 @@ const groups = computed(() =>
   <section>
     <h1>{{ messages.settings.title }}</h1>
     <p>
-      <RouterLink :to="{ name: 'help' }" data-test="help-link">{{ messages.help.link }}</RouterLink>
+      <RouterLink :to="{ name: 'help' }" class="tap" data-test="help-link">{{
+        messages.help.link
+      }}</RouterLink>
     </p>
     <div class="settings">
       <nav class="index" :aria-label="messages.settings.sections">
@@ -276,7 +278,7 @@ const groups = computed(() =>
 }
 
 .group {
-  scroll-margin-top: calc(var(--nav) + var(--s-4));
+  scroll-margin-top: var(--s-4);
   margin-bottom: var(--s-7);
 }
 

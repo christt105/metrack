@@ -273,7 +273,6 @@ export const es: Messages = {
     watchedTimes: (times: number) => `Visto ${plural(times, 'vez', 'veces')}`,
     markWatched: (title: string) => `Marcar ${title} como visto`,
     unmarkWatched: (title: string) => `Marcar ${title} como no visto`,
-    details: (title: string) => `Detalles de ${title}`,
     watchedToday: 'Visto hoy',
     markUpTo: 'Marcar hasta aquí',
     skip: 'Omitir',
@@ -963,6 +962,7 @@ export const es: Messages = {
     undatedLabel: 'Tiempo sin fecha (1,5, 1:30 o 1h 30m, vacío lo quita)',
     undatedInvalid: 'Escribe el tiempo como 1,5, 1:30 o 1h 30m, o déjalo vacío.',
     editUndated: 'Editar el tiempo sin fecha',
+    setUndated: 'Fijar el tiempo sin fecha',
     steamHint:
       'Lo lleva Steam. Al añadir tiempo en un día se reparten horas de aquí, así que los días no pueden sumar más.',
     saved: 'Tiempo guardado',
