@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { SEARCH_SCOPES, canAddByHand } from '@metrack/domain';
-import type { SearchResult, SearchScope, StartingStatus } from '@metrack/domain';
+import type { SearchResult, SearchScope } from '@metrack/domain';
 import { ApiRequestError } from '../api/ApiRequestError';
 import { sessionKey } from '../auth/sessionKey';
 import ErrorNotice from '../components/ErrorNotice.vue';
@@ -10,23 +10,26 @@ import ManualAddForm from '../components/ManualAddForm.vue';
 import SearchResultCard from '../components/SearchResultCard.vue';
 import { useApi } from '../composables/useApi';
 import { useMessages } from '../composables/useMessages';
+import { useTitleAdder } from '../composables/useTitleAdder';
 import { todayIso } from '../logic/todayIso';
 
 const MIN_LIVE_LENGTH = 3;
 const LIVE_DELAY_MS = 400;
 
+const props = defineProps<{
+  initial?: { q: string; scope: SearchScope; year: number | null };
+  notice?: string;
+}>();
 const messages = useMessages();
 const api = useApi();
-const scope = ref<SearchScope>('all');
-const q = ref('');
-const year = ref('');
+const scope = ref<SearchScope>(props.initial?.scope ?? 'all');
+const q = ref(props.initial?.q ?? '');
+const year = ref(props.initial?.year ? String(props.initial.year) : '');
 const results = ref<SearchResult[] | null>(null);
 const searching = ref(false);
-const busy = ref<ReadonlySet<string>>(new Set());
-const added = ref<ReadonlySet<string>>(new Set());
-const completing = ref<SearchResult | null>(null);
 const error = ref<unknown>(null);
 const input = ref<HTMLInputElement | null>(null);
+const { busy, added, completing, keyOf, choose, onFinishDate } = useTitleAdder(error);
 
 let pending: AbortController | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,10 +48,6 @@ const nothingFound = computed(
 const manualCollection = computed(() =>
   scope.value === 'videogame' ? 'games' : scope.value === 'book' ? 'books' : null,
 );
-
-function keyOf(result: SearchResult): string {
-  return `${result.provider}-${result.externalId}`;
-}
 
 function isAbort(cause: unknown): boolean {
   return cause instanceof DOMException && cause.name === 'AbortError';
@@ -91,53 +90,6 @@ function searchSoon(): void {
   timer = setTimeout(() => void search(), LIVE_DELAY_MS);
 }
 
-function mark(set: ReadonlySet<string>, key: string, on: boolean): ReadonlySet<string> {
-  const next = new Set(set);
-  if (on) next.add(key);
-  else next.delete(key);
-  return next;
-}
-
-function choose(result: SearchResult, status: StartingStatus): void {
-  if (status === 'completed') completing.value = result;
-  else void add(result, status);
-}
-
-function onFinishDate(finishedAt: string | null): void {
-  const result = completing.value;
-  completing.value = null;
-  if (result) void add(result, 'completed', finishedAt);
-}
-
-async function add(
-  result: SearchResult,
-  status: StartingStatus,
-  finishedAt: string | null = null,
-): Promise<void> {
-  const key = keyOf(result);
-  busy.value = mark(busy.value, key, true);
-  error.value = null;
-  try {
-    const ref = await api.library.addTitle({
-      type: result.type,
-      externalId: result.externalId,
-      status,
-      ...(status === 'in_progress' ? { startedAt: todayIso() } : {}),
-      ...(status === 'completed' ? { finishedAt } : {}),
-    });
-    result.existingId = ref.id;
-    added.value = mark(added.value, key, true);
-  } catch (cause) {
-    if (cause instanceof ApiRequestError && cause.code === 'already_added') {
-      const existing = (cause.details as { existingId?: number } | undefined)?.existingId;
-      if (existing !== undefined) result.existingId = existing;
-    }
-    error.value = cause;
-  } finally {
-    busy.value = mark(busy.value, key, false);
-  }
-}
-
 function focusOnSlash(event: KeyboardEvent): void {
   const target = event.target as HTMLElement | null;
   const typing =
@@ -153,7 +105,10 @@ watch(scope, () => {
   results.value = null;
   if (q.value.trim()) searchSoon();
 });
-onMounted(() => window.addEventListener('keydown', focusOnSlash));
+onMounted(() => {
+  window.addEventListener('keydown', focusOnSlash);
+  if (q.value.trim()) void search();
+});
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', focusOnSlash);
   clearTimeout(timer);
@@ -164,6 +119,7 @@ onBeforeUnmount(() => {
 <template>
   <section>
     <h1>{{ messages.search.title }}</h1>
+    <p v-if="notice" class="notice" role="status" data-test="search-notice">{{ notice }}</p>
     <form class="form" role="search" @submit.prevent="search">
       <div class="types" role="group" :aria-label="messages.list.type">
         <button

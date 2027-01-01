@@ -639,6 +639,16 @@ export const es: Messages = {
       books: 'Lectura eliminada',
     } satisfies PerViewingMedium<string>,
   },
+  share: {
+    title: 'Compartido con metrack',
+    resolving: 'Buscando el enlace...',
+    searchOther: '¿No es este? Buscar otro título',
+    byName: 'Este enlace no indica qué título es, así que lo buscamos por su nombre.',
+    unrecognized: 'No reconozco ese enlace. Busca el título por su nombre.',
+    notFound: 'No encontramos el título de ese enlace. Búscalo por su nombre.',
+    notConfigured: 'Este servidor no puede leer ese enlace. Busca el título por su nombre.',
+    failed: 'No se pudo consultar el enlace. Busca el título por su nombre.',
+  },
   search: {
     title: 'Buscar un título',
     placeholder: 'Título',
@@ -1289,6 +1299,14 @@ export const es: Messages = {
           'Abre «Añadir título» en el menú y busca una película, serie, juego o libro.',
           'Elige el resultado correcto para añadirlo a tu biblioteca.',
           'Ábrelo desde la biblioteca para cambiar su estado y darle una nota o una reseña.',
+        ],
+      },
+      {
+        id: 'share',
+        title: 'Compartir un enlace',
+        steps: [
+          'Comparte un enlace de TMDB, IMDb, Steam, Letterboxd, IGDB u Open Library con metrack para añadirlo.',
+          'Necesitas metrack instalada en el móvil. Si no aparece al compartir, desinstálala y vuelve a instalarla.',
         ],
       },
       {
