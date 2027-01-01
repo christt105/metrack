@@ -19,6 +19,7 @@ const LIST_QUERIES: Readonly<Record<string, string>> = {
   '/api/import/search': '?kind=movie&title=Anything',
   '/api/avatar-candidates': '?type=movie&id=1',
   '/api/search': '?type=movie&q=U1%20secret',
+  '/api/resolve-link': '?url=https%3A%2F%2Fwww.themoviedb.org%2Fmovie%2F603',
 };
 
 let api: TestApi;

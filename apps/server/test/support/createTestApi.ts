@@ -58,6 +58,8 @@ import { TitleProviders } from '../../src/titles/TitleProviders.js';
 import { TmdbMultiSearch } from '../../src/titles/TmdbMultiSearch.js';
 import { TmdbMovieProvider } from '../../src/titles/TmdbMovieProvider.js';
 import { TmdbSeriesProvider } from '../../src/titles/TmdbSeriesProvider.js';
+import { LinkResolver } from '../../src/titles/LinkResolver.js';
+import { IgdbClient } from '../../src/providers/igdb/IgdbClient.js';
 import { ApiTokenService } from '../../src/auth/ApiTokenService.js';
 import { AccountDeletionService } from '../../src/account/AccountDeletionService.js';
 import { AccountExporter } from '../../src/account/AccountExporter.js';
@@ -193,6 +195,16 @@ export async function createTestApi(
     scope,
     steamLibrary: new SqliteSteamLibraryRepository(db),
     titleProviders,
+    linkResolver: new LinkResolver({
+      movies,
+      series,
+      videogames,
+      books,
+      tmdb,
+      igdb: new IgdbClient(fetchFn, { clientId: 'id', clientSecret: 'secret' }),
+      openLibrary: new OpenLibraryClient(fetchFn, 'es'),
+      now: () => NOW,
+    }),
     imageProviders,
     fetchFn,
     now: () => clock.now,

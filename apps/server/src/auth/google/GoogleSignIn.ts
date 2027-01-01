@@ -5,6 +5,8 @@ import type { InviteRepository } from '../../storage/repositories/InviteReposito
 import type { UserRepository } from '../../storage/repositories/UserRepository.js';
 import { hashSecret } from '../hashSecret.js';
 import { decodeJwtPayload } from './decodeJwtPayload.js';
+import { decodeReturnPath } from './decodeReturnPath.js';
+import { encodeReturnPath } from './encodeReturnPath.js';
 import { GOOGLE_FLOW_TTL_SECONDS } from './googleFlowCookie.js';
 import type { GoogleCallbackQuery } from './GoogleCallbackQuery.js';
 import type { GoogleFlowStart } from './GoogleFlowStart.js';
@@ -32,11 +34,12 @@ export class GoogleSignIn {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async begin(redirectUri: string, inviteCode?: string): Promise<GoogleFlowStart> {
+  async begin(redirectUri: string, inviteCode?: string, next?: string): Promise<GoogleFlowStart> {
     const state = randomUrlToken();
     const nonce = randomUrlToken();
     const verifier = randomUrlToken(48);
     const expiresAt = this.now().getTime() + GOOGLE_FLOW_TTL_SECONDS * 1000;
+    const returnPath = encodeReturnPath(next);
     const query = new URLSearchParams({
       client_id: this.config.clientId,
       redirect_uri: redirectUri,
@@ -50,7 +53,14 @@ export class GoogleSignIn {
     });
     return {
       location: `${AUTHORIZE_URL}?${query.toString()}`,
-      flow: [state, nonce, verifier, expiresAt, validInviteCode(inviteCode)].join('.'),
+      flow: [
+        state,
+        nonce,
+        verifier,
+        expiresAt,
+        validInviteCode(inviteCode),
+        ...(returnPath ? [returnPath] : []),
+      ].join('.'),
     };
   }
 
@@ -59,7 +69,7 @@ export class GoogleSignIn {
     query: GoogleCallbackQuery,
     flow: string | undefined,
   ): Promise<GoogleSignInOutcome> {
-    const [state, nonce, verifier, expiresAt, inviteCode] = flow?.split('.') ?? [];
+    const [state, nonce, verifier, expiresAt, inviteCode, next] = flow?.split('.') ?? [];
     if (!state || !nonce || !verifier || Number(expiresAt) <= this.now().getTime()) {
       return failed('the sign-in flow cookie is missing or expired');
     }
@@ -72,7 +82,9 @@ export class GoogleSignIn {
     if (!claims) return failed('the id token is not readable');
     const problem = this.claimsProblem(claims, nonce);
     if (problem) return failed(problem);
-    return this.match(String(claims.sub), claims, inviteCode || undefined);
+    const outcome = await this.match(String(claims.sub), claims, inviteCode || undefined);
+    const path = decodeReturnPath(next);
+    return outcome.kind === 'signed-in' && path ? { ...outcome, next: path } : outcome;
   }
 
   private async exchange(

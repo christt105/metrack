@@ -3,6 +3,8 @@ import {
   FAKE_ARC_TITLES,
   FAKE_EPISODE_GROUP_ID,
   FAKE_EPISODE_GROUP_NAME,
+  FAKE_MOVIE_TITLE,
+  FAKE_MOVIE_TMDB_ID,
   FAKE_SERIES_TMDB_ID,
 } from './fakeTmdbFixtures.js';
 
@@ -18,6 +20,9 @@ function episodes(season: number, from: number, to: number, airDate: string) {
 }
 
 function body(path: string): object | undefined {
+  if (path === `${TMDB_PREFIX}/movie/${FAKE_MOVIE_TMDB_ID}`) {
+    return { id: FAKE_MOVIE_TMDB_ID, title: FAKE_MOVIE_TITLE, release_date: '2020-01-01' };
+  }
   if (path === `${TMDB_PREFIX}/tv/${FAKE_SERIES_TMDB_ID}`) {
     return {
       id: FAKE_SERIES_TMDB_ID,
@@ -66,7 +71,7 @@ function body(path: string): object | undefined {
   return undefined;
 }
 
-/** A TMDB that knows one series with an episode group and answers everything else with 404, for the fake provider mode. */
+/** A TMDB that knows one movie and one series with an episode group and answers everything else with 404, for the fake provider mode. */
 export const fakeTmdbFetch: FetchFn = (input) => {
   const url = new URL(input instanceof Request ? input.url : input.toString());
   const found = body(url.pathname);

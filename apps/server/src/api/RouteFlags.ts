@@ -6,6 +6,8 @@ export interface RouteFlags {
   ownerOnly?: boolean;
   /** Needs the browser session: personal API tokens are refused (settings, managing tokens). */
   sessionOnly?: boolean;
+  /** A `read` token may not call it, even though it only reads. */
+  writeToken?: boolean;
   /** Adds items by hand: owner and trusted users only (`canAddByHand`). */
   trustedOnly?: boolean;
   /** Part of the home connector API: only API tokens reach it, and a `connector` token reaches nothing else. */

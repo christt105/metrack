@@ -1,15 +1,16 @@
 import type { EntityRef, SearchResult } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
 import { emptyMovie } from '../media/emptyEntities.js';
+import { FAKE_MOVIE_TITLE, FAKE_MOVIE_TMDB_ID } from './fakeTmdbFixtures.js';
 import type { MovieRepository } from '../storage/repositories/MovieRepository.js';
 import type { TitleProvider } from '../titles/TitleProvider.js';
 
 const MOVIE = {
   ...emptyMovie(),
-  title: 'El faro de papel',
+  title: FAKE_MOVIE_TITLE,
   overview: 'Una guardafaros investiga una señal en la costa.',
   releaseDate: '2020-01-01',
-  tmdbId: 123456789,
+  tmdbId: FAKE_MOVIE_TMDB_ID,
 };
 
 export class FakeMovieProvider implements TitleProvider {
