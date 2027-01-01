@@ -29,6 +29,8 @@ function series(over: Partial<Series> = {}): Series {
     jellyfinId: 'js',
     title: 'Show',
     originalTitle: null,
+    originalLanguage: null,
+    animeOverride: null,
     firstAirDate: null,
     overview: null,
     genres: [],

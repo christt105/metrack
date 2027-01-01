@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { MEDIA_TYPE_OF_COLLECTION, isAnimatedGenres } from '@metrack/domain';
+import { MEDIA_TYPE_OF_COLLECTION, offersFillerSkip } from '@metrack/domain';
 import type {
   Collection,
   Season,
@@ -59,7 +59,7 @@ const followCollection = computed(() =>
 const series = computed(() =>
   props.collection === 'series' ? (detail.value as SeriesDetail | null) : null,
 );
-const animated = computed(() => series.value !== null && isAnimatedGenres(series.value.genres));
+const fillerOffered = computed(() => series.value !== null && offersFillerSkip(series.value));
 const game = computed(() =>
   props.collection === 'games' ? (detail.value as unknown as VideogameDetail | null) : null,
 );
@@ -295,7 +295,7 @@ watch(
 
     <RestartSeries v-if="series" :seasons="series.seasons" @changed="load" />
 
-    <SkipFiller v-if="series && animated" :series-id="series.id" @changed="load" />
+    <SkipFiller v-if="series && fillerOffered" :series-id="series.id" @changed="load" />
 
     <SeasonEpisodes
       v-if="seasonOf"

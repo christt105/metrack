@@ -20,6 +20,7 @@ const FINISHED = {
   rating: 7,
   tags: ['cine'],
   genres: ['Animation'],
+  originalLanguage: 'ja',
   rewatches: [{ startedAt: null, finishedAt: '2026-07-04' }],
 };
 

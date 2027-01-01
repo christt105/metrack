@@ -27,6 +27,7 @@ export const fieldSchemas: Record<Collection, FieldSchema[]> = {
     { key: 'cast', kind: 'list', section: 'metadata' },
     { key: 'overview', kind: 'textarea', section: 'metadata' },
     ...tracking,
+    { key: 'animeOverride', kind: 'anime', section: 'notes' },
     ...housekeeping,
   ],
   series: [
@@ -40,6 +41,7 @@ export const fieldSchemas: Record<Collection, FieldSchema[]> = {
     { key: 'cast', kind: 'list', section: 'metadata' },
     { key: 'overview', kind: 'textarea', section: 'metadata' },
     { key: 'review', kind: 'review', section: 'notes' },
+    { key: 'animeOverride', kind: 'anime', section: 'notes' },
     ...housekeeping,
   ],
   seasons: [

@@ -115,6 +115,32 @@ describe('MediaEditView', () => {
     expect(wrapper.find('#field-pendingReview').exists()).toBe(false);
   });
 
+  it.each([
+    [null, 'yes', true],
+    [null, 'no', false],
+    [true, '', null],
+    [false, 'yes', true],
+  ])('edits the anime answer from %s to "%s"', async (stored, picked, sent) => {
+    const detail = { ...series, animeOverride: stored };
+    const patch = vi.fn().mockResolvedValue(detail);
+    const { wrapper } = await open(
+      { library: { getDetail: vi.fn().mockResolvedValue(detail), patch } },
+      '/series/9/edit',
+      '/series/9',
+    );
+    const select = wrapper.find<HTMLSelectElement>('#field-animeOverride');
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'Automatic',
+      'Anime',
+      'Not anime',
+    ]);
+    expect(select.element.value).toBe(stored === null ? '' : stored ? 'yes' : 'no');
+    await select.setValue(picked);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(patch).toHaveBeenCalledWith('series', 9, { animeOverride: sent }, {});
+  });
+
   it('offers only valid status transitions', async () => {
     const { wrapper } = await open({ library: { getDetail: vi.fn().mockResolvedValue(movie) } });
     const options = wrapper.findAll('#field-status option').map((o) => o.attributes('value'));

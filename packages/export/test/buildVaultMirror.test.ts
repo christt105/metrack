@@ -189,3 +189,16 @@ describe('buildVaultMirror', () => {
     expect(content).toContain('steamgriddb_id: 42');
   });
 });
+
+describe('the anime fields of a note', () => {
+  it('writes the original language and the user answer only when there is one', () => {
+    const known = note(
+      { movies: [movie({ originalLanguage: 'ja', animeOverride: false })] },
+      'Movies/Alpha (2020).md',
+    );
+    expect(known).toContain('original_language: ja\nanime_override: false\n');
+    const unknown = note({ movies: [movie({})] }, 'Movies/Alpha (2020).md');
+    expect(unknown).not.toContain('original_language');
+    expect(unknown).not.toContain('anime_override');
+  });
+});

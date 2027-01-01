@@ -59,6 +59,7 @@ import { episodeWatchStateMigration } from './0057-episode-watch-state.js';
 import { commentsMigration } from './0058-comments.js';
 import { communityPushMigration } from './0059-community-push.js';
 import { dropNtfyTopicMigration } from './0060-drop-ntfy-topic.js';
+import { animeDetectionMigration } from './0061-anime-detection.js';
 
 export const migrations: readonly Migration[] = [
   initialMigration,
@@ -121,4 +122,5 @@ export const migrations: readonly Migration[] = [
   commentsMigration,
   communityPushMigration,
   dropNtfyTopicMigration,
+  animeDetectionMigration,
 ];

@@ -9,6 +9,8 @@ import {
   type Artwork,
   Book,
   episodeKey,
+  isAnime,
+  seasonAnimeSubject,
   Movie,
   Season,
   SeasonEpisodes,
@@ -26,6 +28,8 @@ import { es } from './messages/es.js';
 import type { SiteMessages } from './messages/SiteMessages.js';
 import { seasonTitle } from './seasonTitle.js';
 
+const NOT_ANIMATED = { animeOverride: null, originalLanguage: null };
+
 const NOTHING: Omit<PublicEntry, 'kind' | 'id' | 'title' | 'status'> = {
   slug: null,
   startedAt: null,
@@ -40,6 +44,7 @@ const NOTHING: Omit<PublicEntry, 'kind' | 'id' | 'title' | 'status'> = {
   genres: [],
   tags: [],
   platforms: [],
+  anime: false,
   developer: null,
   authors: [],
   externalUrl: null,
@@ -78,6 +83,7 @@ function movieEntry(movie: Movie): PublicEntry {
     overview: movie.overview,
     genres: movie.genres,
     tags: movie.tags,
+    anime: isAnime(movie),
     externalUrl: movie.tmdbId === null ? null : `https://www.themoviedb.org/movie/${movie.tmdbId}`,
     externalLabel: movie.tmdbId === null ? null : 'TMDB',
   };
@@ -98,6 +104,7 @@ function seriesEntry(series: Series): PublicEntry {
     overview: series.overview,
     genres: series.genres,
     tags: series.tags,
+    anime: isAnime(series),
     externalUrl: series.tmdbId === null ? null : `https://www.themoviedb.org/tv/${series.tmdbId}`,
     externalLabel: series.tmdbId === null ? null : 'TMDB',
   };
@@ -140,6 +147,7 @@ function seasonEntry(
     overview: season.overview,
     genres: series?.genres ?? [],
     tags: season.tags,
+    anime: isAnime(seasonAnimeSubject(season, series)),
     seriesId: season.seriesId,
   };
 }
@@ -170,6 +178,7 @@ function gameEntry(
     overview: game.overview,
     genres: game.genres,
     tags: game.tags,
+    anime: isAnime({ ...NOT_ANIMATED, tags: game.tags, genres: game.genres }),
     platforms: game.platforms,
     developer: game.developer,
     externalUrl:
@@ -192,6 +201,7 @@ function bookEntry(book: Book, entries: readonly TimeEntry[]): PublicEntry {
     overview: book.overview,
     genres: book.genres,
     tags: book.tags,
+    anime: isAnime({ ...NOT_ANIMATED, tags: book.tags, genres: book.genres }),
     authors: book.authors,
   };
 }

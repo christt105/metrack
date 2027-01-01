@@ -89,19 +89,25 @@ Where content versions are kept (on the Worker, and at home in memory) the answe
 
 Editable fields per collection:
 
-- `movies`: `tmdbId`, `jellyfinId`, `title`, `originalTitle`, `releaseDate`, `overview`, `genres`, `cast`, `director`, `follow`, `note`, `slug`, `tags` and the tracking fields.
-- `series`: `tmdbId`, `tvdbId`, `jellyfinId`, `title`, `originalTitle`, `firstAirDate`, `overview`, `genres`, `cast`, `follow`, `note`, `review`, `slug`, `tags`.
+- `movies`: `tmdbId`, `jellyfinId`, `title`, `originalTitle`, `releaseDate`, `overview`, `genres`, `cast`, `director`, `follow`, `note`, `slug`, `tags`, `animeOverride` and the tracking fields.
+- `series`: `tmdbId`, `tvdbId`, `jellyfinId`, `title`, `originalTitle`, `firstAirDate`, `overview`, `genres`, `cast`, `follow`, `note`, `review`, `slug`, `tags`, `animeOverride`.
 - `seasons`: `number`, `tmdbSeasonNumber`, `jellyfinId`, `title`, `overview`, `firstAirDate`, `episodeCount`, `slug`, `tags` and the tracking fields.
 - `games`: `igdbId`, `steamAppId`, `steamGridDbId`, `title`, `releaseDate`, `overview`, `genres`, `developer`, `platforms`, `note`, `timeSpentMinutes`, `slug`, `tags` and the tracking fields.
 - `books`: `openLibraryId`, `isbn`, `title`, `authors`, `publisher`, `pageCount`, `releaseDate`, `overview`, `genres`, `note`, `timeSpentMinutes`, `slug`, `tags` and the tracking fields.
 
 The tracking fields are `status`, `startedAt`, `finishedAt`, `rating`, `review`, `rewatches` and `pendingReview`. `pendingReview` is set by the Jellyfin sync on every viewing it records and cleared by patching it to `false` (a patch that sets it to `true` on a title that was not pending schedules a review reminder two hours later, one that sets it to `false` drops it; see [release-alerts.md](release-alerts.md#titles-pending-review)); while it is set, the exported page carries `pending_review: true` and the site feeds leave it out.
 
+### Anime
+
+Movies and series carry `originalLanguage` (read only: TMDB's `original_language`, an ISO 639-1 code, `xx` when there is none, `null` before it is known; stored when the title is added, by a metadata refresh and by the [title details backfill](worker.md#title-details-backfill)) and `animeOverride`, the user's own answer: `true`, `false` or `null` for automatic (the default). It belongs to the personal entry, and seasons have none.
+
+Whether a title counts as anime is decided in one place (`isAnime` in `packages/domain`), in this order: `animeOverride`; the tag `anime`; the genre `Anime`, or an animation genre with `originalLanguage` `ja`; otherwise it is not. A season inherits the answer, tags, genres and language of its series and adds its own tags. Games and books have no language, so only the tag or the genre `Anime` count.
+
 ### Time spent
 
 `timeSpentMinutes` on games and books is the time the user has spent on the item, in whole minutes: an integer from 0 to 6000000 (100000 hours) or `null` for no data, which is not the same as 0. The web app asks for hours (`12.5` or `12:30`) and sends minutes. Games and books without it do not count in the statistics, which say how many finished ones are missing. A game or book that has time entries (below) keeps its total as the sum of the entries plus an undated part that no day holds; a patch of `timeSpentMinutes` sets the whole total, and one below the sum of the item's entries (`null` included) answers 400 `time_below_entries` and changes nothing. A game with Steam playtime snapshots keeps the total the Steam sync writes.
 
-Movies and series have no field of their own: their time is computed when read. A movie counts its `runtime` (minutes, from TMDB `/movie/{id}`, filled in when the movie is created or refreshed and by a background backfill of the movies stored before it existed; `0` means TMDB has none) once for the first viewing of a completed movie and once for each finished rewatch, and counts nothing without a running time. A season counts the `runtime` of every viewing of every watched episode in `series_episode_entry`, rewatches included and skipped episodes left out; an episode without a running time takes the season's average, then the series' `episodeRuntime` (TMDB `episode_run_time`), and counts for nothing when there is neither. A season without an episode catalog counts its watched episodes at the series' `episodeRuntime`. `GET /api/series/{id}` and `GET /api/seasons/{id}` carry the result as `timeSpentMinutes` (`null` when there is no data); `runtime` and `episodeRuntime` are read-only catalog fields.
+Movies and series have no field of their own: their time is computed when read. A movie counts its `runtime` (minutes, from TMDB `/movie/{id}`, filled in when the movie is created or refreshed and by the background [title details backfill](worker.md#title-details-backfill) for the movies stored before it existed; `0` means TMDB has none) once for the first viewing of a completed movie and once for each finished rewatch, and counts nothing without a running time. A season counts the `runtime` of every viewing of every watched episode in `series_episode_entry`, rewatches included and skipped episodes left out; an episode without a running time takes the season's average, then the series' `episodeRuntime` (TMDB `episode_run_time`), and counts for nothing when there is neither. A season without an episode catalog counts its watched episodes at the series' `episodeRuntime`. `GET /api/series/{id}` and `GET /api/seasons/{id}` carry the result as `timeSpentMinutes` (`null` when there is no data); `runtime` and `episodeRuntime` are read-only catalog fields.
 
 ### Editing rules
 

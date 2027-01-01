@@ -588,3 +588,27 @@ describe('listing', () => {
     );
   });
 });
+
+describe('the anime answer', () => {
+  it.each(['movies', 'series'])(
+    'is edited on %s and goes back to automatic',
+    async (collection) => {
+      const created = await post(`/api/${collection}`, { title: 'Frieren' });
+      expect(created.json()).toMatchObject({ animeOverride: null, originalLanguage: null });
+      const url = `/api/${collection}/${created.json().id}`;
+      for (const animeOverride of [true, false, null]) {
+        const response = await patch(url, { animeOverride });
+        expect(response.statusCode).toBe(200);
+        expect((await api.app.inject({ method: 'GET', url })).json().animeOverride).toBe(
+          animeOverride,
+        );
+      }
+    },
+  );
+
+  it('is rejected on seasons, which follow their series', async () => {
+    const series = await post('/api/series', { title: 'Frieren' });
+    const seasonId = (await insertSeason(api, series.json().id, { number: 1 })).id;
+    expect((await patch(`/api/seasons/${seasonId}`, { animeOverride: true })).statusCode).toBe(400);
+  });
+});

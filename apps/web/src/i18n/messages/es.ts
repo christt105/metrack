@@ -196,6 +196,9 @@ export const es: Messages = {
     sectionMetadata: 'Datos del título',
     sectionIds: 'Identificadores',
     pendingLabel: 'Pendiente de revisión',
+    animeAutomatic: 'Automático',
+    animeYes: 'Es anime',
+    animeNo: 'No es anime',
     pendingHelp:
       'Mientras esté marcado, este elemento no aparece en el feed RSS ni en la página pública. Desmárcalo para publicarlo.',
     hoursMoved: 'El tiempo se registra en la página de este título, por día o sin fecha.',
@@ -1278,6 +1281,7 @@ export const es: Messages = {
     isbn: 'ISBN',
     note: 'Enlace a la nota',
     slug: 'Slug',
+    animeOverride: 'Anime',
     tags: 'Etiquetas',
     status: 'Estado',
     startedAt: 'Inicio',

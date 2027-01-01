@@ -168,6 +168,9 @@ export const en = {
     sectionMetadata: 'Title details',
     sectionIds: 'Identifiers',
     pendingLabel: 'Pending review',
+    animeAutomatic: 'Automatic',
+    animeYes: 'Anime',
+    animeNo: 'Not anime',
     pendingHelp:
       'While checked, this entry stays off the RSS feed and the public page. Uncheck it to publish.',
     hoursMoved: 'Time is recorded on the page of this title, by day or with no date.',
@@ -1263,6 +1266,7 @@ export const en = {
     isbn: 'ISBN',
     note: 'Note link',
     slug: 'Slug',
+    animeOverride: 'Anime',
     tags: 'Tags',
     status: 'Status',
     startedAt: 'Started',

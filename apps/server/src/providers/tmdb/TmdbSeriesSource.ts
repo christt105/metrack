@@ -26,6 +26,7 @@ export class TmdbSeriesSource implements MetadataSource<Series> {
       fields: {
         title: r.name ?? series.title,
         originalTitle: emptyToNull(r.original_name),
+        originalLanguage: emptyToNull(r.original_language),
         firstAirDate: emptyToNull(r.first_air_date),
         overview: clean(r.overview),
         episodeRuntime: seriesEpisodeRuntime(r.episode_run_time),

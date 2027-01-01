@@ -22,6 +22,8 @@ export interface PublicEntry {
   genres: string[];
   tags: string[];
   platforms: string[];
+  /** Whether the title counts as anime, with what a season inherits from its series. */
+  anime: boolean;
   developer: string | null;
   authors: string[];
   /** Address of the item at its provider, when it has an id there. */

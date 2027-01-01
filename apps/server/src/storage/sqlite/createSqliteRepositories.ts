@@ -23,7 +23,7 @@ import { SqliteEpisodeWatchRepository } from './SqliteEpisodeWatchRepository.js'
 import { SqliteSteamLibraryRepository } from './SqliteSteamLibraryRepository.js';
 import { SqliteTimeEntryRepository } from './SqliteTimeEntryRepository.js';
 import { SqliteGameArtworkRepository } from './SqliteGameArtworkRepository.js';
-import { SqliteMovieRuntimeRepository } from './SqliteMovieRuntimeRepository.js';
+import { SqliteTitleDetailsRepository } from './SqliteTitleDetailsRepository.js';
 import { SqliteSeasonCatalogBackfillRepository } from './SqliteSeasonCatalogBackfillRepository.js';
 import { SqliteCatalogRefreshRepository } from './SqliteCatalogRefreshRepository.js';
 import { SqliteSeasonEpisodesRepository } from './SqliteSeasonEpisodesRepository.js';
@@ -52,7 +52,7 @@ export function createSqliteRepositories(db: DatabaseSync, scope: UserScope): Re
     gameArtwork: new SqliteGameArtworkRepository(db),
     steamLibrary: new SqliteSteamLibraryRepository(db),
     timeEntries: new SqliteTimeEntryRepository(db, scope),
-    movieRuntimes: new SqliteMovieRuntimeRepository(db),
+    titleDetails: new SqliteTitleDetailsRepository(db),
     movieDates: new SqliteMovieDateRepository(db),
     releaseDateAlerts: new SqliteReleaseDateAlertRepository(db, scope),
     seasonEpisodes: new SqliteSeasonEpisodesRepository(db),

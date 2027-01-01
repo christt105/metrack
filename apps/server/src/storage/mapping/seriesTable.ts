@@ -2,9 +2,9 @@ import type { NextEpisode, Series } from '@metrack/domain';
 import type { MediaTableSpec } from './MediaTableSpec.js';
 import type { Row } from './Row.js';
 import type { RowValues } from './RowValues.js';
-import { num, parseList, text } from './rowMapping.js';
+import { flag, num, optionalFlag, parseList, text } from './rowMapping.js';
 
-const ENTRY_COLUMNS = ['jellyfin_id', 'follow', 'note', 'slug', 'tags', 'review'];
+const ENTRY_COLUMNS = ['jellyfin_id', 'follow', 'note', 'slug', 'tags', 'anime_override', 'review'];
 
 const RELATED_DELETES = [
   "DELETE FROM activity WHERE user_id = ? AND collection = 'season' AND item_id IN (SELECT id FROM season WHERE series_id = ?)",
@@ -23,6 +23,7 @@ function seriesToRow(s: Omit<Series, 'id'>): RowValues {
     jellyfin_id: s.jellyfinId,
     title: s.title,
     original_title: s.originalTitle,
+    original_language: s.originalLanguage,
     first_air_date: s.firstAirDate,
     overview: s.overview,
     genres: JSON.stringify(s.genres),
@@ -33,6 +34,7 @@ function seriesToRow(s: Omit<Series, 'id'>): RowValues {
     banner: s.banner,
     slug: s.slug,
     tags: JSON.stringify(s.tags),
+    anime_override: flag(s.animeOverride),
     review: s.review,
     episode_runtime: s.episodeRuntime,
     next_episode_season: s.nextEpisode?.seasonNumber ?? null,
@@ -61,6 +63,7 @@ function seriesFromRow(row: Row): Series {
     jellyfinId: text(row.jellyfin_id),
     title: String(row.title),
     originalTitle: text(row.original_title),
+    originalLanguage: text(row.original_language),
     firstAirDate: text(row.first_air_date),
     overview: text(row.overview),
     genres: parseList(row.genres),
@@ -71,6 +74,7 @@ function seriesFromRow(row: Row): Series {
     banner: text(row.banner),
     slug: text(row.slug),
     tags: parseList(row.tags),
+    animeOverride: optionalFlag(row.anime_override),
     review: text(row.review),
     episodeRuntime: num(row.episode_runtime),
     nextEpisode: nextEpisodeFromRow(row),
