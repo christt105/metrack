@@ -13,6 +13,7 @@ import MediaListView from '../views/MediaListView.vue';
 import NextView from '../views/NextView.vue';
 import NewMediaView from '../views/NewMediaView.vue';
 import SearchView from '../views/SearchView.vue';
+import ShareView from '../views/ShareView.vue';
 import SettingsView from '../views/SettingsView.vue';
 import WrappedView from '../views/WrappedView.vue';
 import WelcomeView from '../views/WelcomeView.vue';
@@ -53,6 +54,7 @@ export const routes: RouteRecordRaw[] = [
     }),
   },
   { path: '/search', name: 'search', component: SearchView },
+  { path: '/share', name: 'share', component: ShareView },
   { path: '/watchlist', name: 'watchlist', component: WatchlistView },
   { path: '/unlinked', name: 'unlinked', component: UnlinkedView },
   { path: '/steam', name: 'steam', component: SteamImportView },

@@ -11,6 +11,7 @@ import type {
   RefreshResult,
   ResolveUnlinkedRequest,
   ResolveUnlinkedResponse,
+  ResolveLinkResponse,
   SearchResult,
   SearchScope,
   UnlinkedTitle,
@@ -118,6 +119,10 @@ export class LibraryApi {
 
   dismissUnlinked(id: number): Promise<void> {
     return this.transport.request('DELETE', `/unlinked/${id}`);
+  }
+
+  resolveLink(url: string): Promise<ResolveLinkResponse> {
+    return this.transport.request('GET', `/resolve-link${buildQueryString({ url })}`);
   }
 
   resolveUnlinked(id: number, request: ResolveUnlinkedRequest): Promise<ResolveUnlinkedResponse> {

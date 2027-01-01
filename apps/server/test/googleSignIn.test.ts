@@ -50,8 +50,8 @@ async function setup() {
     auth: { sessions, users, devLogin: false, google },
   });
 
-  async function begin() {
-    const response = await app.request(`http://localhost/api/auth/google/start`);
+  async function begin(query = '') {
+    const response = await app.request(`http://localhost/api/auth/google/start${query}`);
     const location = new URL(response.headers.get('location') ?? '');
     const cookie = (response.headers.getSetCookie()[0] ?? '').split(';')[0] ?? '';
     return { response, location, cookie };
@@ -59,9 +59,9 @@ async function setup() {
 
   async function callback(
     claims: Claims,
-    options: { cookie?: string; state?: string; tokenResponse?: Response } = {},
+    options: { cookie?: string; state?: string; tokenResponse?: Response; query?: string } = {},
   ) {
-    const started = await begin();
+    const started = await begin(options.query);
     const nonce = started.location.searchParams.get('nonce');
     answer = () =>
       options.tokenResponse ??
@@ -96,6 +96,44 @@ async function setup() {
 
   return { app, users, db, tokenRequests, begin, callback };
 }
+
+describe('returning after Google sign-in', () => {
+  const next = (path: string) => `?next=${encodeURIComponent(path)}`;
+
+  it('goes back to the shared link', async () => {
+    const { callback } = await setup();
+    const path = '/share?title=Matrix&text=https%3A%2F%2Fwww.imdb.com%2Ftitle%2Ftt0133093%2F';
+    const result = await callback({}, { query: next(path) });
+    expect(result.location).toBe(path);
+  });
+
+  it('keeps the query and hash of a normal path', async () => {
+    const { callback } = await setup();
+    const path = '/movies/1?from=share#review';
+    expect((await callback({}, { query: next(path) })).location).toBe(path);
+  });
+
+  it('starts the sign-in when the path cannot be parsed', async () => {
+    const { begin } = await setup();
+    expect((await begin(next('//'))).response.status).toBe(302);
+  });
+
+  it.each([
+    'https://evil.com/',
+    '//evil.com',
+    '/\\evil.com',
+    '/\t/evil.com',
+    '/.//evil.com',
+    '/..//evil.com',
+    '//metrack.invalid//evil.com',
+    '//',
+    'share',
+    `/${'a'.repeat(3000)}`,
+  ])('goes to the library instead of %j', async (path) => {
+    const { callback } = await setup();
+    expect((await callback({}, { query: next(path) })).location).toBe('/');
+  });
+});
 
 describe('Google sign-in', () => {
   it('redirects to Google with PKCE, a state, a nonce and a short-lived flow cookie', async () => {

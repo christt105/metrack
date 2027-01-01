@@ -1,3 +1,5 @@
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
@@ -125,9 +127,10 @@ describe('wrangler run_worker_first', () => {
     const patterns = [...block.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
     expect(patterns).toContain('/*');
     const excluded = patterns.filter((p) => p!.startsWith('!')).map((p) => p!.slice(1));
-    const files = readdirSync(new URL('../../web/public', import.meta.url))
-      .filter((name) => name !== '_headers')
-      .map((name) => `/${name}`);
+    const publicDir = fileURLToPath(new URL('../../web/public', import.meta.url));
+    const files = readdirSync(publicDir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name !== '_headers')
+      .map((entry) => `/${relative(publicDir, join(entry.parentPath, entry.name))}`);
     expect(excluded.sort()).toEqual(files.sort());
   });
 });

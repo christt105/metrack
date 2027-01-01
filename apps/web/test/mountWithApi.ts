@@ -16,10 +16,11 @@ export async function mountWithApi(
   overrides: ApiOverrides,
   props: Record<string, unknown> = {},
   provide: Record<symbol, unknown> = {},
+  existing?: ReturnType<typeof createAppRouter>,
 ) {
   const api = fakeApi(overrides);
-  const router = createAppRouter(createMemoryHistory());
-  await router.push('/');
+  const router = existing ?? createAppRouter(createMemoryHistory());
+  if (!existing) await router.push('/');
   await router.isReady();
   const wrapper = mount(component, {
     attachTo: document.body,

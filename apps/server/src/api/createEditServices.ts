@@ -38,6 +38,7 @@ export function createEditServices(deps: EditServicesDeps): EditServices {
     artwork: new ArtworkService(editor, sources.series, deps.imageProviders, deps.images),
     avatars: new AvatarService(deps.avatarProviders ?? []),
     titleProviders: deps.titleProviders,
+    linkResolver: deps.linkResolver,
     starter: new TitleStarter(editor, sources.seasons),
     resolver: new UnlinkedResolver(deps.unlinked, editor, deps.titleProviders, deps.cache),
     series: sources.series,

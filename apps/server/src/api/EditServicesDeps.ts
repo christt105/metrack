@@ -15,6 +15,7 @@ import type { TransactionRunner } from '../storage/repositories/TransactionRunne
 import type { UserSettingsRepository } from '../storage/repositories/UserSettingsRepository.js';
 import type { UserScope } from '../users/UserScope.js';
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
+import type { LinkResolver } from '../titles/LinkResolver.js';
 import type { TitleProviders } from '../titles/TitleProviders.js';
 
 export interface EditServicesDeps {
@@ -35,6 +36,7 @@ export interface EditServicesDeps {
   /** The Steam playtime snapshots that decide how much time entries may place on a game. */
   steamLibrary: SteamLibraryRepository;
   titleProviders: TitleProviders;
+  linkResolver: LinkResolver;
   imageProviders: readonly ImageProvider[];
   avatarProviders?: readonly AvatarProvider[];
   /** Used to read AnimeFillerList for the filler preview. */

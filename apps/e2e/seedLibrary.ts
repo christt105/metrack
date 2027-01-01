@@ -26,6 +26,7 @@ import {
   writeUser,
   communityViewer,
   friendViewer,
+  shareViewer,
 } from './fixtures.js';
 
 const FRIEND_SERIES_TMDB_ID = 987654401;
@@ -172,6 +173,8 @@ export async function seedLibrary(
 
   for (const project of projects) {
     for (const retry of [0, 1]) {
+      const sharing = await users.create({ name: shareViewer(project, retry), email: null });
+      await users.completeWelcome(sharing.id, shareViewer(project, retry), now);
       const user = await users.create({ name: writeUser(project, retry), email: null });
       const viewer = await users.create({ name: communityViewer(project, retry), email: null });
       await settings.save(viewer.id, { ...NO_SETTINGS, jellyfinUser: 'community-viewer' });

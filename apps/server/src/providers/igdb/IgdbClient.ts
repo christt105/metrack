@@ -5,6 +5,7 @@ import type { IgdbClientOptions } from './IgdbClientOptions.js';
 import type { IgdbExternalGame } from './IgdbExternalGame.js';
 import type { IgdbGame } from './IgdbGame.js';
 import type { IgdbGameImages } from './IgdbGameImages.js';
+import type { IgdbSteamGame } from './IgdbSteamGame.js';
 
 const GAMES_URL = 'https://api.igdb.com/v4/games';
 const EXTERNAL_GAMES_URL = 'https://api.igdb.com/v4/external_games';
@@ -49,6 +50,21 @@ export class IgdbClient {
   async game(id: number): Promise<IgdbGame | null> {
     const [game] = await this.games(`${GAME_FIELDS} where id = ${id};`);
     return game ?? null;
+  }
+
+  async gameBySlug(slug: string): Promise<IgdbGame | null> {
+    const [game] = await this.games(`${SEARCH_FIELDS} where slug = ${quote(slug)}; limit 1;`);
+    return game ?? null;
+  }
+
+  /** The game IGDB lists for a Steam app id, with what a search result shows, or null. */
+  async gameBySteamApp(appId: string): Promise<IgdbGame | null> {
+    const [row] = await this.post<IgdbSteamGame>(
+      EXTERNAL_GAMES_URL,
+      `fields game.name, game.first_release_date, game.summary, game.cover.url; ` +
+        `where external_game_source = 1 & uid = ${quote(appId)} & game != null; limit 1;`,
+    );
+    return row?.game ?? null;
   }
 
   /** The cover, artworks and screenshots of a game; null when IGDB has no game with that id. */

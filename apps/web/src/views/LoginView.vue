@@ -32,6 +32,13 @@ const googleError = computed(() => {
   return code === 'google_failed' ? messages.login.googleFailed : null;
 });
 
+const googleHref = computed(() => {
+  const next = safeNext(route.query.next);
+  return next === '/'
+    ? '/api/auth/google/start'
+    : `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+});
+
 async function signIn(user: User): Promise<void> {
   busy.value = true;
   signInError.value = null;
@@ -69,7 +76,7 @@ async function signInWithToken(): Promise<void> {
     <ErrorNotice :error="signInError" />
     <p v-if="googleError" class="notice error" role="alert">{{ googleError }}</p>
     <div class="actions">
-      <a v-if="googleAvailable" class="google" href="/api/auth/google/start">{{
+      <a v-if="googleAvailable" class="google" :href="googleHref">{{
         messages.login.googleButton
       }}</a>
       <p v-if="loading && users === null" class="muted">{{ messages.common.loading }}</p>

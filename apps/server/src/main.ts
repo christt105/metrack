@@ -150,7 +150,7 @@ const igdb = config.igdb && {
 const igdbGames =
   igdb &&
   new IgdbGameProvider(igdb.client, videogames, imageStore, steamGridDb, repositories.gameArtwork);
-const { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb } =
+const { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb, linkResolver } =
   createProviderRegistry(
     config,
     fetchForServer,
@@ -162,6 +162,7 @@ const { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb } =
         ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
         ...(igdb ? [new IgdbImageProvider(igdb.client)] : []),
       ],
+      igdb: igdb?.client,
       avatars: [
         ...(igdb ? [new IgdbAvatarProvider(igdb.client)] : []),
         ...(steamGridDb
@@ -240,6 +241,7 @@ const edit = createEditServices({
   settings: repositories.settings,
   scope,
   steamLibrary: repositories.steamLibrary,
+  linkResolver,
   titleProviders,
   imageProviders,
   avatarProviders,

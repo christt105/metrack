@@ -58,7 +58,7 @@ export function registerAuthGuard(
           403,
         );
       }
-      if (signIn.scope === 'read' && !READ_METHODS.has(method)) {
+      if (signIn.scope === 'read' && (flags.writeToken || !READ_METHODS.has(method))) {
         return jsonResponse({ error: 'This token can only read', code: 'read_only_token' }, 403);
       }
       user = signIn.user;

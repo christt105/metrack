@@ -34,7 +34,7 @@ const devLoginBody = {
  * login on, `GET /api/auth/dev-users` lists who can sign in and `POST /api/auth/dev-login` signs in as
  * any of them; with it off, both routes do not exist. `POST /api/auth/token-login` exchanges a valid
  * `write` personal API token for a normal session of the token's user. With Google sign-in on,
- * `GET /api/auth/google/start` and `/callback` sign in a user that already exists, or create one when `start` was given a usable invitation code in `?invite=`; the browser leaves with a redirect either way.
+ * `GET /api/auth/google/start` and `/callback` sign in a user that already exists (then sent to the path of this site given to `start` in `?next=`), or create one when `start` was given a usable invitation code in `?invite=`; the browser leaves with a redirect either way.
  */
 export function registerAuthRoutes(
   routes: ApiRoutes,
@@ -94,13 +94,14 @@ function registerGoogleRoutes(routes: ApiRoutes, deps: AuthRouteDeps, google: Go
   const redirectUri = (request: RouteRequest): string =>
     `${request.url.origin}/api/auth/google/callback`;
 
-  routes.get<{ Querystring: { invite?: string | string[] } }>(
+  routes.get<{ Querystring: { invite?: string | string[]; next?: string | string[] } }>(
     '/api/auth/google/start',
     { config: { public: true } },
     async (request) => {
       const { location, flow } = await google.begin(
         redirectUri(request),
         single(request.query.invite),
+        single(request.query.next),
       );
       const response = redirect(location);
       response.headers.append('set-cookie', googleFlowCookie(flow, isHttps(request)));
@@ -126,7 +127,7 @@ function registerGoogleRoutes(routes: ApiRoutes, deps: AuthRouteDeps, google: Go
       let response: Response;
       if (outcome.kind === 'signed-in') {
         const { token, expiresAt } = await deps.sessions.start(outcome.userId);
-        response = redirect('/');
+        response = redirect(outcome.next ?? '/');
         response.headers.append('set-cookie', sessionCookie(token, expiresAt, secure));
       } else if (outcome.kind === 'invite-unusable') {
         response = redirect(`/invite/${outcome.code}`);

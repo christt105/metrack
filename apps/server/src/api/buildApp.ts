@@ -34,6 +34,7 @@ import type { SteamAchievementsService } from '../steam/SteamAchievementsService
 import type { SteamImportService } from '../steam/SteamImportService.js';
 import { registerSyncRoutes } from './registerSyncRoutes.js';
 import { registerWatchlistRoutes } from './registerWatchlistRoutes.js';
+import { registerLinkRoutes } from './registerLinkRoutes.js';
 import { registerTitleRoutes } from './registerTitleRoutes.js';
 import type { ReleaseAlertRepository } from '../storage/repositories/ReleaseAlertRepository.js';
 import type { WatchlistService } from '../alerts/WatchlistService.js';
@@ -208,6 +209,7 @@ export function buildApp(deps: AppDeps): Hono<ApiEnv> {
     registerArtworkRoutes(routes, artwork, editor);
     registerAvatarRoutes(routes, deps.edit.avatars);
     registerTitleRoutes(routes, titleProviders, unlinked, resolver, starter);
+    registerLinkRoutes(routes, deps.edit.linkResolver);
   }
   if (deps.watch) registerWatchlistRoutes(routes, deps.watch.watchlist, deps.watch.alerts);
   registerSyncRoutes(routes, deps.sync, deps.syncQueues, deps.syncWebhookSecret);

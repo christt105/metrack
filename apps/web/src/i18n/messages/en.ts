@@ -616,6 +616,16 @@ export const en = {
       books: 'Reading removed',
     } satisfies PerViewingMedium<string>,
   },
+  share: {
+    title: 'Shared with metrack',
+    resolving: 'Looking up the link...',
+    searchOther: 'Not this one? Search for another title',
+    byName: 'This link does not say which title it is, so we search for it by name.',
+    unrecognized: 'That link is not one metrack knows. Search for the title by name.',
+    notFound: 'We could not find the title of that link. Search for it by name.',
+    notConfigured: 'This server cannot read that link. Search for the title by name.',
+    failed: 'The link could not be looked up. Search for the title by name.',
+  },
   search: {
     title: 'Find a title',
     placeholder: 'Title',
@@ -1274,6 +1284,14 @@ export const en = {
           'Open "Add title" in the menu and search for a movie, series, game or book.',
           'Pick the right result to add it to your library.',
           'Open it from the library to set its status and give it a rating or a review.',
+        ],
+      },
+      {
+        id: 'share',
+        title: 'Sharing a link',
+        steps: [
+          'Share a TMDB, IMDb, Steam, Letterboxd, IGDB or Open Library link with metrack to add it.',
+          'metrack has to be installed on your phone. If it does not show up when sharing, uninstall it and install it again.',
         ],
       },
       {

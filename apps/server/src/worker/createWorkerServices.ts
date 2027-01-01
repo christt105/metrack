@@ -94,7 +94,7 @@ export function createWorkerServices(
   const igdbGames =
     igdbClient &&
     new IgdbGameProvider(igdbClient, videogames, imageStore, steamGridDb, repositories.gameArtwork);
-  const { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb } =
+  const { metadataCache, titleProviders, imageProviders, avatarProviders, tmdb, linkResolver } =
     createProviderRegistry(
       config,
       fetchForWorker,
@@ -106,6 +106,7 @@ export function createWorkerServices(
           ...(steamGridDb ? [new SteamGridDbImageProvider(steamGridDb)] : []),
           ...(igdbClient ? [new IgdbImageProvider(igdbClient)] : []),
         ],
+        igdb: igdbClient ?? undefined,
         avatars: [
           ...(igdbClient ? [new IgdbAvatarProvider(igdbClient)] : []),
           ...(steamGridDb
@@ -154,6 +155,7 @@ export function createWorkerServices(
     settings: repositories.settings,
     scope,
     steamLibrary: repositories.steamLibrary,
+    linkResolver,
     titleProviders,
     imageProviders,
     avatarProviders,

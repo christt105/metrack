@@ -10,6 +10,7 @@ import type { EpisodeGroupService } from '../seasons/EpisodeGroupService.js';
 import type { SeriesRepository } from '../storage/repositories/SeriesRepository.js';
 import type { UnlinkedTitleRepository } from '../storage/repositories/UnlinkedTitleRepository.js';
 import type { TimeEntryService } from '../time-entries/TimeEntryService.js';
+import type { LinkResolver } from '../titles/LinkResolver.js';
 import type { TitleProviders } from '../titles/TitleProviders.js';
 import type { TitleStarter } from '../titles/TitleStarter.js';
 import type { UnlinkedResolver } from '../titles/UnlinkedResolver.js';
@@ -21,6 +22,7 @@ export interface EditServices {
   artwork: ArtworkService;
   avatars: AvatarService;
   titleProviders: TitleProviders;
+  linkResolver: LinkResolver;
   resolver: UnlinkedResolver;
   starter: TitleStarter;
   series: SeriesRepository;
