@@ -107,11 +107,26 @@ describe('returning after Google sign-in', () => {
     expect(result.location).toBe(path);
   });
 
+  it('keeps the query and hash of a normal path', async () => {
+    const { callback } = await setup();
+    const path = '/movies/1?from=share#review';
+    expect((await callback({}, { query: next(path) })).location).toBe(path);
+  });
+
+  it('starts the sign-in when the path cannot be parsed', async () => {
+    const { begin } = await setup();
+    expect((await begin(next('//'))).response.status).toBe(302);
+  });
+
   it.each([
     'https://evil.com/',
     '//evil.com',
     '/\\evil.com',
     '/\t/evil.com',
+    '/.//evil.com',
+    '/..//evil.com',
+    '//metrack.invalid//evil.com',
+    '//',
     'share',
     `/${'a'.repeat(3000)}`,
   ])('goes to the library instead of %j', async (path) => {
