@@ -92,4 +92,48 @@ describe('ListyReportBuilder with games and books', () => {
     const { report } = await build([work('Sure')], matchWork);
     expect(report.unmatched).toEqual([{ title: 'Sure', reason: 'no_provider' }]);
   });
+
+  const same = (certainty: 'sure' | 'doubtful', status?: 'completed') =>
+    found('Shared', certainty, status ? { status, entryId: 9 } : null);
+
+  const matching = (answers: Record<string, ImportWorkMatch>) =>
+    vi.fn(async ({ title }: ImportWorkMatchRequest) => answers[title] as ImportWorkMatch);
+
+  it('gives a match two doubtful titles share to the first and lists the other', async () => {
+    const matches = matching({ One: same('doubtful'), Two: same('doubtful') });
+    const { report } = await build([work('One'), work('Two')], matches);
+    expect(report.rows).toMatchObject([{ doubtful: true, sources: ['One (2019)'] }]);
+    expect(report.unmatched).toEqual([{ title: 'Two', reason: 'same_entry' }]);
+  });
+
+  it.each([
+    ['after', ['Maybe', 'Certain']],
+    ['before', ['Certain', 'Maybe']],
+  ])('gives it to a sure title that comes %s a doubtful one', async (_, titles) => {
+    const matches = matching({ Maybe: same('doubtful'), Certain: same('sure') });
+    const { report } = await build(
+      titles.map((title) => work(title)),
+      matches,
+    );
+    expect(report.rows).toHaveLength(1);
+    expect(report.rows[0]?.doubtful).toBeUndefined();
+    expect(report.unmatched).toEqual([{ title: 'Maybe', reason: 'same_entry' }]);
+  });
+
+  it.each([
+    ['sure', 1, []],
+    ['doubtful', 0, [{ title: 'One', reason: 'unsure_tracked' }]],
+  ] as const)(
+    'lists the second title of a %s match the library is up to date with',
+    async (certainty, upToDate, first) => {
+      const answer = same(certainty, 'completed');
+      const { report } = await build(
+        [work('One'), work('Two')],
+        matching({ One: answer, Two: answer }),
+      );
+      expect(report.rows).toEqual([]);
+      expect(report.upToDate).toBe(upToDate);
+      expect(report.unmatched).toEqual([...first, { title: 'Two', reason: 'same_entry' }]);
+    },
+  );
 });

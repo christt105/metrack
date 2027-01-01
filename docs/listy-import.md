@@ -46,6 +46,8 @@ Listy only gives an IMDb id for a game and a Goodreads id for a book, which metr
 
 A match is sure only when one single title has the same name (ignoring case, accents and punctuation), the same year and, for a book, the same author, among what the provider finds and what the library has. Two with the same name and year are not sure, and neither is a game whose other edition (remaster, definitive edition and the like) is already in the library. Everything else found is listed apart under the titles to confirm, not selected. A game without a year or a book without an author is listed as left out, and so is a title nothing is found for. When the closest match is not sure and is already in the library with nothing to change, it is listed to be checked by hand.
 
+Several titles can be matched to the same game or book. Only one keeps it: a sure one over a doubtful one, then one with something to write over one without, then the first. The others are listed as left out, so every title of the lists shows somewhere.
+
 Open Library dates a work by its first publication, so a book for which Listy gives the year of another edition is not sure.
 
 ### What the library already has
@@ -60,4 +62,4 @@ A DLC or expansion is a game of its own, linked to its base game when IGDB names
 
 ### Artwork
 
-New games are added with their artwork linked and archived afterwards, as by the [Steam import](steam-import.md#artwork). New books are added with the Open Library cover linked. The page then asks for both to be copied (`POST /api/import/artwork`); the server goes on with the games on its own, and a book cover that was not copied stays linked.
+New games are added with their artwork linked and archived afterwards, as by the [Steam import](steam-import.md#artwork). New books are added with the Open Library cover linked. The page then asks for both to be copied (`POST /api/import/artwork`); the server goes on with the games on its own, and a book cover that was not copied stays linked. A request for covers that fails is not an error of the import: the page only says some are still to be copied.

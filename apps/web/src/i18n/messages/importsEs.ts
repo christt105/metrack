@@ -109,6 +109,7 @@ export const importsEs: typeof importsEn = {
     no_provider: 'este servidor no tiene credenciales de IGDB para buscar juegos',
     unsure_tracked:
       'lo más parecido ya está en tu biblioteca, pero no es seguro que sea el mismo. Míralo a mano',
+    same_entry: 'otro título de la lista ya ocupa ese juego o libro',
   },
   unplaced: (n) => count(n, 'episodio que se queda fuera', 'episodios que se quedan fuera'),
   unplacedHint:
@@ -139,6 +140,8 @@ export const importsEs: typeof importsEn = {
     `Hecho: ${count(added, 'visionado añadido', 'visionados añadidos')} en ${count(titles, 'título', 'títulos')}.`,
   doneTitles: (titles) => `Hecho: ${count(titles, 'título importado', 'títulos importados')}.`,
   artwork: (left: number) => `Preparando carátulas, quedan ${left}`,
+  artworkLeft:
+    'Algunas carátulas no se han copiado todavía. Mientras tanto se ven desde su origen.',
   skipped: (n) => `${count(n, 'título ya estaba', 'títulos ya estaban')} al día.`,
   rejected: (n) =>
     `${count(n, 'episodio rechazado', 'episodios rechazados')} porque TMDB ya no los tiene ahí.`,

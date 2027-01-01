@@ -25,6 +25,7 @@ const progress = ref<BatchProgress | null>(null);
 const result = ref<ImportTally | null>(null);
 const error = ref<unknown>(null);
 const artworkLeft = ref<number | null>(null);
+const coversPending = ref(false);
 
 const added = computed(() => sure.value.reduce((sum, row) => sum + row.added, 0));
 const notes = computed(() => {
@@ -81,7 +82,7 @@ async function importSelected(): Promise<void> {
       written,
       (request) => api.imports.artwork(request),
       (left) => (artworkLeft.value = left),
-    );
+    ).catch(() => (coversPending.value = true));
   } catch (cause) {
     error.value = cause;
   } finally {
@@ -97,6 +98,9 @@ async function importSelected(): Promise<void> {
     <div v-if="result" class="notice" role="status" data-test="import-result">
       <p v-if="artworkLeft !== null" data-test="import-artwork">
         {{ messages.imports.artwork(artworkLeft) }}
+      </p>
+      <p v-if="coversPending" data-test="import-artwork-pending">
+        {{ messages.imports.artworkLeft }}
       </p>
       <p>{{ done(result) }}</p>
       <p v-if="result.skipped > 0">{{ messages.imports.skipped(result.skipped) }}</p>

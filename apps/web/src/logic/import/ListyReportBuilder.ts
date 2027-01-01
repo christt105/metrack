@@ -24,6 +24,8 @@ import type { ImportLookup } from './ImportLookup';
 import type { ImportReport } from './ImportReport';
 import type { ImportReportRow } from './ImportReportRow';
 import { seriesReportRow } from './seriesReportRow';
+import type { ImportWorkClaim } from './ImportWorkClaim';
+import { settleImportWorks } from './settleImportWorks';
 import type { UnplacedEpisode } from './UnplacedEpisode';
 
 const movieRef = (tmdbId: number): ImportRef => ({
@@ -85,18 +87,22 @@ export class ListyReportBuilder {
       }
       advance(1);
     }
+    const claims: ImportWorkClaim[] = [];
     for (const [kind, work] of works) {
-      await this.addWork(report, kind, work);
+      const claim = await this.claimWork(report, kind, work);
+      if (claim) claims.push(claim);
       advance(1);
     }
+    settleImportWorks(report, claims);
     return report;
   }
 
-  private async addWork(
+  /** What a game or book is matched to; one that cannot be matched goes straight to the report. */
+  private async claimWork(
     report: ImportReport,
     kind: ImportWorkKind,
     work: ListyWork | ListyBook,
-  ): Promise<void> {
+  ): Promise<ImportWorkClaim | undefined> {
     const { title, year } = work;
     const author = 'author' in work ? work.author : null;
     if (kind === 'game' ? year === null : author === null) {
@@ -135,35 +141,30 @@ export class ListyReportBuilder {
       completed: work.marked,
       completedOn: work.marked ? work.doneOn : null,
     };
+    const claim = { title, key, doubtful };
     const next = planImportedWork(candidate.library, item);
-    if (!next) {
-      if (doubtful) report.unmatched.push({ title, reason: 'unsure_tracked' });
-      else report.upToDate += 1;
-      return;
-    }
-    const other = report.rows.findIndex((row) => row.key === key);
-    if (other !== -1) {
-      if (doubtful || !report.rows[other]?.doubtful) return;
-      report.rows.splice(other, 1);
-    }
+    if (!next) return { ...claim, row: null };
     const previous = candidate.library?.status;
-    report.rows.push({
-      key,
-      title: candidate.titles[0] ?? title,
-      year: candidate.year,
-      seasons: [],
-      added: 0,
-      known: 0,
-      from: item.completedOn,
-      to: item.completedOn,
-      item,
-      state: { status: next.status, rating: null },
-      ...(previous !== undefined && previous !== next.status ? { previous } : {}),
-      ...(kind === 'book' ? { authors: candidate.authors } : {}),
-      ...(doubtful
-        ? { doubtful: true, sources: [year === null ? title : `${title} (${year})`] }
-        : {}),
-    });
+    return {
+      ...claim,
+      row: {
+        key,
+        title: candidate.titles[0] ?? title,
+        year: candidate.year,
+        seasons: [],
+        added: 0,
+        known: 0,
+        from: item.completedOn,
+        to: item.completedOn,
+        item,
+        state: { status: next.status, rating: null },
+        ...(previous !== undefined && previous !== next.status ? { previous } : {}),
+        ...(kind === 'book' ? { authors: candidate.authors } : {}),
+        ...(doubtful
+          ? { doubtful: true, sources: [year === null ? title : `${title} (${year})`] }
+          : {}),
+      },
+    };
   }
 
   private addMovie(

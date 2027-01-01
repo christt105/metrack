@@ -108,6 +108,7 @@ export const importsEn = {
     no_provider: 'this server has no IGDB credentials to look games up',
     unsure_tracked:
       'the closest match is already in your library, but it may not be the same one. Check it by hand',
+    same_entry: 'another title of the list already takes that game or book',
   } satisfies Record<UnmatchedTitle['reason'], string>,
   unplaced: (n: number) => `${count(n, 'episode', 'episodes')} left out`,
   unplacedHint:
@@ -133,6 +134,7 @@ export const importsEn = {
     `Done: ${count(added, 'viewing', 'viewings')} added to ${count(titles, 'title', 'titles')}.`,
   doneTitles: (titles: number) => `Done: ${count(titles, 'title', 'titles')} imported.`,
   artwork: (left: number) => `Preparing covers, ${left} left`,
+  artworkLeft: 'Some covers have not been copied yet. They are shown from their source meanwhile.',
   skipped: (n: number) => `${count(n, 'title was', 'titles were')} already in place.`,
   rejected: (n: number) =>
     `${count(n, 'episode was', 'episodes were')} refused because TMDB no longer has them there.`,
