@@ -7,6 +7,7 @@ const settingsHash: Record<string, string> = {
   following: 'connections',
   import: 'connections',
   'import-mal': 'connections',
+  'import-listy': 'connections',
   public: 'profile',
   account: 'profile',
 };

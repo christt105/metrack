@@ -21,6 +21,8 @@ export interface ImportReportRow {
   movie?: Pick<ImportMovieLibrary, 'status' | 'rating'>;
   /** The titles of the history it comes from, when several may be joined in one. */
   sources?: string[];
+  /** Set when the episodes are not in the history one by one but stand for a series marked whole, up to this day. */
+  deducedUpTo?: string;
   /** Set when it was only found by its title, so the user has to confirm it. */
   doubtful?: true;
 }

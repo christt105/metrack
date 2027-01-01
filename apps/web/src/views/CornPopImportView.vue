@@ -16,7 +16,7 @@ const api = useApi();
 const importing = ref(false);
 
 const { report, progress, problem, error, read } = useImportReport(
-  async (file, today, onProgress) => {
+  async ([file], today, onProgress) => {
     if (file.size > CORNPOP_MAX_MEGABYTES * 1_000_000) throw new CornPopFormatError('too_large');
     const history = parseCornPopExport(await file.text(), shiftDay(today, 1));
     const builder = new CornPopReportBuilder(new ImportLookup(api.imports));

@@ -19,7 +19,7 @@ const api = useApi();
 const importing = ref(false);
 
 const { report, progress, problem, error, read } = useImportReport(
-  async (file, today, onProgress) => {
+  async ([file], today, onProgress) => {
     const list = parseMalExport(await readMalFile(file), shiftDay(today, 1));
     onProgress({ done: 0, total: list.entries.length });
     const table = await loadAnimeTable();

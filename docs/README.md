@@ -10,6 +10,7 @@ metrack runs either as a Cloudflare Worker with D1 and R2 (the cloud version, op
 - [jellyfin-sync.md](jellyfin-sync.md): syncing viewings from Jellyfin and Jellystat.
 - [cornpop-import.md](cornpop-import.md): importing a CornPop history.
 - [mal-import.md](mal-import.md): importing a MyAnimeList anime list.
+- [listy-import.md](listy-import.md): importing Listy movie and series lists.
 - [history-import.md](history-import.md): what the importers of a watch history share.
 - [steam-import.md](steam-import.md): importing a Steam library, on the server and on the Worker.
 - [skip-filler.md](skip-filler.md): skipping the filler episodes of an anime with AnimeFillerList's lists.

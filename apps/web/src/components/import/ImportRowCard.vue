@@ -52,6 +52,9 @@ const seasonFacts = (season: ImportSeasonPreview): string =>
         <span v-if="row.year !== null" class="muted"> ({{ row.year }})</span>
         <span class="facts muted">{{ facts }}</span>
         <span v-if="origin" class="facts muted">{{ origin }}</span>
+        <span v-if="row.deducedUpTo" class="facts" data-test="import-deduced">
+          {{ messages.imports.deduced(row.deducedUpTo) }}
+        </span>
         <StatusBadge v-if="row.movie" :status="row.movie.status" />
       </span>
     </label>

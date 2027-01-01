@@ -1,5 +1,6 @@
-import type { MalFormatError } from '@metrack/domain';
+import type { ListyFormatError, MalFormatError } from '@metrack/domain';
 import { CORNPOP_MAX_MEGABYTES } from '../../logic/import/CORNPOP_MAX_MEGABYTES';
+import { LISTY_MAX_MEGABYTES } from '../../logic/import/LISTY_MAX_MEGABYTES';
 import { MAL_EXPORT_URL } from '../../logic/import/MAL_EXPORT_URL';
 import { MAL_MAX_MEGABYTES } from '../../logic/import/MAL_MAX_MEGABYTES';
 import type { LeftOutReason } from '../../logic/import/LeftOutReason';
@@ -28,6 +29,20 @@ export const importsEn = {
     },
     credit: 'Show data from',
     license: 'licensed under CC BY-SA.',
+  },
+  listy: {
+    link: 'Import from Listy',
+    title: 'Import from Listy',
+    hint: 'Choose the .listy files Listy exports to see what they would add: movies and series, not yet games or books. The files stay on this device and nothing is written until you import.',
+    export:
+      'In Listy, export each list you want to bring, or everything at once in Settings > Your data > Export all data, choosing .listy. Locked lists are not exported. You can choose several files here at once.',
+    choose: 'Exported lists (.listy)',
+    formatErrors: {
+      too_large: `The file is over ${LISTY_MAX_MEGABYTES} MB, too large for a list.`,
+      not_json: 'This file is not JSON. Choose the file exactly as Listy exported it.',
+      not_listy: 'This is not a Listy export.',
+      invalid: 'The file has data metrack does not understand',
+    } satisfies Record<ListyFormatError['code'], string>,
   },
   mal: {
     link: 'Import from MyAnimeList',
@@ -62,6 +77,10 @@ export const importsEn = {
   unwatched: (n: number) => `${count(n, 'title has', 'titles have')} nothing watched.`,
   favorites: (n: number) =>
     `${count(n, 'favourite', 'favourites')} not carried over: metrack has no favourites.`,
+  deduced: (upTo: string) =>
+    `Deduced from the series being marked as watched: every episode aired up to ${upTo}.`,
+  unsupportedLists: (n: number) =>
+    `${count(n, 'list', 'lists')} of games, books or another kind not imported.`,
   selectAll: 'Select all',
   selectNone: 'Select none',
   movie: 'Movie',
@@ -82,6 +101,7 @@ export const importsEn = {
   unmatchedReasons: {
     not_found: 'not found on TMDB',
     unavailable: 'could not be read now, try again later',
+    no_id: 'it has no TMDB address in the file',
   } satisfies Record<UnmatchedTitle['reason'], string>,
   unplaced: (n: number) => `${count(n, 'episode', 'episodes')} left out`,
   unplacedHint:
@@ -91,6 +111,7 @@ export const importsEn = {
     no_match: 'No TMDB episode is certainly the same',
     unread: 'The TMDB episode list could not be read whole',
     unverified: 'The numbering could not be checked',
+    other_length: 'TMDB has another number of episodes in that season',
   } satisfies Record<UnplacedReason, string>,
   leftOut: (n: number) => `${count(n, 'title', 'titles')} left out, whole or in part`,
   leftOutReasons: {
@@ -99,6 +120,8 @@ export const importsEn = {
     unverified: 'the episode counts do not say where they go on TMDB',
     overlap: 'another title of the list has the same place on TMDB',
     unread: 'the TMDB episode list could not be read whole',
+    no_day: 'marked as watched, but without any date to tell which episodes had aired',
+    not_aired: 'marked as watched, but no episode had aired by that day',
   } satisfies Record<LeftOutReason, string>,
   done: (titles: number, added: number) =>
     `Done: ${count(added, 'viewing', 'viewings')} added to ${count(titles, 'title', 'titles')}.`,
