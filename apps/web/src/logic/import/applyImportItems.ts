@@ -9,7 +9,7 @@ import { runBatches } from '../runBatches';
 import type { ImportTally } from './ImportTally';
 
 function remainderOf(item: ImportItem, { pendingSeasons }: ImportOutcome): ImportItem {
-  if (item.kind === 'movie' || !pendingSeasons) return item;
+  if (item.kind !== 'series' || !pendingSeasons) return item;
   return { ...item, seasons: item.seasons.filter(({ number }) => pendingSeasons.includes(number)) };
 }
 
@@ -22,7 +22,13 @@ export async function applyImportItems(
   send: (batch: ImportItem[]) => Promise<ImportApplyResponse>,
   onProgress: (progress: BatchProgress) => void = () => {},
 ): Promise<ImportTally> {
-  const tally: ImportTally = { titles: 0, added: 0, skipped: 0, rejected: 0, failed: [] };
+  const tally: ImportTally = {
+    titles: 0,
+    added: 0,
+    skipped: 0,
+    rejected: 0,
+    failed: [],
+  };
   const added = new Map<string, number>();
   const failed = new Set<string>();
   const changed = new Set<string>();
@@ -41,13 +47,17 @@ export async function applyImportItems(
       if (outcome.result === 'failed' || outcome.error !== undefined) failed.add(item.key);
       if (outcome.result === 'partial') return { item: remainderOf(item, outcome), moved: true };
       tally.added += total;
+      if (item.kind === 'game' && outcome.result === 'imported') tally.games = true;
+      if (item.kind === 'book' && outcome.entryId !== undefined) {
+        (tally.books ??= []).push(outcome.entryId);
+      }
       const written = total > 0 || changed.has(item.key);
       if (written) tally.titles += 1;
       if (failed.has(item.key)) tally.failed.push(item.key);
       else if (!written) tally.skipped += 1;
       return null;
     },
-    weightOf: (item) => (item.kind === 'movie' ? 1 : item.seasons.length),
+    weightOf: (item) => (item.kind === 'series' ? item.seasons.length : 1),
     onProgress,
   });
   return tally;

@@ -27,6 +27,10 @@ import { movieLifecycle } from '../../src/metadata/movieLifecycle.js';
 import { seriesLifecycle } from '../../src/metadata/seriesLifecycle.js';
 import { SteamGridDbClient } from '../../src/providers/steamgriddb/SteamGridDbClient.js';
 import { createImportServices } from '../../src/import/createImportServices.js';
+import type { ImportGameProviders } from '../../src/import/ImportGameProviders.js';
+import { GameArtworkBackfill } from '../../src/backfill/GameArtworkBackfill.js';
+import { SqliteGameArtworkRepository } from '../../src/storage/sqlite/SqliteGameArtworkRepository.js';
+import { IgdbGameProvider } from '../../src/titles/IgdbGameProvider.js';
 import { createSqliteRepositories } from '../../src/storage/sqlite/createSqliteRepositories.js';
 import { TmdbClient } from '../../src/providers/tmdb/TmdbClient.js';
 import { TmdbMovieSource } from '../../src/providers/tmdb/TmdbMovieSource.js';
@@ -124,6 +128,23 @@ export interface TestApiOptions {
     dir: string;
     store: ImageStore;
   }) => Partial<AppDeps>;
+}
+
+function importGames(
+  fetchFn: FetchFn,
+  db: DatabaseSync,
+  scope: UserScope,
+  store: ImageStore,
+): ImportGameProviders {
+  const client = new IgdbClient(fetchFn, { clientId: 'c', clientSecret: 's' });
+  const games = new SqliteVideogameRepository(db, scope);
+  const artwork = new SqliteGameArtworkRepository(db);
+  const logger = { info: () => {}, error: () => {} };
+  return {
+    client,
+    adder: new IgdbGameProvider(client, games, store, null, artwork),
+    artwork: new GameArtworkBackfill(artwork, store, client, null, logger),
+  };
 }
 
 export async function createTestApi(
@@ -304,6 +325,11 @@ export async function createTestApi(
       tmdb,
       fetchFn,
       createSqliteRepositories(db, scope),
+      {
+        images: store,
+        openLibraryLanguage: 'es',
+        games: importGames(fetchFn, db, scope, store),
+      },
       { info: () => {}, error: () => {} },
       () => clock.now,
     ),

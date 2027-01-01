@@ -10,6 +10,7 @@ import { D1_OWNER } from './support/d1Backend.js';
 import { applyD1Migrations } from './support/d1Migrations.js';
 import type { FakeImportSeries } from './support/FakeImportSeries.js';
 import { ImportNetwork } from './support/ImportNetwork.js';
+import { solidImage } from './support/sampleImages.js';
 import { localMiniflare } from './support/localMiniflare.js';
 import { SubrequestCounter } from './support/SubrequestCounter.js';
 
@@ -45,14 +46,50 @@ const MOVIES = [1, 2, 3, 4, 5, 6].map((n) => ({
 const network = new ImportNetwork([SHORT, LONG, HUGE, ...MANY, ...LISTED, LISTED_LONG], MOVIES);
 network.oversized.add('800/1');
 const counter = new SubrequestCounter();
+
+const DLCS = new Map([
+  [12, 11],
+  [13, 11],
+]);
+const COVER = await solidImage(8, 8, 'png', { r: 1, g: 2, b: 3 });
+
+function works(input: string | URL | Request, init?: RequestInit): Response | undefined {
+  const url = new URL(input instanceof Request ? input.url : input.toString());
+  if (url.hostname === 'id.twitch.tv')
+    return Response.json({ access_token: 't', expires_in: 3600 });
+  if (url.hostname === 'api.igdb.com') {
+    const id = Number(/where id = (\d+);/.exec(String(init?.body))?.[1] ?? 10);
+    const parent = DLCS.get(id);
+    return Response.json([
+      {
+        id,
+        name: `Game ${id}`,
+        first_release_date: Date.UTC(2019, 0, 1) / 1000,
+        cover: { url: `//images.igdb.com/igdb/image/upload/t_thumb/co${id}.jpg` },
+        ...(parent ? { game_type: { type: 'DLC' }, parent_game: parent } : {}),
+      },
+    ]);
+  }
+  if (url.hostname === 'openlibrary.org') {
+    if (url.pathname.startsWith('/works/')) return Response.json({});
+    const n = Number(/OL(\d+)W/.exec(url.searchParams.get('q') ?? '')?.[1] ?? 1);
+    return Response.json({
+      docs: [{ key: `/works/OL${n}W`, title: `Book ${n}`, author_name: ['A'], cover_i: n }],
+    });
+  }
+  if (url.hostname === 'covers.openlibrary.org' || url.hostname === 'images.igdb.com') {
+    return new Response(new Uint8Array(COVER));
+  }
+  return undefined;
+}
 let miniflare: Miniflare;
 let rawDb: D1Database;
 let app: ReturnType<typeof createWorkerApp>;
 
 beforeAll(async () => {
-  vi.stubGlobal('fetch', (input: string | URL | Request) => {
+  vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
     counter.fetch += 1;
-    return network.fetch(input);
+    return Promise.resolve(works(input, init) ?? network.fetch(input));
   });
   miniflare = localMiniflare({ d1: 'metrack-import-budget' });
   const DB = await miniflare.getD1Database('DB');
@@ -69,6 +106,8 @@ beforeAll(async () => {
     IMAGES: {},
     IMAGE_ENCODED_BY: 'client',
     TMDB_API_KEY: 'key',
+    IGDB_CLIENT_ID: 'c',
+    IGDB_CLIENT_SECRET: 's',
   } as unknown as WorkerEnv);
 }, 60_000);
 
@@ -220,6 +259,65 @@ describe('importing against the Workers free plan subrequest limit', { timeout: 
     expect((again.body as { outcomes: ImportOutcome[] }).outcomes.map((o) => o.result)).toEqual(
       Array.from({ length: 5 }, () => 'skipped'),
     );
+  });
+
+  const work = (kind: 'game' | 'book', externalId: string, over = {}): ImportItem => ({
+    kind,
+    key: externalId,
+    externalId,
+    entryId: null,
+    completed: true,
+    completedOn: '2024-01-01',
+    ...over,
+  });
+
+  async function cost(item: ImportItem): Promise<{ spent: number; outcome: ImportOutcome }> {
+    const { body, spent } = await request('/api/import/apply', { items: [item] });
+    const [outcome] = (body as { outcomes: ImportOutcome[] }).outcomes;
+    expect(outcome?.result, JSON.stringify(outcome)).toBe('imported');
+    return { spent, outcome: outcome as ImportOutcome };
+  }
+
+  it('stays within the budgeted cost of adding and completing a game', async () => {
+    const limit = IMPORT_BUDGET.overhead + IMPORT_BUDGET.game;
+    for (const id of ['12', '13', '11']) {
+      expect((await cost(work('game', id))).spent, id).toBeLessThanOrEqual(limit);
+    }
+    const planned = await cost(work('game', '14', { completed: false, completedOn: null }));
+    const done = await cost(work('game', '14'));
+    expect(planned.spent).toBeLessThanOrEqual(limit);
+    expect(done.spent).toBeLessThanOrEqual(limit);
+    const linked = await rawDb
+      .prepare('SELECT COUNT(*) AS n FROM videogame_entry WHERE parent_id IS NOT NULL')
+      .all();
+    expect(linked.results).toEqual([{ n: 2 }]);
+  });
+
+  it('stays within the budgeted cost of adding a book and copying its cover', async () => {
+    const { spent, outcome } = await cost(work('book', 'OL1W'));
+    expect(spent).toBeLessThanOrEqual(IMPORT_BUDGET.overhead + IMPORT_BUDGET.book);
+    const books = [outcome.entryId];
+    for (const id of ['OL2W', 'OL3W']) books.push((await cost(work('book', id))).outcome.entryId);
+    expect((await request('/api/import/artwork', { books })).spent).toBeLessThanOrEqual(30);
+  });
+
+  it('stays within it with full batches of games, books and their artwork', async () => {
+    const batch = [
+      ...[21, 22, 23].map((id) => work('game', String(id))),
+      ...['OL24W', 'OL25W'].map((id) => work('book', id)),
+    ];
+    const { spent } = await applyAll(batch);
+    expect(Math.max(...spent), spent.join(', ')).toBeLessThanOrEqual(FREE_PLAN_SUBREQUESTS);
+    for (let left = 1; left > 0;) {
+      const answer = await request('/api/import/artwork', { books: [] });
+      left = (answer.body as { games: number }).games;
+    }
+    for (const path of [
+      '/api/import/works?kind=game&title=Game%2010&year=2001',
+      '/api/import/works?kind=book&title=Book%201&author=A&year=2001',
+    ]) {
+      expect((await request(path)).spent, path).toBeLessThanOrEqual(25);
+    }
   });
 
   it('reads each season once in the dry run', async () => {

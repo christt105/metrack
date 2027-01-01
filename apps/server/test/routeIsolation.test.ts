@@ -17,6 +17,7 @@ type Kind = 'allowlisted' | 'admin' | 'selfWrite' | 'byId' | 'list';
 const LIST_QUERIES: Readonly<Record<string, string>> = {
   '/api/import/titles': '?refs=movie:imdb:tt0000603',
   '/api/import/search': '?kind=movie&title=Anything',
+  '/api/import/works': '?kind=book&title=U1%20secret',
   '/api/avatar-candidates': '?type=movie&id=1',
   '/api/search': '?type=movie&q=U1%20secret',
   '/api/resolve-link': '?url=https%3A%2F%2Fwww.themoviedb.org%2Fmovie%2F603',

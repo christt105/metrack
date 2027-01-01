@@ -6,8 +6,13 @@ import {
   planImportedMovie,
   previewSeriesImport,
   type ImportRef,
+  type ImportWorkKind,
+  type ImportWorkMatchRequest,
+  planImportedWork,
   type ImportTitleMatch,
+  type ListyBook,
   type ListyExport,
+  type ListyWork,
   type ListySeries,
   type ListyTitle,
   type ListyWatches,
@@ -19,6 +24,8 @@ import type { ImportLookup } from './ImportLookup';
 import type { ImportReport } from './ImportReport';
 import type { ImportReportRow } from './ImportReportRow';
 import { seriesReportRow } from './seriesReportRow';
+import type { ImportWorkClaim } from './ImportWorkClaim';
+import { settleImportWorks } from './settleImportWorks';
 import type { UnplacedEpisode } from './UnplacedEpisode';
 
 const movieRef = (tmdbId: number): ImportRef => ({
@@ -50,7 +57,11 @@ export class ListyReportBuilder {
       unsupportedLists: file.unsupportedLists,
     };
     const refs = file.movies.flatMap(({ tmdbId }) => (tmdbId === null ? [] : [movieRef(tmdbId)]));
-    const total = refs.length + file.series.length;
+    const works: [ImportWorkKind, ListyWork | ListyBook][] = [
+      ...file.games.map((game): [ImportWorkKind, ListyWork] => ['game', game]),
+      ...file.books.map((book): [ImportWorkKind, ListyBook] => ['book', book]),
+    ];
+    const total = refs.length + file.series.length + works.length;
     let done = 0;
     const advance = (count: number): void => {
       done += count;
@@ -76,7 +87,84 @@ export class ListyReportBuilder {
       }
       advance(1);
     }
+    const claims: ImportWorkClaim[] = [];
+    for (const [kind, work] of works) {
+      const claim = await this.claimWork(report, kind, work);
+      if (claim) claims.push(claim);
+      advance(1);
+    }
+    settleImportWorks(report, claims);
     return report;
+  }
+
+  /** What a game or book is matched to; one that cannot be matched goes straight to the report. */
+  private async claimWork(
+    report: ImportReport,
+    kind: ImportWorkKind,
+    work: ListyWork | ListyBook,
+  ): Promise<ImportWorkClaim | undefined> {
+    const { title, year } = work;
+    const author = 'author' in work ? work.author : null;
+    if (kind === 'game' ? year === null : author === null) {
+      report.unmatched.push({ title, reason: 'no_data' });
+      return;
+    }
+    const request: ImportWorkMatchRequest = { kind, title, year, author };
+    let match;
+    try {
+      match = await this.lookup.work(request);
+    } catch (error) {
+      if (!(error instanceof ApiRequestError)) throw error;
+      if (error.code === 'provider_not_configured') {
+        report.unmatched.push({ title, reason: 'no_provider' });
+        return;
+      }
+      if (![502, 503].includes(error.status)) throw error;
+      report.unmatched.push({ title, reason: 'unavailable' });
+      return;
+    }
+    const { result, pick } = match;
+    if (!pick) {
+      const reason = result === 'not_found' ? 'no_match' : 'unavailable';
+      report.unmatched.push({ title, reason });
+      return;
+    }
+    const { candidate, certainty } = pick;
+    const doubtful = certainty === 'doubtful';
+    const id = candidate.entryId !== null ? `entry-${candidate.entryId}` : candidate.externalId;
+    const key = `${kind}-${id}`;
+    const item = {
+      kind,
+      key,
+      externalId: candidate.externalId,
+      entryId: candidate.entryId,
+      completed: work.marked,
+      completedOn: work.marked ? work.doneOn : null,
+    };
+    const claim = { title, key, doubtful };
+    const next = planImportedWork(candidate.library, item);
+    if (!next) return { ...claim, row: null };
+    const previous = candidate.library?.status;
+    return {
+      ...claim,
+      row: {
+        key,
+        title: candidate.titles[0] ?? title,
+        year: candidate.year,
+        seasons: [],
+        added: 0,
+        known: 0,
+        from: item.completedOn,
+        to: item.completedOn,
+        item,
+        state: { status: next.status, rating: null },
+        ...(previous !== undefined && previous !== next.status ? { previous } : {}),
+        ...(kind === 'book' ? { authors: candidate.authors } : {}),
+        ...(doubtful
+          ? { doubtful: true, sources: [year === null ? title : `${title} (${year})`] }
+          : {}),
+      },
+    };
   }
 
   private addMovie(
@@ -120,7 +208,7 @@ export class ListyReportBuilder {
       from: item.watchedOn,
       to: item.watchedOn,
       item,
-      movie: { status: next.status, rating: next.rating },
+      state: { status: next.status, rating: next.rating },
     });
   }
 

@@ -231,7 +231,23 @@ export function createWorkerServices(
     edit,
     steam,
     ...(tmdb
-      ? { imports: createImportServices(tmdb, fetchForWorker, repositories, logger, now) }
+      ? {
+          imports: createImportServices(
+            tmdb,
+            fetchForWorker,
+            repositories,
+            {
+              images: imageStore,
+              openLibraryLanguage: config.openLibraryLanguage,
+              games:
+                igdbClient && igdbGames && gameArtwork
+                  ? { client: igdbClient, adder: igdbGames, artwork: gameArtwork }
+                  : undefined,
+            },
+            logger,
+            now,
+          ),
+        }
       : {}),
     accountDeletion,
     pushNotifierFor,

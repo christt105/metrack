@@ -1362,9 +1362,11 @@ export const es: Messages = {
         id: 'import-listy',
         title: 'Trae tus listas de Listy',
         steps: [
-          'En Listy, exporta tus listas de películas y series, o todo de una vez en Ajustes > Your data > Export all data, eligiendo .listy. Las listas bloqueadas no salen. Después abre Ajustes, Conexiones, «Importar un historial» y elige «Importar desde Listy». Puedes elegir varios archivos a la vez.',
+          'En Listy, exporta tus listas de películas, series, juegos y libros, o todo de una vez en Ajustes > Your data > Export all data, eligiendo .listy. Las listas bloqueadas no salen. Después abre Ajustes, Conexiones, «Importar un historial» y elige «Importar desde Listy». Puedes elegir varios archivos a la vez.',
           'Una película marcada queda acabada con el día en que la marcaste, y una sin marcar, planeada. De una serie empezada llegan los episodios que marcaste, con la fecha en que acabaste la temporada si Listy la tiene, y una sin empezar queda planeada.',
-          'Una serie marcada entera trae todos los episodios emitidos hasta ese día: el informe lo dice, porque se deducen de la marca. Las temporadas con un número de episodios distinto al de TMDB quedan fuera y se listan. No se importan notas, juegos ni libros, y lo que ya tienes no cambia.',
+          'Una serie marcada entera trae todos los episodios emitidos hasta ese día: el informe lo dice, porque se deducen de la marca. Las temporadas con un número de episodios distinto al de TMDB quedan fuera y se listan. No se importan notas.',
+          'Un juego o libro marcado queda acabado con ese día, y uno sin marcar, planeado. Los juegos se buscan en IGDB por título y año, y los libros en Open Library por título, autor y año. Solo se elige por ti una coincidencia exacta: el resto espera en «por confirmar», y lo que no se encuentra se lista.',
+          'Lo que ya tienes no cambia, con una excepción: un juego en pausa o en progreso sin fecha de fin, como los deja la importación de Steam, pasa a acabado si lo habías marcado. No se tocan sus horas, logros, nota ni reseña.',
         ],
       },
       {

@@ -7,6 +7,8 @@ import {
   type ImportRef,
   type ImportSeriesResponse,
   type ImportTitleMatch,
+  type ImportWorkMatch,
+  type ImportWorkMatchRequest,
   type SourceEpisode,
 } from '@metrack/domain';
 import { ApiRequestError } from '../../api/ApiRequestError';
@@ -58,6 +60,15 @@ export class ImportLookup {
   search(kind: ImportRef['kind'], title: string): Promise<ImportTitleMatch> {
     return retryWhileBusy(
       () => this.api.search(kind, title),
+      ({ result }) => result === 'busy',
+      this.wait,
+    );
+  }
+
+  /** What a game or book is on its provider or in the library. */
+  work(request: ImportWorkMatchRequest): Promise<ImportWorkMatch> {
+    return retryWhileBusy(
+      () => this.api.matchWork(request),
       ({ result }) => result === 'busy',
       this.wait,
     );

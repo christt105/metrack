@@ -1,8 +1,8 @@
 # History import
 
-What the importers of a watch history share: placing episodes on TMDB, a report that writes nothing, choosing titles and writing them in batches. The history is read in the browser and only titles already matched and episodes by TMDB id reach the server, so another service only needs its own parser and matching.
+What the importers of a history share: placing episodes on TMDB, a report that writes nothing, choosing titles and writing them in batches. The history is read in the browser and only titles already matched and episodes by TMDB id reach the server, so another service only needs its own parser and matching.
 
-It needs `TMDB_API_KEY`. Without it `features.imports` in `GET /api/health` is false and the routes answer 501 `provider_not_configured`. [TVmaze](https://www.tvmaze.com/api), which needs no key, gives the ids and episode lists of series known by their TVmaze id. The routes are in [api.md](api.md#history-import).
+Movies and series are covered here; the games and books of a Listy export are matched by name, see [listy-import.md](listy-import.md#games-and-books). It needs `TMDB_API_KEY`. Without it `features.imports` in `GET /api/health` is false and the routes answer 501 `provider_not_configured`. [TVmaze](https://www.tvmaze.com/api), which needs no key, gives the ids and episode lists of series known by their TVmaze id. The routes are in [api.md](api.md#history-import).
 
 ## Finding titles and episodes
 
@@ -29,6 +29,7 @@ A series the user follows in another TMDB episode ordering is matched against th
 
 `POST /api/import/apply` receives titles already matched and episodes by TMDB id, and checks all of it again: real days that are not in the future, and episodes that exist in their season on TMDB (the others are refused one by one and counted).
 
+- A game or book is written through `planImportedWork`, which follows the movie rule below, with the exception for games in [listy-import.md](listy-import.md#what-the-library-already-has).
 - A movie the library lacks, or has as planned without dates, becomes completed on the day it was watched. Any other movie stays as it is.
 - A season or movie can also bring `tracking`: its status, start, finish and rating (`ImportedTracking`). Only one not started yet takes the status, and a season is only completed by its episodes. On any other, the dates and rating it lacks are filled in and the rest stays.
 - An episode is only added when nothing is recorded for it: watched, skipped and abandoned episodes stay as they are, and so does a season completed without its episodes. Importing the same history again writes nothing.
@@ -38,7 +39,7 @@ A series the user follows in another TMDB episode ordering is matched against th
 
 ## Limits
 
-Each request stays under the 50 subrequests of the Workers free plan, counting every statement of a D1 batch. `IMPORT_BUDGET` has the cost of each step and `importWorkerBudget.test.ts` measures them. What does not fit comes back `deferred`, or `partial` with the seasons left, and the web app sends it again; a series of 40 seasons takes about 20 requests. The state is only in the library, so an import cut half way goes on by importing the same history again.
+Adding a game or a book costs a known amount too (`IMPORT_BUDGET.game` and `book`), and linking a base game to its DLC of the library is one statement however many there are. Each request stays under the 50 subrequests of the Workers free plan, counting every statement of a D1 batch. `IMPORT_BUDGET` has the cost of each step and `importWorkerBudget.test.ts` measures them. What does not fit comes back `deferred`, or `partial` with the seasons left, and the web app sends it again; a series of 40 seasons takes about 20 requests. The state is only in the library, so an import cut half way goes on by importing the same history again.
 
 TVmaze allows about 20 requests every 10 seconds. When it asks to slow down the page waits a few seconds and asks again, and after about half a minute it leaves the title out as unavailable.
 

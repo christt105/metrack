@@ -181,7 +181,7 @@ export class MalReportBuilder {
       from: next.startedAt ?? next.finishedAt,
       to: next.finishedAt ?? next.startedAt,
       item,
-      movie: { status: next.status, rating: next.rating },
+      state: { status: next.status, rating: next.rating },
       sources: [entry.title],
       ...(doubtful ? { doubtful } : {}),
     });

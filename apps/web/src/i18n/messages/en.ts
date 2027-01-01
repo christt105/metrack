@@ -1347,9 +1347,11 @@ export const en = {
         id: 'import-listy',
         title: 'Bring your lists from Listy',
         steps: [
-          'In Listy, export your movie and series lists, or everything at once in Settings > Your data > Export all data, choosing .listy. Locked lists are not exported. Then open Settings, Connections, "Import a history" and choose "Import from Listy". You can choose several files at once.',
+          'In Listy, export your movie, series, game and book lists, or everything at once in Settings > Your data > Export all data, choosing .listy. Locked lists are not exported. Then open Settings, Connections, "Import a history" and choose "Import from Listy". You can choose several files at once.',
           'A marked movie becomes completed on the day you marked it, and an unmarked one planned. A series you started brings the episodes you ticked, dated with the day the season was finished when Listy has it, and one you never started is planned.',
-          'A series marked as a whole brings every episode aired up to that day: the preview says so, because they are deduced from the mark. Seasons whose number of episodes differs from TMDB are left out and listed. Ratings, games and books are not imported, and what you already have stays as it is.',
+          'A series marked as a whole brings every episode aired up to that day: the preview says so, because they are deduced from the mark. Seasons whose number of episodes differs from TMDB are left out and listed. Ratings are not imported.',
+          'A game or book you marked becomes completed on that day, and an unmarked one planned. Games are looked up on IGDB by title and year, and books on Open Library by title, author and year. Only an exact match is chosen for you: the rest wait under “to confirm”, and what cannot be found is listed.',
+          'What you already have stays as it is, with one exception: a game left paused or in progress without a finish date, as the Steam import leaves them, becomes completed when you marked it. Its hours, achievements, rating and review are not touched.',
         ],
       },
       {

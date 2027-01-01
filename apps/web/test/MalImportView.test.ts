@@ -89,7 +89,7 @@ describe('MalImportView', () => {
     await box.setValue(true);
     await wrapper.get('[data-test="import-apply"]').trigger('click');
     await flushPromises();
-    expect(imports.apply.mock.calls[0]![0].map(({ tmdbId }) => tmdbId)).toEqual([
+    expect(imports.apply.mock.calls[0]![0].map((item) => 'tmdbId' in item && item.tmdbId)).toEqual([
       700, 500, 600, 800,
     ]);
     expect(wrapper.get('[data-test="import-result"]').text()).toContain('added to 4 titles');

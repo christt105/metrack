@@ -1,5 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils';
+import type { ImportApplyResponse, ImportWorkMatch } from '@metrack/domain';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiRequestError } from '../src/api/ApiRequestError';
 import ImportPanel from '../src/components/import/ImportPanel.vue';
 import ListyImportView from '../src/views/ListyImportView.vue';
 import { fakeListyApi } from './listyFixtures';
@@ -65,5 +67,50 @@ describe('ListyImportView', () => {
   it('is linked from the imports panel', async () => {
     const { wrapper } = await mountWithApi(ImportPanel, {}, { available: true });
     expect(wrapper.find('[data-test="listy-import-link"]').exists()).toBe(true);
+  });
+
+  it('does not report covers that could not be copied as a failed import', async () => {
+    const imports = {
+      ...fakeListyApi(),
+      matchWork: vi.fn(async (): Promise<ImportWorkMatch> => ({
+        result: 'found',
+        pick: {
+          certainty: 'sure',
+          candidate: {
+            externalId: '1',
+            entryId: null,
+            titles: ['Glass Garden'],
+            year: 2019,
+            authors: [],
+            library: null,
+          },
+        },
+      })),
+      apply: vi.fn(async (): Promise<ImportApplyResponse> => ({
+        outcomes: [
+          { key: 'game-1', result: 'imported', added: 0, changed: true, rejected: 0, entryId: 3 },
+        ],
+      })),
+      artwork: vi.fn(async () => {
+        throw new ApiRequestError('No covers', 500, 'internal');
+      }),
+    };
+    const { wrapper } = await mountWithApi(ListyImportView, { imports });
+    const games = listy('Videogames', [
+      {
+        title: 'Glass Garden',
+        marked: true,
+        url: '',
+        attributes: [{ key: 'DATE', value: '2019' }],
+      },
+    ]);
+    await choose(wrapper as VueWrapper, games);
+    await wrapper.get('[data-test="import-apply"]').trigger('click');
+    await flushPromises();
+    expect(imports.artwork).toHaveBeenCalled();
+    expect(wrapper.get('[data-test="import-result"]').text()).toContain('Done: 1 title imported.');
+    expect(wrapper.find('[data-test="import-artwork-pending"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('No covers');
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 });

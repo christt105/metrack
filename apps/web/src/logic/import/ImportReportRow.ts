@@ -1,4 +1,9 @@
-import type { ImportItem, ImportMovieLibrary, ImportSeasonPreview } from '@metrack/domain';
+import type {
+  ImportItem,
+  ImportMovieLibrary,
+  ImportSeasonPreview,
+  MediaStatus,
+} from '@metrack/domain';
 
 /** One title an import can write, and what it would write. */
 export interface ImportReportRow {
@@ -17,8 +22,12 @@ export interface ImportReportRow {
   to: string | null;
   /** What to send to import it. */
   item: ImportItem;
-  /** What a movie would be left at, when the history has more than its viewing. */
-  movie?: Pick<ImportMovieLibrary, 'status' | 'rating'>;
+  /** What a movie, game or book would be left at, when the history has more than its viewing. */
+  state?: Pick<ImportMovieLibrary, 'status' | 'rating'>;
+  /** The status the library has of a game or book that would change. */
+  previous?: MediaStatus;
+  /** The authors of a book. */
+  authors?: string[];
   /** The titles of the history it comes from, when several may be joined in one. */
   sources?: string[];
   /** Set when the episodes are not in the history one by one but stand for a series marked whole, up to this day. */

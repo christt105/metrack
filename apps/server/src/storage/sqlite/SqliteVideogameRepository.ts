@@ -1,7 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Videogame } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
-import { inheritParentStatement, shareParentStatements } from '../mapping/sharedParentSql.js';
+import {
+  inheritParentStatement,
+  linkDlcsStatement,
+  shareParentStatements,
+} from '../mapping/sharedParentSql.js';
 import { videogameTable } from '../mapping/videogameTable.js';
 import type { VideogameRepository } from '../repositories/VideogameRepository.js';
 import type { CatalogSteamGame } from '../repositories/CatalogSteamGame.js';
@@ -49,6 +53,11 @@ export class SqliteVideogameRepository
       baseId,
       parentIgdbId,
     );
+  }
+
+  async linkDlcs(baseId: number, parentIgdbId: number): Promise<void> {
+    const { sql, params } = linkDlcsStatement(baseId, parentIgdbId, this.scope.userId());
+    this.db.prepare(sql).run(...params);
   }
 
   async shareParent(id: number, parentId: number): Promise<void> {

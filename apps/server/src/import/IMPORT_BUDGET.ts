@@ -32,4 +32,8 @@ export const IMPORT_BUDGET = {
   writeWatches: 2,
   /** Writing the entry of one season with them. */
   writeSeason: 1,
+  /** A game: the library, the sign-in and the metadata from IGDB, its rows, the pending mark and the link to its base game. */
+  game: 16,
+  /** A book: looking it up, asking Open Library for the work and writing it. */
+  book: 9,
 } as const;
