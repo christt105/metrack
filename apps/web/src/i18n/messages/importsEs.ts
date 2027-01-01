@@ -1,4 +1,5 @@
 import { CORNPOP_MAX_MEGABYTES } from '../../logic/import/CORNPOP_MAX_MEGABYTES';
+import { LISTY_MAX_MEGABYTES } from '../../logic/import/LISTY_MAX_MEGABYTES';
 import { MAL_EXPORT_URL } from '../../logic/import/MAL_EXPORT_URL';
 import { MAL_MAX_MEGABYTES } from '../../logic/import/MAL_MAX_MEGABYTES';
 import type { importsEn } from './importsEn';
@@ -27,6 +28,20 @@ export const importsEs: typeof importsEn = {
     },
     credit: 'Datos de series de',
     license: 'con licencia CC BY-SA.',
+  },
+  listy: {
+    link: 'Importar desde Listy',
+    title: 'Importar desde Listy',
+    hint: 'Elige los archivos .listy que exporta Listy para ver qué añadirían: películas y series, todavía no juegos ni libros. Los archivos no salen de este dispositivo y no se escribe nada hasta que importes.',
+    export:
+      'En Listy, exporta cada lista que quieras traer. Cada exportación es un archivo .listy, y aquí puedes elegir varios a la vez.',
+    choose: 'Listas exportadas (.listy)',
+    formatErrors: {
+      too_large: `El archivo pasa de ${LISTY_MAX_MEGABYTES} MB, demasiado grande para una lista.`,
+      not_json: 'Este archivo no es JSON. Elige el archivo tal como lo exportó Listy.',
+      not_listy: 'Esto no es una exportación de Listy.',
+      invalid: 'El archivo tiene datos que metrack no entiende',
+    },
   },
   mal: {
     link: 'Importar desde MyAnimeList',
@@ -62,6 +77,10 @@ export const importsEs: typeof importsEn = {
   unwatched: (n) => `${count(n, 'título no tiene', 'títulos no tienen')} nada visto.`,
   favorites: (n) =>
     `${count(n, 'favorito no se importa', 'favoritos no se importan')}: metrack no tiene favoritos.`,
+  deduced: (upTo: string) =>
+    `Deducido de que la serie está marcada como vista: todos los episodios emitidos hasta el ${upTo}.`,
+  unsupportedLists: (n: number) =>
+    `${count(n, 'lista', 'listas')} de juegos, libros u otro tipo sin importar.`,
   selectAll: 'Seleccionar todo',
   selectNone: 'No seleccionar nada',
   movie: 'Película',
@@ -83,6 +102,7 @@ export const importsEs: typeof importsEn = {
   unmatchedReasons: {
     not_found: 'no está en TMDB',
     unavailable: 'no se ha podido leer ahora, vuelve a intentarlo más tarde',
+    no_id: 'no tiene dirección de TMDB en el archivo',
   },
   unplaced: (n) => count(n, 'episodio que se queda fuera', 'episodios que se quedan fuera'),
   unplacedHint:
@@ -92,6 +112,7 @@ export const importsEs: typeof importsEn = {
     no_match: 'Ningún episodio de TMDB es con seguridad el mismo',
     unread: 'La lista de episodios de TMDB no se ha podido leer entera',
     unverified: 'La numeración no se ha podido comprobar',
+    other_length: 'TMDB tiene otro número de episodios en esa temporada',
   },
   leftOut: (n) =>
     count(
@@ -105,6 +126,8 @@ export const importsEs: typeof importsEn = {
     unverified: 'el número de episodios no dice dónde van en TMDB',
     overlap: 'otro título de la lista ocupa el mismo sitio en TMDB',
     unread: 'la lista de episodios de TMDB no se ha podido leer entera',
+    no_day: 'marcada como vista, pero sin ninguna fecha para saber qué episodios se habían emitido',
+    not_aired: 'marcada como vista, pero no se había emitido ningún episodio ese día',
   },
   done: (titles, added) =>
     `Hecho: ${count(added, 'visionado añadido', 'visionados añadidos')} en ${count(titles, 'título', 'títulos')}.`,

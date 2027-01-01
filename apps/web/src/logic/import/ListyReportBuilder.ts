@@ -1,0 +1,191 @@
+import {
+  importRefKey,
+  placeListyEpisodes,
+  placeListyMarked,
+  placeListySeasons,
+  planImportedMovie,
+  previewSeriesImport,
+  type ImportRef,
+  type ImportTitleMatch,
+  type ListyExport,
+  type ListySeries,
+  type ListyTitle,
+  type ListyWatches,
+  type PlacedWatch,
+} from '@metrack/domain';
+import { ApiRequestError } from '../../api/ApiRequestError';
+import type { BatchProgress } from '../BatchProgress';
+import type { ImportLookup } from './ImportLookup';
+import type { ImportReport } from './ImportReport';
+import { seriesReportRow } from './seriesReportRow';
+import type { UnplacedEpisode } from './UnplacedEpisode';
+
+const movieRef = (tmdbId: number): ImportRef => ({
+  kind: 'movie',
+  source: 'tmdb',
+  id: String(tmdbId),
+});
+
+const isWhole = (show: ListySeries): boolean =>
+  show.marked && show.seasons.every((season) => season.watched === null);
+
+const hasWatched = (show: ListySeries): boolean =>
+  isWhole(show) || show.seasons.some((season) => season.watched?.includes(true));
+
+/** Works out what importing Listy lists would add to the library. Writes nothing. */
+export class ListyReportBuilder {
+  constructor(private readonly lookup: ImportLookup) {}
+
+  async build(
+    file: ListyExport,
+    today: string,
+    onProgress: (progress: BatchProgress) => void = () => {},
+  ): Promise<ImportReport> {
+    const shows = file.series.filter(hasWatched);
+    const report: ImportReport = {
+      rows: [],
+      upToDate: 0,
+      unwatched: file.series.length - shows.length,
+      favorites: 0,
+      unmatched: [],
+      unplaced: [],
+      leftOut: [],
+      unsupportedLists: file.unsupportedLists,
+    };
+    const refs = file.movies.flatMap(({ tmdbId }) => (tmdbId === null ? [] : [movieRef(tmdbId)]));
+    const total = refs.length + shows.length;
+    let done = 0;
+    const advance = (count: number): void => {
+      done += count;
+      onProgress({ done, total });
+    };
+    advance(0);
+    const matches = await this.lookup.titles(refs, advance);
+    for (const movie of file.movies) this.addMovie(report, movie, matches);
+    for (const show of shows) {
+      const { title, tmdbId } = show;
+      if (tmdbId === null) {
+        report.unmatched.push({ title, reason: 'no_id' });
+      } else {
+        try {
+          await this.addShow(report, show, tmdbId, today);
+        } catch (error) {
+          const passing =
+            error instanceof ApiRequestError && [404, 502, 503].includes(error.status);
+          if (!passing) throw error;
+          const reason = error.status === 404 ? 'not_found' : 'unavailable';
+          report.unmatched.push({ title, reason });
+        }
+      }
+      advance(1);
+    }
+    return report;
+  }
+
+  private addMovie(
+    report: ImportReport,
+    movie: ListyTitle,
+    matches: ReadonlyMap<string, ImportTitleMatch>,
+  ): void {
+    const { tmdbId } = movie;
+    if (tmdbId === null) {
+      report.unmatched.push({ title: movie.title, reason: 'no_id' });
+      return;
+    }
+    const match = matches.get(importRefKey(movieRef(tmdbId)));
+    if (!match || match.tmdbId === null) {
+      const unavailable = match?.result === 'busy' || match?.result === 'unavailable';
+      const reason = unavailable ? 'unavailable' : 'not_found';
+      report.unmatched.push({ title: movie.title, reason });
+      return;
+    }
+    const key = `movie-${tmdbId}`;
+    const watched = { kind: 'movie' as const, key, tmdbId, watchedOn: movie.doneOn };
+    const planned = {
+      status: 'planned' as const,
+      startedOn: null,
+      finishedOn: null,
+      rating: null,
+    };
+    const item = movie.marked ? watched : { ...watched, watchedOn: null, tracking: planned };
+    const next = planImportedMovie(match.library ?? null, item);
+    if (!next) {
+      report.upToDate += 1;
+      return;
+    }
+    report.rows.push({
+      key,
+      title: match.title ?? movie.title,
+      year: match.year,
+      seasons: [],
+      added: next.status === 'completed' ? 1 : 0,
+      known: 0,
+      from: item.watchedOn,
+      to: item.watchedOn,
+      item,
+      movie: { status: next.status, rating: next.rating },
+    });
+  }
+
+  private async addShow(
+    report: ImportReport,
+    show: ListySeries,
+    tmdbId: number,
+    today: string,
+  ): Promise<void> {
+    const { title, year, seasons, grouped, library } = await this.lookup.series(tmdbId);
+    const regular = grouped ? (await this.lookup.series(tmdbId, true)).seasons : seasons;
+    const name = title ?? show.title;
+    const whole = isWhole(show);
+    const until = show.doneOn ?? show.updatedOn;
+    if (whole && until === null) {
+      report.leftOut?.push({ title: name, episodes: 0, reason: 'no_day' });
+      return;
+    }
+    const places = whole ? [] : placeListySeasons(show.seasons, regular);
+    const wanted = whole
+      ? regular
+      : places.flatMap(({ number }) => (number === null || number === 0 ? [] : [number]));
+    const catalog = await this.lookup.episodes(tmdbId, wanted, true);
+    let found: ListyWatches;
+    if (whole) {
+      const placed = placeListyMarked(catalog.episodes, until ?? today, show.doneOn);
+      found = { placed, unplaced: [] };
+      if (catalog.unread.length > 0) {
+        report.leftOut?.push({ title: name, episodes: 0, reason: 'unread' });
+      } else if (placed.length === 0) {
+        report.leftOut?.push({ title: name, episodes: 0, reason: 'not_aired' });
+      }
+    } else {
+      found = placeListyEpisodes(places, catalog.episodes, catalog.unread);
+    }
+    const unplaced: UnplacedEpisode[] = found.unplaced.map((episode) => ({
+      ...episode,
+      title: null,
+    }));
+    let { placed } = found;
+    let { episodes } = catalog;
+    if (grouped && placed.length > 0) {
+      episodes = (await this.lookup.episodes(tmdbId, seasons)).episodes;
+      const byId = new Map(episodes.map((episode) => [episode.tmdbId, episode]));
+      placed = placed.flatMap(({ episode, watchedOn }): PlacedWatch[] => {
+        const own = byId.get(episode.tmdbId);
+        if (own) return [{ episode: own, watchedOn }];
+        const { seasonNumber: season, number } = episode;
+        unplaced.push({ season, number, title: null, reason: 'no_match' });
+        return [];
+      });
+    }
+    if (unplaced.length > 0) report.unplaced.push({ title: name, episodes: unplaced });
+    if (placed.length === 0) return;
+    const preview = previewSeriesImport(placed, episodes, library, today);
+    if (preview.added === 0) {
+      report.upToDate += 1;
+      return;
+    }
+    report.rows.push({
+      ...seriesReportRow({ key: `series-${tmdbId}`, title: name, year, tmdbId }, preview),
+      ...(whole && until !== null ? { deducedUpTo: until } : {}),
+    });
+  }
+}

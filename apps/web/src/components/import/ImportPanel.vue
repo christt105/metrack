@@ -19,6 +19,11 @@ const messages = useMessages();
         {{ messages.imports.mal.link }}
       </RouterLink>
     </p>
+    <p v-if="available">
+      <RouterLink :to="{ name: 'listy-import' }" class="tap" data-test="listy-import-link">
+        {{ messages.imports.listy.link }}
+      </RouterLink>
+    </p>
     <p v-else class="muted">{{ messages.imports.notConfigured }}</p>
   </div>
 </template>

@@ -25,11 +25,12 @@ const error = ref<unknown>(null);
 
 const added = computed(() => sure.value.reduce((sum, row) => sum + row.added, 0));
 const notes = computed(() => {
-  const { upToDate, unwatched, favorites, extras } = props.report;
+  const { upToDate, unwatched, favorites, unsupportedLists, extras } = props.report;
   return [
     ...(upToDate > 0 ? [messages.imports.upToDate(upToDate)] : []),
     ...(unwatched > 0 ? [messages.imports.unwatched(unwatched)] : []),
     ...(favorites > 0 ? [messages.imports.favorites(favorites)] : []),
+    ...(unsupportedLists ? [messages.imports.unsupportedLists(unsupportedLists)] : []),
     ...(extras?.dates ? [messages.imports.mal.dates(extras.dates)] : []),
     ...(extras?.rewatched ? [messages.imports.mal.rewatched(extras.rewatched)] : []),
     ...(extras?.comments ? [messages.imports.mal.comments(extras.comments)] : []),

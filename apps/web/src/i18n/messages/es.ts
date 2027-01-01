@@ -1359,6 +1359,15 @@ export const es: Messages = {
         ],
       },
       {
+        id: 'import-listy',
+        title: 'Trae tus listas de Listy',
+        steps: [
+          'En Listy, exporta tus listas de películas y series. Cada exportación es un archivo .listy. Después abre Ajustes, Conexiones, «Importar un historial» y elige «Importar desde Listy». Puedes elegir varios archivos a la vez.',
+          'Una película marcada queda acabada con el día en que la marcaste, y una sin marcar, planeada. De una serie empezada llegan los episodios que marcaste, con la fecha en que acabaste la temporada si Listy la tiene.',
+          'Una serie marcada entera trae todos los episodios emitidos hasta ese día: el informe lo dice, porque se deducen de la marca. Las temporadas con un número de episodios distinto al de TMDB quedan fuera y se listan. No se importan notas, juegos ni libros, y lo que ya tienes no cambia.',
+        ],
+      },
+      {
         id: 'public',
         title: 'Tu página pública',
         steps: [

@@ -18,6 +18,8 @@ export interface ImportReport {
   unplaced: UnplacedTitle[];
   /** Entries of a list that keeps no episode numbers, whole or in part, without a certain place on TMDB. */
   leftOut?: LeftOutEntry[];
+  /** Lists of a kind that is not imported. */
+  unsupportedLists?: number;
   /** What a MyAnimeList export has that is not imported. */
   extras?: MalExtras;
 }
