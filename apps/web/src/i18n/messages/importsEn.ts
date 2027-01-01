@@ -35,7 +35,7 @@ export const importsEn = {
     title: 'Import from Listy',
     hint: 'Choose the .listy files Listy exports to see what they would add: movies and series, not yet games or books. The files stay on this device and nothing is written until you import.',
     export:
-      'In Listy, export each list you want to bring. Each export is a .listy file, and you can choose several here at once.',
+      'In Listy, export each list you want to bring, or everything at once in Settings > Your data > Export all data, choosing .listy. Locked lists are not exported. You can choose several files here at once.',
     choose: 'Exported lists (.listy)',
     formatErrors: {
       too_large: `The file is over ${LISTY_MAX_MEGABYTES} MB, too large for a list.`,

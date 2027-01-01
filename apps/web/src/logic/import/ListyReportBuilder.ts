@@ -17,6 +17,7 @@ import { ApiRequestError } from '../../api/ApiRequestError';
 import type { BatchProgress } from '../BatchProgress';
 import type { ImportLookup } from './ImportLookup';
 import type { ImportReport } from './ImportReport';
+import type { ImportReportRow } from './ImportReportRow';
 import { seriesReportRow } from './seriesReportRow';
 import type { UnplacedEpisode } from './UnplacedEpisode';
 
@@ -26,11 +27,8 @@ const movieRef = (tmdbId: number): ImportRef => ({
   id: String(tmdbId),
 });
 
-const isWhole = (show: ListySeries): boolean =>
-  show.marked && show.seasons.every((season) => season.watched === null);
-
-const hasWatched = (show: ListySeries): boolean =>
-  isWhole(show) || show.seasons.some((season) => season.watched?.includes(true));
+const hasTicked = (show: ListySeries): boolean =>
+  show.seasons.some((season) => season.watched?.includes(true));
 
 /** Works out what importing Listy lists would add to the library. Writes nothing. */
 export class ListyReportBuilder {
@@ -41,11 +39,10 @@ export class ListyReportBuilder {
     today: string,
     onProgress: (progress: BatchProgress) => void = () => {},
   ): Promise<ImportReport> {
-    const shows = file.series.filter(hasWatched);
     const report: ImportReport = {
       rows: [],
       upToDate: 0,
-      unwatched: file.series.length - shows.length,
+      unwatched: 0,
       favorites: 0,
       unmatched: [],
       unplaced: [],
@@ -53,7 +50,7 @@ export class ListyReportBuilder {
       unsupportedLists: file.unsupportedLists,
     };
     const refs = file.movies.flatMap(({ tmdbId }) => (tmdbId === null ? [] : [movieRef(tmdbId)]));
-    const total = refs.length + shows.length;
+    const total = refs.length + file.series.length;
     let done = 0;
     const advance = (count: number): void => {
       done += count;
@@ -62,7 +59,7 @@ export class ListyReportBuilder {
     advance(0);
     const matches = await this.lookup.titles(refs, advance);
     for (const movie of file.movies) this.addMovie(report, movie, matches);
-    for (const show of shows) {
+    for (const show of file.series) {
       const { title, tmdbId } = show;
       if (tmdbId === null) {
         report.unmatched.push({ title, reason: 'no_id' });
@@ -127,6 +124,16 @@ export class ListyReportBuilder {
     });
   }
 
+  private plannedRow(
+    title: { key: string; title: string; year: number | null; tmdbId: number },
+    season: number,
+    today: string,
+  ): ImportReportRow {
+    const planned = { status: 'planned' as const, startedOn: null, finishedOn: null, rating: null };
+    const tracking = new Map([[season, planned]]);
+    return seriesReportRow(title, previewSeriesImport([], [], null, today, tracking));
+  }
+
   private async addShow(
     report: ImportReport,
     show: ListySeries,
@@ -136,7 +143,16 @@ export class ListyReportBuilder {
     const { title, year, seasons, grouped, library } = await this.lookup.series(tmdbId);
     const regular = grouped ? (await this.lookup.series(tmdbId, true)).seasons : seasons;
     const name = title ?? show.title;
-    const whole = isWhole(show);
+    const key = `series-${tmdbId}`;
+    const ticked = hasTicked(show);
+    if (!show.marked && !ticked) {
+      const first = regular[0];
+      if (first === undefined) report.unwatched += 1;
+      else if (library) report.upToDate += 1;
+      else report.rows.push(this.plannedRow({ key, title: name, year, tmdbId }, first, today));
+      return;
+    }
+    const whole = show.marked && !ticked;
     const until = show.doneOn ?? show.updatedOn;
     if (whole && until === null) {
       report.leftOut?.push({ title: name, episodes: 0, reason: 'no_day' });
@@ -184,7 +200,7 @@ export class ListyReportBuilder {
       return;
     }
     report.rows.push({
-      ...seriesReportRow({ key: `series-${tmdbId}`, title: name, year, tmdbId }, preview),
+      ...seriesReportRow({ key, title: name, year, tmdbId }, preview),
       ...(whole && until !== null ? { deducedUpTo: until } : {}),
     });
   }

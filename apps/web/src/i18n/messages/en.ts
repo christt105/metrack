@@ -1347,8 +1347,8 @@ export const en = {
         id: 'import-listy',
         title: 'Bring your lists from Listy',
         steps: [
-          'In Listy, export your movie and series lists. Each export is a .listy file. Then open Settings, Connections, "Import a history" and choose "Import from Listy". You can choose several files at once.',
-          'A marked movie becomes completed on the day you marked it, and an unmarked one planned. A series you started brings the episodes you ticked, dated with the day the season was finished when Listy has it.',
+          'In Listy, export your movie and series lists, or everything at once in Settings > Your data > Export all data, choosing .listy. Locked lists are not exported. Then open Settings, Connections, "Import a history" and choose "Import from Listy". You can choose several files at once.',
+          'A marked movie becomes completed on the day you marked it, and an unmarked one planned. A series you started brings the episodes you ticked, dated with the day the season was finished when Listy has it, and one you never started is planned.',
           'A series marked as a whole brings every episode aired up to that day: the preview says so, because they are deduced from the mark. Seasons whose number of episodes differs from TMDB are left out and listed. Ratings, games and books are not imported, and what you already have stays as it is.',
         ],
       },

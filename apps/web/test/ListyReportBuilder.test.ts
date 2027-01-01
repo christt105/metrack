@@ -102,14 +102,52 @@ describe('ListyReportBuilder', () => {
     );
   });
 
-  it('counts the series with nothing watched and the lists it does not read', async () => {
+  it.each([
+    ['no episode strings', []],
+    ['only zeros', [season(1, '000'), season(2, '00')]],
+  ])('takes a marked series with %s as marked whole', async (_, seasons) => {
+    const report = await build({
+      series: [show({ marked: true, doneOn: '2026-01-09', seasons })],
+    });
+    expect(report.rows[0]).toMatchObject({ added: 4, deducedUpTo: '2026-01-09' });
+  });
+
+  it('plans the first season of an unmarked series with nothing watched', async () => {
     const report = await build({
       series: [show({ seasons: [season(1, '000')] })],
       unsupportedLists: 2,
     });
-    expect(report.unwatched).toBe(1);
+    expect(report.rows).toMatchObject([
+      { added: 0, from: null, to: null, seasons: [{ number: 1, status: 'planned' }] },
+    ]);
+    expect(report.rows[0]?.item).toEqual({
+      kind: 'series',
+      key: 'series-700',
+      tmdbId: 700,
+      seasons: [
+        {
+          number: 1,
+          episodes: [],
+          tracking: { status: 'planned', startedOn: null, finishedOn: null, rating: null },
+        },
+      ],
+    });
     expect(report.unsupportedLists).toBe(2);
+  });
+
+  it('leaves a planned series the library already has as it is', async () => {
+    const api = fakeListyApi();
+    const series = api.series.bind(api);
+    api.series = async (tmdbId) => ({
+      ...(await series(tmdbId)),
+      library: { seasons: [], recorded: [], skipped: [] },
+    });
+    const report = await new ListyReportBuilder(new ImportLookup(api)).build(
+      { movies: [], series: [show({})], unsupportedLists: 0 },
+      TODAY,
+    );
     expect(report.rows).toEqual([]);
+    expect(report.upToDate).toBe(1);
   });
 
   it('lists a series TMDB does not have', async () => {
