@@ -3,6 +3,7 @@ import { solidImage } from './sampleImages.js';
 
 /** Writes without ids that only touch the caller's own data; user 1's data must stay as it was. */
 export const ISOLATION_SELF_WRITES: Readonly<Record<string, IsolationSelfWrite>> = {
+  'POST /api/import/artwork': { payload: { books: [1] }, statuses: [200] },
   'POST /api/tokens': {
     payload: { name: 'U2 token', scope: 'read', expiresInDays: null },
     statuses: [201],

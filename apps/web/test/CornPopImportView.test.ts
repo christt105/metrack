@@ -73,7 +73,9 @@ describe('CornPopImportView', () => {
     await button.trigger('click');
     await flushPromises();
     expect(imports.apply).toHaveBeenCalledTimes(1);
-    expect(imports.apply.mock.calls[0]![0].map((item) => item.tmdbId)).toEqual([500, 600]);
+    expect(imports.apply.mock.calls[0]![0].map((item) => 'tmdbId' in item && item.tmdbId)).toEqual([
+      500, 600,
+    ]);
     expect(wrapper.get('[data-test="import-result"]').text()).toContain(
       'Done: 4 viewings added to 2 titles.',
     );

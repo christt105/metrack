@@ -55,10 +55,24 @@ const series = {
   additionalProperties: false,
 } as const;
 
+const work = {
+  type: 'object',
+  properties: {
+    kind: { enum: ['game', 'book'] },
+    key,
+    externalId: { type: ['string', 'null'], pattern: '^([1-9][0-9]{0,8}|OL[1-9][0-9]{0,11}W)$' },
+    entryId: { type: ['integer', 'null'], minimum: 1, maximum: 2_147_483_647 },
+    completed: { type: 'boolean' },
+    completedOn: day,
+  },
+  required: ['kind', 'key', 'externalId', 'entryId', 'completed', 'completedOn'],
+  additionalProperties: false,
+} as const;
+
 /** The titles of a history to write, as `ImportApplyRequest`. */
 export const importApplyBody = {
   type: 'object',
-  properties: { items: { type: 'array', items: { anyOf: [movie, series] } } },
+  properties: { items: { type: 'array', items: { anyOf: [movie, series, work] } } },
   required: ['items'],
   additionalProperties: false,
 } as const;

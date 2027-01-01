@@ -32,7 +32,7 @@ export const importsEs: typeof importsEn = {
   listy: {
     link: 'Importar desde Listy',
     title: 'Importar desde Listy',
-    hint: 'Elige los archivos .listy que exporta Listy para ver qué añadirían: películas y series, todavía no juegos ni libros. Los archivos no salen de este dispositivo y no se escribe nada hasta que importes.',
+    hint: 'Elige los archivos .listy que exporta Listy para ver qué añadirían: películas, series, juegos y libros. Los archivos no salen de este dispositivo y no se escribe nada hasta que importes.',
     export:
       'En Listy, exporta cada lista que quieras traer, o todo de una vez en Ajustes > Your data > Export all data, eligiendo .listy. Las listas bloqueadas no salen. Aquí puedes elegir varios archivos a la vez.',
     choose: 'Listas exportadas (.listy)',
@@ -73,17 +73,18 @@ export const importsEs: typeof importsEn = {
     rows === 0
       ? 'No hay nada nuevo que importar.'
       : `${count(rows, 'título', 'títulos')} por importar, con ${count(added, 'visionado', 'visionados')}.`,
+  summaryTitles: (rows) => `${count(rows, 'título', 'títulos')} por importar.`,
   upToDate: (n) => `${count(n, 'título ya está', 'títulos ya están')} en tu biblioteca.`,
   unwatched: (n) => `${count(n, 'título no tiene', 'títulos no tienen')} nada visto.`,
   favorites: (n) =>
     `${count(n, 'favorito no se importa', 'favoritos no se importan')}: metrack no tiene favoritos.`,
   deduced: (upTo: string) =>
     `Deducido de que la serie está marcada como vista: todos los episodios emitidos hasta el ${upTo}.`,
-  unsupportedLists: (n: number) =>
-    `${count(n, 'lista', 'listas')} de juegos, libros u otro tipo sin importar.`,
+  unsupportedLists: (n: number) => `${count(n, 'lista', 'listas')} de otro tipo sin importar.`,
   selectAll: 'Seleccionar todo',
   selectNone: 'No seleccionar nada',
-  movie: 'Película',
+  kinds: { movie: 'Película', game: 'Juego', book: 'Libro' },
+  becomes: 'pasa a',
   episodes: (n) => count(n, 'episodio', 'episodios'),
   known: (n) => `${n} ya en tu biblioteca`,
   seasons: 'Temporadas',
@@ -93,7 +94,7 @@ export const importsEs: typeof importsEn = {
   from: (titles) => `En tu lista: ${titles.join(', ')}`,
   doubtful: (n) => count(n, 'título por confirmar', 'títulos por confirmar'),
   doubtfulHint:
-    'Estos solo se han encontrado por su nombre, así que pueden ser otro título. Elige los que sean correctos.',
+    'Estos no se han podido emparejar con seguridad, así que pueden ser otro título. Elige los que sean correctos.',
   importSelected: (n) => `Importar ${count(n, 'seleccionado', 'seleccionados')}`,
   importing: (done, total) => `Importando, ${done} de ${total}`,
   importingHint: 'Deja esta página abierta hasta que termine.',
@@ -103,6 +104,11 @@ export const importsEs: typeof importsEn = {
     not_found: 'no está en TMDB',
     unavailable: 'no se ha podido leer ahora, vuelve a intentarlo más tarde',
     no_id: 'no tiene dirección de TMDB en el archivo',
+    no_data: 'el archivo no trae año (de un juego) o autor (de un libro) para saber cuál es',
+    no_match: 'no se ha encontrado',
+    no_provider: 'este servidor no tiene credenciales de IGDB para buscar juegos',
+    unsure_tracked:
+      'lo más parecido ya está en tu biblioteca, pero no es seguro que sea el mismo. Míralo a mano',
   },
   unplaced: (n) => count(n, 'episodio que se queda fuera', 'episodios que se quedan fuera'),
   unplacedHint:
@@ -131,6 +137,8 @@ export const importsEs: typeof importsEn = {
   },
   done: (titles, added) =>
     `Hecho: ${count(added, 'visionado añadido', 'visionados añadidos')} en ${count(titles, 'título', 'títulos')}.`,
+  doneTitles: (titles) => `Hecho: ${count(titles, 'título importado', 'títulos importados')}.`,
+  artwork: (left: number) => `Preparando carátulas, quedan ${left}`,
   skipped: (n) => `${count(n, 'título ya estaba', 'títulos ya estaban')} al día.`,
   rejected: (n) =>
     `${count(n, 'episodio rechazado', 'episodios rechazados')} porque TMDB ya no los tiene ahí.`,

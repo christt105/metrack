@@ -431,7 +431,24 @@ const app = buildApp({
   sync: syncServices,
   steam: steam.importer,
   steamAchievements: steam.achievements,
-  ...(tmdb ? { imports: createImportServices(tmdb, fetchForServer, repositories, logger) } : {}),
+  ...(tmdb
+    ? {
+        imports: createImportServices(
+          tmdb,
+          fetchForServer,
+          repositories,
+          {
+            images: imageStore,
+            openLibraryLanguage: config.openLibraryLanguage,
+            games:
+              igdb && igdbGames && gameArtwork
+                ? { client: igdb.client, adder: igdbGames, artwork: gameArtwork }
+                : undefined,
+          },
+          logger,
+        ),
+      }
+    : {}),
   syncQueues,
   connector,
   contentVersions,

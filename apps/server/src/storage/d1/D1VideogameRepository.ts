@@ -1,6 +1,10 @@
 import type { Videogame } from '@metrack/domain';
 import type { UserScope } from '../../users/UserScope.js';
-import { inheritParentStatement, shareParentStatements } from '../mapping/sharedParentSql.js';
+import {
+  inheritParentStatement,
+  linkDlcsStatement,
+  shareParentStatements,
+} from '../mapping/sharedParentSql.js';
 import { videogameTable } from '../mapping/videogameTable.js';
 import type { VideogameRepository } from '../repositories/VideogameRepository.js';
 import type { D1Database } from './D1Database.js';
@@ -57,6 +61,11 @@ export class D1VideogameRepository
         statement(this.db, sql, params),
       ),
     );
+  }
+
+  async linkDlcs(baseId: number, parentIgdbId: number): Promise<void> {
+    const { sql, params } = linkDlcsStatement(baseId, parentIgdbId, this.scope.userId());
+    await execute(this.db, sql, ...params);
   }
 
   async inheritParent(id: number): Promise<void> {

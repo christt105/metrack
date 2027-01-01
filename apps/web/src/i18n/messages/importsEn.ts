@@ -33,7 +33,7 @@ export const importsEn = {
   listy: {
     link: 'Import from Listy',
     title: 'Import from Listy',
-    hint: 'Choose the .listy files Listy exports to see what they would add: movies and series, not yet games or books. The files stay on this device and nothing is written until you import.',
+    hint: 'Choose the .listy files Listy exports to see what they would add: movies, series, games and books. The files stay on this device and nothing is written until you import.',
     export:
       'In Listy, export each list you want to bring, or everything at once in Settings > Your data > Export all data, choosing .listy. Locked lists are not exported. You can choose several files here at once.',
     choose: 'Exported lists (.listy)',
@@ -73,17 +73,18 @@ export const importsEn = {
     rows === 0
       ? 'There is nothing new to import.'
       : `${count(rows, 'title', 'titles')} to import, with ${count(added, 'viewing', 'viewings')}.`,
+  summaryTitles: (rows: number) => `${count(rows, 'title', 'titles')} to import.`,
   upToDate: (n: number) => `${count(n, 'title is', 'titles are')} already in your library.`,
   unwatched: (n: number) => `${count(n, 'title has', 'titles have')} nothing watched.`,
   favorites: (n: number) =>
     `${count(n, 'favourite', 'favourites')} not carried over: metrack has no favourites.`,
   deduced: (upTo: string) =>
     `Deduced from the series being marked as watched: every episode aired up to ${upTo}.`,
-  unsupportedLists: (n: number) =>
-    `${count(n, 'list', 'lists')} of games, books or another kind not imported.`,
+  unsupportedLists: (n: number) => `${count(n, 'list', 'lists')} of another kind not imported.`,
   selectAll: 'Select all',
   selectNone: 'Select none',
-  movie: 'Movie',
+  kinds: { movie: 'Movie', game: 'Game', book: 'Book' },
+  becomes: 'becomes',
   episodes: (n: number) => count(n, 'episode', 'episodes'),
   known: (n: number) => `${n} already in your library`,
   seasons: 'Seasons',
@@ -93,7 +94,7 @@ export const importsEn = {
   from: (titles: readonly string[]) => `In your list: ${titles.join(', ')}`,
   doubtful: (n: number) => `${count(n, 'title', 'titles')} to confirm`,
   doubtfulHint:
-    'These were only found by their name, so they may be another title. Choose the ones that are right.',
+    'These could not be matched with certainty, so they may be another title. Choose the ones that are right.',
   importSelected: (n: number) => `Import ${n} selected`,
   importing: (done: number, total: number) => `Importing, ${done} of ${total}`,
   importingHint: 'Keep this page open until it finishes.',
@@ -102,6 +103,11 @@ export const importsEn = {
     not_found: 'not found on TMDB',
     unavailable: 'could not be read now, try again later',
     no_id: 'it has no TMDB address in the file',
+    no_data: 'the file has no year (for a game) or author (for a book) to tell which one it is',
+    no_match: 'nothing was found',
+    no_provider: 'this server has no IGDB credentials to look games up',
+    unsure_tracked:
+      'the closest match is already in your library, but it may not be the same one. Check it by hand',
   } satisfies Record<UnmatchedTitle['reason'], string>,
   unplaced: (n: number) => `${count(n, 'episode', 'episodes')} left out`,
   unplacedHint:
@@ -125,6 +131,8 @@ export const importsEn = {
   } satisfies Record<LeftOutReason, string>,
   done: (titles: number, added: number) =>
     `Done: ${count(added, 'viewing', 'viewings')} added to ${count(titles, 'title', 'titles')}.`,
+  doneTitles: (titles: number) => `Done: ${count(titles, 'title', 'titles')} imported.`,
+  artwork: (left: number) => `Preparing covers, ${left} left`,
   skipped: (n: number) => `${count(n, 'title was', 'titles were')} already in place.`,
   rejected: (n: number) =>
     `${count(n, 'episode was', 'episodes were')} refused because TMDB no longer has them there.`,

@@ -52,7 +52,7 @@ describe('MalReportBuilder', () => {
     ]);
     const [film, joined, spread, doubtful] = report.rows;
     expect(film).toMatchObject({
-      movie: { status: 'completed', rating: 6 },
+      state: { status: 'completed', rating: 6 },
       item: { kind: 'movie', tmdbId: 700, tracking: { finishedOn: '2022-03-04' } },
     });
     expect(joined).toMatchObject({
@@ -77,7 +77,7 @@ describe('MalReportBuilder', () => {
   it('never sends a day for an episode', async () => {
     const { rows } = await build(fakeMalApi());
     const days = rows.flatMap(({ item }) =>
-      item.kind === 'movie'
+      item.kind !== 'series'
         ? []
         : item.seasons.flatMap(({ episodes }) => episodes.map(({ watchedOn }) => watchedOn)),
     );

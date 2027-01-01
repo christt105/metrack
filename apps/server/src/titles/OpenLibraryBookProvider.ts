@@ -1,4 +1,4 @@
-import type { EntityRef, SearchResult } from '@metrack/domain';
+import type { Book, EntityRef, SearchResult } from '@metrack/domain';
 import { ApiError } from '../api/ApiError.js';
 import type { ImageStore } from '../images/ImageStore.js';
 import { emptyBook } from '../media/emptyEntities.js';
@@ -108,6 +108,19 @@ export class OpenLibraryBookProvider implements TitleProvider {
   }
 
   async add(externalId: string): Promise<EntityRef> {
+    return this.addWith(externalId, {}, async (url) => this.download(url));
+  }
+
+  /** Like `add`, with the user's own fields written in the same step and the cover linked instead of copied. */
+  async addImported(externalId: string, entry: Partial<Book>): Promise<EntityRef> {
+    return this.addWith(externalId, entry, async (url) => url);
+  }
+
+  private async addWith(
+    externalId: string,
+    entry: Partial<Book>,
+    keep: (url: string | null) => Promise<string | null>,
+  ): Promise<EntityRef> {
     if (!WORK_ID.test(externalId)) {
       throw ApiError.badRequest('invalid_external_id', `Not a valid id: ${externalId}`);
     }
@@ -123,8 +136,8 @@ export class OpenLibraryBookProvider implements TitleProvider {
     const edition = editionOf(work);
 
     const cover =
-      (await this.download(openLibraryCoverUrl(edition?.cover_i, 'L'))) ??
-      (await this.download(openLibraryCoverUrl(work.cover_i, 'L')));
+      (await keep(openLibraryCoverUrl(edition?.cover_i, 'L'))) ??
+      (await keep(openLibraryCoverUrl(work.cover_i, 'L')));
 
     const created = await this.books.create({
       ...emptyBook(),
@@ -138,6 +151,7 @@ export class OpenLibraryBookProvider implements TitleProvider {
       overview: overviewOf(record),
       genres: genresOf(work),
       cover,
+      ...entry,
     });
     return { type: 'book', id: created.id };
   }

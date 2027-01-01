@@ -4,7 +4,9 @@ import { useApi } from '../../composables/useApi';
 import { useMessages } from '../../composables/useMessages';
 import type { BatchProgress } from '../../logic/BatchProgress';
 import { applyImportItems } from '../../logic/import/applyImportItems';
+import { prepareImportArtwork } from '../../logic/import/prepareImportArtwork';
 import type { ImportReport } from '../../logic/import/ImportReport';
+import type { ImportReportRow } from '../../logic/import/ImportReportRow';
 import type { ImportTally } from '../../logic/import/ImportTally';
 import ErrorNotice from '../ErrorNotice.vue';
 import ImportLeftOut from './ImportLeftOut.vue';
@@ -22,6 +24,7 @@ const selected = ref(new Set(sure.value.map((row) => row.key)));
 const progress = ref<BatchProgress | null>(null);
 const result = ref<ImportTally | null>(null);
 const error = ref<unknown>(null);
+const artworkLeft = ref<number | null>(null);
 
 const added = computed(() => sure.value.reduce((sum, row) => sum + row.added, 0));
 const notes = computed(() => {
@@ -37,6 +40,16 @@ const notes = computed(() => {
     ...(extras?.tags ? [messages.imports.mal.tags(extras.tags)] : []),
   ];
 });
+const isWork = ({ item }: ImportReportRow): boolean => item.kind === 'game' || item.kind === 'book';
+const summary = computed(() =>
+  added.value === 0 && sure.value.some(isWork)
+    ? messages.imports.summaryTitles(sure.value.length)
+    : messages.imports.summary(sure.value.length, added.value),
+);
+const done = (tally: ImportTally): string =>
+  tally.added === 0 && (tally.games || tally.books)
+    ? messages.imports.doneTitles(tally.titles)
+    : messages.imports.done(tally.titles, tally.added);
 const titleOf = (key: string): string =>
   props.report.rows.find((row) => row.key === key)?.title ?? key;
 
@@ -57,15 +70,23 @@ async function importSelected(): Promise<void> {
   progress.value = { done: 0, total: items.length };
   emit('busy', true);
   try {
-    result.value = await applyImportItems(
+    const written = await applyImportItems(
       items,
       (batch) => api.imports.apply(batch),
       (next) => (progress.value = next),
+    );
+    result.value = written;
+    progress.value = null;
+    await prepareImportArtwork(
+      written,
+      (request) => api.imports.artwork(request),
+      (left) => (artworkLeft.value = left),
     );
   } catch (cause) {
     error.value = cause;
   } finally {
     progress.value = null;
+    artworkLeft.value = null;
     emit('busy', false);
   }
 }
@@ -74,7 +95,10 @@ async function importSelected(): Promise<void> {
 <template>
   <div>
     <div v-if="result" class="notice" role="status" data-test="import-result">
-      <p>{{ messages.imports.done(result.titles, result.added) }}</p>
+      <p v-if="artworkLeft !== null" data-test="import-artwork">
+        {{ messages.imports.artwork(artworkLeft) }}
+      </p>
+      <p>{{ done(result) }}</p>
       <p v-if="result.skipped > 0">{{ messages.imports.skipped(result.skipped) }}</p>
       <p v-if="result.rejected > 0">{{ messages.imports.rejected(result.rejected) }}</p>
       <template v-if="result.failed.length > 0">
@@ -86,7 +110,7 @@ async function importSelected(): Promise<void> {
     </div>
     <template v-else>
       <p v-if="sure.length > 0 || doubtful.length === 0" data-test="import-summary">
-        {{ messages.imports.summary(sure.length, added) }}
+        {{ summary }}
       </p>
       <ul v-if="notes.length > 0" class="notes muted" data-test="import-notes">
         <li v-for="note in notes" :key="note">{{ note }}</li>

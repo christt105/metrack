@@ -5,8 +5,10 @@
  */
 export interface ImportOutcome {
   key: string;
+  /** The library entry written, for a game or book. */
+  entryId?: number;
   result: 'imported' | 'skipped' | 'failed' | 'deferred' | 'partial';
-  /** Viewings written: 1 for a movie, one per episode for a series. */
+  /** Viewings written: 1 for a movie, one per episode for a series, none for a game or book. */
   added: number;
   /** Set when a title was added or got a status, date or rating from the history, apart from its viewings. */
   changed?: true;

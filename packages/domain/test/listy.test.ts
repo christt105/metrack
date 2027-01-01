@@ -44,7 +44,7 @@ const episodes = (seasonNumber: number, count: number, first = 1): OrderedEpisod
   }));
 
 describe('parseListyExport', () => {
-  it('reads movies and series and counts the other lists', () => {
+  it('reads movies and series and counts the lists of other kinds', () => {
     const read = parseListyExport(
       file([
         { type: 'Movies', items: [item({ marked: true, dateDone: '3/4/26 21:00:00' })] },
@@ -64,8 +64,8 @@ describe('parseListyExport', () => {
             }),
           ],
         },
-        { type: 'Videogames', items: [] },
-        { type: 'Books', items: [] },
+        { type: 'Comics', items: [] },
+        { type: 'Podcasts', items: [] },
       ]),
       LATEST,
     );
@@ -84,6 +84,53 @@ describe('parseListyExport', () => {
       { position: 2, title: 'Season 1', watched: [true, false], completedOn: '2026-03-05' },
       { position: 3, title: null, watched: null, completedOn: null },
     ]);
+  });
+
+  it('reads games and books by their title, year and author', () => {
+    const read = parseListyExport(
+      file([
+        {
+          type: 'Videogames',
+          items: [
+            item({
+              title: 'Glass Garden',
+              marked: true,
+              dateDone: '3/4/26 21:00:00',
+              url: 'https://m.imdb.com/title/tt0000001/',
+              attributes: attributes({ DATE: '2019', RATING: '8.1' }),
+            }),
+            item({ title: 'Handmade', url: '', attributes: [] }),
+          ],
+        },
+        {
+          type: 'Books',
+          items: [
+            item({
+              title: 'Salt Road',
+              url: 'https://www.goodreads.com/book/show/12-salt-road',
+              attributes: attributes({ AUTHOR: 'Ada Reed', YEAR: '1999' }),
+            }),
+          ],
+        },
+      ]),
+      LATEST,
+    );
+    expect(read.unsupportedLists).toBe(0);
+    expect(read.games).toMatchObject([
+      {
+        title: 'Glass Garden',
+        sourceId: 'tt0000001',
+        year: 2019,
+        marked: true,
+        doneOn: '2026-04-03',
+      },
+      { title: 'Handmade', sourceId: null, year: null, marked: false },
+    ]);
+    expect(read.books).toMatchObject([
+      { title: 'Salt Road', sourceId: '12', year: 1999, author: 'Ada Reed' },
+    ]);
+    const merged = mergeListyExports([read, read]);
+    expect([merged.games.length, merged.books.length]).toEqual([2, 1]);
   });
 
   it.each([

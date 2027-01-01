@@ -16,7 +16,8 @@ const dates = computed(() =>
     : messages.imports.noDates,
 );
 const amount = computed(() => {
-  if (props.row.item.kind === 'movie') return messages.imports.movie;
+  const { kind } = props.row.item;
+  if (kind !== 'series') return messages.imports.kinds[kind];
   return props.row.added > 0 ? messages.imports.episodes(props.row.added) : null;
 });
 const ratingOf = (rating: number | null | undefined): string | null =>
@@ -24,7 +25,8 @@ const ratingOf = (rating: number | null | undefined): string | null =>
 const facts = computed(() =>
   [
     amount.value,
-    ratingOf(props.row.movie?.rating),
+    props.row.authors?.join(', ') || null,
+    ratingOf(props.row.state?.rating),
     dates.value,
     props.row.known > 0 ? messages.imports.known(props.row.known) : null,
   ]
@@ -55,7 +57,13 @@ const seasonFacts = (season: ImportSeasonPreview): string =>
         <span v-if="row.deducedUpTo" class="facts" data-test="import-deduced">
           {{ messages.imports.deduced(row.deducedUpTo) }}
         </span>
-        <StatusBadge v-if="row.movie" :status="row.movie.status" />
+        <span v-if="row.previous" class="change" data-test="import-change">
+          <StatusBadge :status="row.previous" />
+          <span aria-hidden="true">→</span>
+          <span class="visually-hidden">{{ messages.imports.becomes }}</span>
+          <StatusBadge v-if="row.state" :status="row.state.status" />
+        </span>
+        <StatusBadge v-else-if="row.state" :status="row.state.status" />
       </span>
     </label>
     <details v-if="row.seasons.length > 0">
@@ -106,6 +114,13 @@ input {
 .facts {
   display: block;
   font-size: var(--t-small);
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
 }
 
 details {

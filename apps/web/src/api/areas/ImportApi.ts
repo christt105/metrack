@@ -1,5 +1,7 @@
 import type {
   ImportApplyResponse,
+  ImportArtworkRequest,
+  ImportArtworkResponse,
   ImportEpisodesResponse,
   ImportItem,
   ImportRef,
@@ -7,6 +9,8 @@ import type {
   ImportSeriesResponse,
   ImportTitleMatch,
   ImportTitlesResponse,
+  ImportWorkMatch,
+  ImportWorkMatchRequest,
   SourceEpisodesResponse,
 } from '@metrack/domain';
 import type { HttpTransport } from '../HttpTransport';
@@ -60,6 +64,19 @@ export class ImportApi {
 
   tvmazeEpisodes(showId: number): Promise<SourceEpisodesResponse> {
     return this.transport.request('GET', `/import/tvmaze/${showId}/episodes`);
+  }
+
+  /** Finds a game or book by what a history says of it. */
+  matchWork({ kind, title, year, author }: ImportWorkMatchRequest): Promise<ImportWorkMatch> {
+    const query = new URLSearchParams({ kind, title });
+    if (year !== null) query.set('year', String(year));
+    if (author !== null) query.set('author', author);
+    return this.transport.request('GET', `/import/works?${query}`);
+  }
+
+  /** Copies some of the artwork an import left linked. */
+  artwork(request: ImportArtworkRequest): Promise<ImportArtworkResponse> {
+    return this.transport.request('POST', '/import/artwork', request);
   }
 
   apply(items: readonly ImportItem[]): Promise<ImportApplyResponse> {

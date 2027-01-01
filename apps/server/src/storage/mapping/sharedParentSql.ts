@@ -51,3 +51,17 @@ export function inheritParentStatement(id: number, userId: number): SqlStatement
     params: [userId, id],
   };
 }
+
+/** Links to the base game the user's unlinked entries that IGDB names as its DLC, or that everyone shares as one, in one statement. */
+export function linkDlcsStatement(
+  baseId: number,
+  parentIgdbId: number,
+  userId: number,
+): SqlStatement {
+  return {
+    sql: `UPDATE videogame_entry SET parent_id = ?
+      WHERE user_id = ? AND parent_id IS NULL AND videogame_id <> ?
+        AND videogame_id IN (SELECT id FROM videogame WHERE shared_parent_id = ? OR parent_igdb_id = ?)`,
+    params: [baseId, userId, baseId, baseId, parentIgdbId],
+  };
+}

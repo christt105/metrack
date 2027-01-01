@@ -1,10 +1,14 @@
 import type { ListyExport } from './ListyExport.js';
+import type { ListyWork } from './ListyWork.js';
 import { ListyFormatError } from './ListyFormatError.js';
 import type { ListySeason } from './ListySeason.js';
 import type { ListyTitle } from './ListyTitle.js';
 import { readListyDay } from './readListyDay.js';
 
 type Fields = Record<string, unknown>;
+
+const IMDB = /imdb\.com\/title\/(tt\d{5,10})/;
+const GOODREADS = /goodreads\.com\/book\/show\/(\d{1,12})/;
 
 const SEASON_KEY = /^SEASON_(TITLE|EPISODES|EPISODES_COMPLETION|COMPLETED_AT|YEAR)([1-9]\d{0,3})$/;
 
@@ -27,21 +31,55 @@ function textOf(value: unknown, path: string): string {
   return value.trim();
 }
 
+function attributesOf(value: unknown, path: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  for (const [index, raw] of listOf(value ?? [], path).entries()) {
+    const attribute = fieldsOf(raw, `${path}[${index}]`);
+    const key = textOf(attribute.key, `${path}[${index}].key`);
+    attributes.set(key, String(attribute.value ?? '').trim());
+  }
+  return attributes;
+}
+
+function markedOf(item: Fields, path: string): boolean {
+  if (item.marked !== undefined && typeof item.marked !== 'boolean') {
+    throw invalid(`${path}.marked`);
+  }
+  return item.marked === true;
+}
+
+function workOf(
+  item: Fields,
+  path: string,
+  address: RegExp,
+  yearKey: string,
+  attributes: Map<string, string>,
+  day: (value: unknown) => string | null,
+): ListyWork {
+  const url = typeof item.url === 'string' ? item.url : '';
+  const year = /^(1[89]|2[01])\d\d$/.exec(attributes.get(yearKey) ?? '')?.[0];
+  return {
+    title: textOf(item.title, `${path}.title`),
+    sourceId: address.exec(url)?.[1] ?? null,
+    year: year === undefined ? null : Number(year),
+    marked: markedOf(item, path),
+    doneOn: day(item.dateDone),
+    updatedOn: day(item.dateUpdated),
+  };
+}
+
 function titleOf(
   item: Fields,
   path: string,
   kind: 'movie' | 'tv',
   day: (value: unknown) => string | null,
 ): ListyTitle {
-  if (item.marked !== undefined && typeof item.marked !== 'boolean') {
-    throw invalid(`${path}.marked`);
-  }
   const url = typeof item.url === 'string' ? item.url : '';
   const id = new RegExp(`themoviedb\\.org/${kind}/([1-9]\\d{0,8})(?!\\d)`).exec(url)?.[1];
   return {
     title: textOf(item.title, `${path}.title`),
     tmdbId: id === undefined ? null : Number(id),
-    marked: item.marked === true,
+    marked: markedOf(item, path),
     doneOn: day(item.dateDone),
     updatedOn: day(item.dateUpdated),
   };
@@ -77,7 +115,7 @@ function seasonsOf(
 }
 
 /**
- * Reads the text of a `.listy` file: movies and series, with every other list only counted. Throws `ListyFormatError`
+ * Reads the text of a `.listy` file: movies, series, games and books, with every other list only counted. Throws `ListyFormatError`
  * when it is not a Listy export or a field metrack needs is malformed. A date that is missing or not a possible one,
  * or after `latest`, is no date.
  */
@@ -94,11 +132,17 @@ export function parseListyExport(text: string, latest: string): ListyExport {
   }
   const locale = typeof file.appLocale === 'string' ? file.appLocale : '';
   const day = (value: unknown): string | null => readListyDay(value, locale, latest);
-  const result: ListyExport = { movies: [], series: [], unsupportedLists: 0 };
+  const result: ListyExport = {
+    movies: [],
+    series: [],
+    games: [],
+    books: [],
+    unsupportedLists: 0,
+  };
   for (const [index, rawList] of file.lists.entries()) {
     const list = fieldsOf(rawList, `lists[${index}]`);
     const type = textOf(list.type, `lists[${index}].type`);
-    if (type !== 'Movies' && type !== 'TV Shows') {
+    if (!['Movies', 'TV Shows', 'Videogames', 'Books'].includes(type)) {
       result.unsupportedLists += 1;
       continue;
     }
@@ -108,6 +152,15 @@ export function parseListyExport(text: string, latest: string): ListyExport {
       const item = fieldsOf(rawItem, path);
       if (type === 'Movies') {
         result.movies.push(titleOf(item, path, 'movie', day));
+      } else if (type === 'Videogames') {
+        const attributes = attributesOf(item.attributes, `${path}.attributes`);
+        result.games.push(workOf(item, path, IMDB, 'DATE', attributes, day));
+      } else if (type === 'Books') {
+        const attributes = attributesOf(item.attributes, `${path}.attributes`);
+        result.books.push({
+          ...workOf(item, path, GOODREADS, 'YEAR', attributes, day),
+          author: attributes.get('AUTHOR') || null,
+        });
       } else {
         result.series.push({
           ...titleOf(item, path, 'tv', day),

@@ -34,7 +34,7 @@ const movie = (over: Partial<ListyExport['movies'][number]>) => ({
 
 const build = (file: Partial<ListyExport>) =>
   new ListyReportBuilder(new ImportLookup(fakeListyApi())).build(
-    { movies: [], series: [], unsupportedLists: 0, ...file },
+    { movies: [], series: [], games: [], books: [], unsupportedLists: 0, ...file },
     TODAY,
   );
 
@@ -48,7 +48,7 @@ describe('ListyReportBuilder', () => {
         movie({ tmdbId: 999, title: 'Gone' }),
       ],
     });
-    expect(report.rows.map((row) => [row.key, row.added, row.movie?.status])).toEqual([
+    expect(report.rows.map((row) => [row.key, row.added, row.state?.status])).toEqual([
       ['movie-900', 1, 'completed'],
       ['movie-901', 0, 'planned'],
     ]);
@@ -143,7 +143,7 @@ describe('ListyReportBuilder', () => {
       library: { seasons: [], recorded: [], skipped: [] },
     });
     const report = await new ListyReportBuilder(new ImportLookup(api)).build(
-      { movies: [], series: [show({})], unsupportedLists: 0 },
+      { movies: [], series: [show({})], games: [], books: [], unsupportedLists: 0 },
       TODAY,
     );
     expect(report.rows).toEqual([]);

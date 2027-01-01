@@ -115,6 +115,28 @@ export class IgdbGameProvider implements TitleProvider {
    * catalog first, to save a query: the caller has just classified it as new.
    */
   async addWithDeferredArtwork(externalId: string, entry: Partial<Videogame>): Promise<EntityRef> {
+    return this.defer(externalId, entry, ['PC']);
+  }
+
+  /**
+   * Like `addWithDeferredArtwork`, for a history that names the game and not where it was played: no platform, and the
+   * game is linked to its base game, or its DLC of the library to it, as when adding it by hand.
+   */
+  async addImported(externalId: string, entry: Partial<Videogame>): Promise<EntityRef> {
+    const ref = await this.defer(externalId, entry, []);
+    await this.games.inheritParent(ref.id);
+    const added = await this.games.get(ref.id);
+    if (added?.gameType === null && added.igdbId !== null) {
+      await this.games.linkDlcs(ref.id, added.igdbId);
+    }
+    return ref;
+  }
+
+  private async defer(
+    externalId: string,
+    entry: Partial<Videogame>,
+    platforms: string[],
+  ): Promise<EntityRef> {
     const igdbId = parseNumericId(externalId);
     const { game, steamAppId } = await this.load(igdbId);
     const steam = steamAppId ? steamArtwork(steamAppId) : null;
@@ -123,7 +145,7 @@ export class IgdbGameProvider implements TitleProvider {
       banner: linked(steam?.banner ?? igdbImageUrl(game.screenshots?.[0]?.url, 'screenshot_huge')),
       steamGridDbId: null,
       entry,
-      platforms: ['PC'],
+      platforms,
     });
     await this.artwork.markPending(ref.id);
     return ref;
