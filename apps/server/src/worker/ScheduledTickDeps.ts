@@ -3,7 +3,7 @@ import type { CommunityPushJob } from '../community/CommunityPushJob.js';
 import type { ConnectorSilenceWatch } from '../alerts/ConnectorSilenceWatch.js';
 import type { AccountDeletionService } from '../account/AccountDeletionService.js';
 import type { GameArtworkBackfill } from '../backfill/GameArtworkBackfill.js';
-import type { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
+import type { TitleDetailsBackfill } from '../backfill/TitleDetailsBackfill.js';
 import type { SteamAchievementsBacklog } from '../steam/SteamAchievementsBacklog.js';
 import type { SteamLibraryRefresh } from '../steam/SteamLibraryRefresh.js';
 import type { SeasonCatalogBackfill } from '../seasons/SeasonCatalogBackfill.js';
@@ -20,7 +20,7 @@ export interface ScheduledTickDeps {
   reviewReminders?: ReviewReminderJob;
   /** The fallback for the home connector, which normally sends these. */
   communityPush?: CommunityPushJob;
-  runtimes?: MovieRuntimeBackfill;
+  titleDetails?: TitleDetailsBackfill;
   artwork?: GameArtworkBackfill;
   steamRefresh?: SteamLibraryRefresh;
   steamBacklog?: SteamAchievementsBacklog;

@@ -5,8 +5,10 @@ import type { FieldKind } from '../logic/FieldSchema';
 import DatePicker from './DatePicker.vue';
 import PlatformPicker from './PlatformPicker.vue';
 import RatingPicker from './RatingPicker.vue';
+import { useMessages } from '../composables/useMessages';
 
 defineProps<{ id: string; kind: FieldKind; required?: boolean; disabled?: boolean }>();
+const messages = useMessages();
 const model = defineModel<DraftValue>({ required: true });
 
 const text = computed({
@@ -34,6 +36,11 @@ const checked = computed({
 
 <template>
   <input v-if="kind === 'boolean'" :id="id" v-model="checked" type="checkbox" />
+  <select v-else-if="kind === 'anime'" :id="id" v-model="text">
+    <option value="">{{ messages.edit.animeAutomatic }}</option>
+    <option value="yes">{{ messages.edit.animeYes }}</option>
+    <option value="no">{{ messages.edit.animeNo }}</option>
+  </select>
   <textarea v-else-if="kind === 'textarea'" :id="id" v-model="text" />
   <DatePicker
     v-else-if="kind === 'date'"

@@ -8,7 +8,8 @@ export type FieldKind =
   | 'rating'
   | 'list'
   | 'platforms'
-  | 'boolean';
+  | 'boolean'
+  | 'anime';
 
 export type FieldSection = 'ids' | 'metadata' | 'tracking' | 'notes';
 

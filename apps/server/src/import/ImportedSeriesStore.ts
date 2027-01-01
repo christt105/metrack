@@ -96,6 +96,7 @@ export class ImportedSeriesStore {
       tmdbId,
       title: details.name ?? `TMDB ${tmdbId}`,
       originalTitle: emptyToNull(details.original_name),
+      originalLanguage: emptyToNull(details.original_language),
       firstAirDate: emptyToNull(details.first_air_date),
       overview: clean(details.overview),
       episodeRuntime: seriesEpisodeRuntime(details.episode_run_time),

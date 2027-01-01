@@ -7,13 +7,6 @@ import { countNames } from './StatsCount.js';
 import { percentOf } from './renderStatBars.js';
 import { pieColor, renderStatsSplit } from './renderStatsSplit.js';
 
-function isAnime(entry: PublicEntry): boolean {
-  return (
-    entry.genres.some((genre) => ['anime', 'animation'].includes(genre.toLowerCase())) ||
-    entry.tags.some((tag) => tag.toLowerCase() === 'anime')
-  );
-}
-
 function isCinema(entry: PublicEntry): boolean {
   return entry.tags.some((tag) => ['cinema', 'cine'].includes(tag.toLowerCase()));
 }
@@ -73,7 +66,7 @@ export function renderVariableStats(messages: SiteMessages, finished: PublicEntr
       ),
     );
   }
-  const anime = finished.filter(isAnime).length;
+  const anime = finished.filter((entry) => entry.anime).length;
   if (anime > 0 && finished.length > 0) {
     sections.push(
       twoWay(

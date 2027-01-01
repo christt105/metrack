@@ -20,7 +20,7 @@ import {
 } from '../src/worker/ScheduledTick.js';
 import type { WorkerEnv } from '../src/worker/WorkerEnv.js';
 import type { ReviewReminderJob } from '../src/review-alerts/ReviewReminderJob.js';
-import type { MovieRuntimeBackfill } from '../src/backfill/MovieRuntimeBackfill.js';
+import type { TitleDetailsBackfill } from '../src/backfill/TitleDetailsBackfill.js';
 
 const HOUR_MS = 3_600_000;
 const DAY = '2026-11-20T';
@@ -160,12 +160,12 @@ describe('ScheduledTick', () => {
         order.push('runtimes');
         return 0;
       },
-    } as unknown as MovieRuntimeBackfill;
+    } as unknown as TitleDetailsBackfill;
     const tick = new ScheduledTick({
       accounts: service,
       connectorWatch: watch,
       reviewReminders,
-      runtimes,
+      titleDetails: runtimes,
       seasonCatalogs,
       logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
     });
@@ -235,9 +235,9 @@ describe('ScheduledTick', () => {
           return { processed, more: true };
         },
       } as unknown as CommunityPushJob,
-      runtimes: {
+      titleDetails: {
         runBatch: async () => (later.push('runtimes'), 0),
-      } as unknown as MovieRuntimeBackfill,
+      } as unknown as TitleDetailsBackfill,
       logger: { info: (m: string) => lines.push(m), error: (m: string) => lines.push(`E ${m}`) },
     });
     await tick.run(at(3));

@@ -22,6 +22,7 @@ function toDraftValue(schema: FieldSchema, value: unknown): DraftValue {
   if (schema.kind === 'list' || schema.kind === 'platforms')
     return Array.isArray(value) ? value.join(', ') : '';
   if (value === null || value === undefined) return '';
+  if (schema.kind === 'anime') return value === true ? 'yes' : 'no';
   return String(value);
 }
 
@@ -47,6 +48,8 @@ function fromDraftValue(schema: FieldSchema, value: DraftValue, messages: Messag
   if (schema.kind === 'boolean') return value === true;
   const text = String(value).trim();
   switch (schema.kind) {
+    case 'anime':
+      return text === '' ? null : text === 'yes';
     case 'list':
       return parseList(text);
     case 'platforms':

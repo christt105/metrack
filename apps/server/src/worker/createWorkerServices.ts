@@ -33,7 +33,7 @@ import { SeasonCatalogBackfill } from '../seasons/SeasonCatalogBackfill.js';
 import { createSeasonCatalogRefresh } from '../seasons/createSeasonCatalogRefresh.js';
 import { CatalogWatchRekeyer } from '../seasons/CatalogWatchRekeyer.js';
 import { SeasonCatalogFetcher } from '../seasons/SeasonCatalogFetcher.js';
-import { MovieRuntimeBackfill } from '../backfill/MovieRuntimeBackfill.js';
+import { TitleDetailsBackfill } from '../backfill/TitleDetailsBackfill.js';
 import { SeasonCacheJob } from '../seasons/SeasonCacheJob.js';
 import { UnusedOrderingsCleanup } from '../seasons/UnusedOrderingsCleanup.js';
 import { ScheduledTick } from './ScheduledTick.js';
@@ -249,7 +249,7 @@ export function createWorkerServices(
       reviewReminders: new ReviewReminderJob(repositories.reviewReminders, reviewAlerts),
       ...(communityPush ? { communityPush } : {}),
       ...(tmdb
-        ? { runtimes: new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger) }
+        ? { titleDetails: new TitleDetailsBackfill(repositories.titleDetails, tmdb, logger) }
         : {}),
       ...(gameArtwork ? { artwork: gameArtwork } : {}),
       ...(seasonCatalogs ? { seasonCatalogs } : {}),

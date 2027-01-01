@@ -47,3 +47,11 @@ export function trackingToRow(tracking: Tracking): RowValues {
     pending_review: tracking.pendingReview ? 1 : 0,
   };
 }
+
+export function flag(value: boolean | null): number | null {
+  return value === null ? null : value ? 1 : 0;
+}
+
+export function optionalFlag(value: unknown): boolean | null {
+  return value === null || value === undefined ? null : Number(value) === 1;
+}

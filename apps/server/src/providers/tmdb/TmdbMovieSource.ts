@@ -14,6 +14,7 @@ export class TmdbMovieSource implements MetadataSource<Movie> {
       fields: {
         title: r.title ?? movie.title,
         originalTitle: emptyToNull(r.original_title),
+        originalLanguage: emptyToNull(r.original_language),
         releaseDate: emptyToNull(r.release_date),
         overview: clean(r.overview),
         genres: mapGenres(r),

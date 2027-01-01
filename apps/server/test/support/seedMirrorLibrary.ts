@@ -26,6 +26,8 @@ export async function seedMirrorLibrary(sources: ExportSources): Promise<void> {
   const movie = {
     jellyfinId: null,
     originalTitle: null,
+    originalLanguage: null,
+    animeOverride: null,
     overview: null,
     genres: [],
     cast: [],
@@ -68,6 +70,8 @@ export async function seedMirrorLibrary(sources: ExportSources): Promise<void> {
     tmdbEpisodeGroup: null,
     jellyfinId: null,
     originalTitle: null,
+    originalLanguage: null,
+    animeOverride: null,
     overview: null,
     genres: [],
     cast: [],

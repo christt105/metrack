@@ -2,7 +2,15 @@ import type { Movie } from '@metrack/domain';
 import type { MediaTableSpec } from './MediaTableSpec.js';
 import type { Row } from './Row.js';
 import type { RowValues } from './RowValues.js';
-import { num, parseList, text, trackingFromRow, trackingToRow } from './rowMapping.js';
+import {
+  flag,
+  num,
+  optionalFlag,
+  parseList,
+  text,
+  trackingFromRow,
+  trackingToRow,
+} from './rowMapping.js';
 
 const ENTRY_COLUMNS = [
   'jellyfin_id',
@@ -10,6 +18,7 @@ const ENTRY_COLUMNS = [
   'note',
   'slug',
   'tags',
+  'anime_override',
   'status',
   'started_at',
   'finished_at',
@@ -25,6 +34,7 @@ function movieToRow(m: Omit<Movie, 'id'>): RowValues {
     jellyfin_id: m.jellyfinId,
     title: m.title,
     original_title: m.originalTitle,
+    original_language: m.originalLanguage,
     release_date: m.releaseDate,
     overview: m.overview,
     genres: JSON.stringify(m.genres),
@@ -37,6 +47,7 @@ function movieToRow(m: Omit<Movie, 'id'>): RowValues {
     banner: m.banner,
     slug: m.slug,
     tags: JSON.stringify(m.tags),
+    anime_override: flag(m.animeOverride),
     ...trackingToRow(m),
   };
 }
@@ -48,6 +59,7 @@ function movieFromRow(row: Row): Movie {
     jellyfinId: text(row.jellyfin_id),
     title: String(row.title),
     originalTitle: text(row.original_title),
+    originalLanguage: text(row.original_language),
     releaseDate: text(row.release_date),
     officialReleaseDate: text(row.official_date),
     spainReleaseDate: text(row.spain_date),
@@ -66,6 +78,7 @@ function movieFromRow(row: Row): Movie {
     banner: text(row.banner),
     slug: text(row.slug),
     tags: parseList(row.tags),
+    animeOverride: optionalFlag(row.anime_override),
     ...trackingFromRow(row),
   };
 }

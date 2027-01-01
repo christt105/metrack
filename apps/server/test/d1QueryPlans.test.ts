@@ -267,8 +267,8 @@ async function exercise(owner: Repositories, friend: Repositories): Promise<void
     airDate: '2027-01-01',
     name: null,
   });
-  await owner.movieRuntimes.listMissing(5);
-  await owner.movieRuntimes.set(1, 100);
+  await owner.titleDetails.listMissing(5);
+  await owner.titleDetails.set('movie', 1, { runtime: 100, originalLanguage: 'ja' });
   await owner.seasonFiller.replaceForOrdering(series.id, null, [
     { seasonId: season.id, slug: 'show', categories: { '1': 'filler' } },
   ]);
@@ -560,9 +560,14 @@ const ACCEPTED_SCANS: { sql: RegExp; scan: RegExp; why: string }[] = [
     why: 'the background catalog refresh picks the series due, one row per series, once per batch',
   },
   {
-    sql: /^SELECT id, tmdb_id FROM movie WHERE runtime IS NULL/,
-    scan: /^SCAN movie USING INDEX movie_runtime_missing/,
-    why: 'the runtime backfill walks the partial index of the movies still missing one',
+    sql: /^SELECT id, tmdb_id, runtime IS NULL AS runtime_missing FROM movie/,
+    scan: /^SCAN movie USING INDEX idx_movie_missing_details/,
+    why: 'the details backfill walks the partial index of the movies still missing one',
+  },
+  {
+    sql: /^SELECT id, tmdb_id FROM series WHERE tmdb_id IS NOT NULL AND original_language IS NULL/,
+    scan: /^SCAN series USING INDEX idx_series_missing_details/,
+    why: 'the details backfill walks the partial index of the series still missing one',
   },
   {
     sql: /^SELECT id, igdb_id, steam_appid, cover, banner FROM videogame WHERE artwork_pending = 1 ORDER BY id LIMIT \?$/,

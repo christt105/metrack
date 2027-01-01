@@ -276,7 +276,7 @@ describe('the artwork scheduler and the scheduled tick', () => {
     }).run(0);
     await new ScheduledTick({
       accounts: { eraseDue: async () => [] } as never,
-      runtimes: { runBatch: async () => 3 } as never,
+      titleDetails: { runBatch: async () => 3 } as never,
       artwork: backfill,
       logger: tickLogger,
     }).run(0);

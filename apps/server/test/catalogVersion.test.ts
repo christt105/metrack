@@ -143,8 +143,8 @@ describe.each(backends)('$name: catalog version', (backend) => {
 
   it('moves when the runtime backfill sets a running time', async () => {
     const movie = await owner.movies.create({ ...emptyMovie(), tmdbId: 7, title: 'Film' });
-    await expectBumps(1, () => owner.movieRuntimes.set(movie.id, 95));
-    await expectBumps(0, () => owner.movieRuntimes.set(movie.id, 95));
+    await expectBumps(1, () => owner.titleDetails.set('movie', movie.id, { runtime: 95 }));
+    await expectBumps(0, () => owner.titleDetails.set('movie', movie.id, { runtime: 95 }));
   });
 
   it('moves when deleting an image clears a reference to it', async () => {

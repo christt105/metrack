@@ -15,6 +15,7 @@ describe('TmdbMovieSource', () => {
         id: 603,
         title: 'Matrix',
         original_title: 'The Matrix',
+        original_language: 'en',
         release_date: '1999-03-31',
         overview: 'Line one\nline two',
         runtime: 136,
@@ -34,6 +35,7 @@ describe('TmdbMovieSource', () => {
       fields: {
         title: 'Matrix',
         originalTitle: 'The Matrix',
+        originalLanguage: 'en',
         releaseDate: '1999-03-31',
         overview: 'Line one line two',
         genres: ['Action'],

@@ -51,8 +51,8 @@ import { SeasonCatalogBackfill } from './seasons/SeasonCatalogBackfill.js';
 import { createSeasonCatalogRefresh } from './seasons/createSeasonCatalogRefresh.js';
 import { SeasonCatalogBackfillScheduler } from './seasons/SeasonCatalogBackfillScheduler.js';
 import { SeasonCatalogFetcher } from './seasons/SeasonCatalogFetcher.js';
-import { MovieRuntimeBackfill } from './backfill/MovieRuntimeBackfill.js';
-import { MovieRuntimeScheduler } from './backfill/MovieRuntimeScheduler.js';
+import { TitleDetailsBackfill } from './backfill/TitleDetailsBackfill.js';
+import { TitleDetailsScheduler } from './backfill/TitleDetailsScheduler.js';
 import { SeasonCacheJob } from './seasons/SeasonCacheJob.js';
 import { SeasonCacheScheduler } from './seasons/SeasonCacheScheduler.js';
 import { UnusedOrderingsCleanup } from './seasons/UnusedOrderingsCleanup.js';
@@ -331,9 +331,9 @@ const seasonCacheScheduler = new SeasonCacheScheduler(
   logger,
   new UnusedOrderingsCleanup(repositories.seasons, logger),
 );
-const runtimeScheduler = tmdb
-  ? new MovieRuntimeScheduler(
-      new MovieRuntimeBackfill(repositories.movieRuntimes, tmdb, logger),
+const titleDetailsScheduler = tmdb
+  ? new TitleDetailsScheduler(
+      new TitleDetailsBackfill(repositories.titleDetails, tmdb, logger),
       logger,
     )
   : undefined;
@@ -489,7 +489,7 @@ const shutdown = async (): Promise<void> => {
   accountScheduler.stop();
   clearInterval(activityCleanupTimer);
   seasonCacheScheduler.stop();
-  runtimeScheduler?.stop();
+  titleDetailsScheduler?.stop();
   seasonCatalogScheduler?.stop();
   gameArtworkScheduler?.stop();
   steamRefreshScheduler?.stop();
@@ -516,7 +516,7 @@ const pruneActivity = () => void pruneCommunityActivity(repositories.community, 
 pruneActivity();
 const activityCleanupTimer = setInterval(pruneActivity, 60 * 60 * 1000).unref();
 seasonCacheScheduler.start();
-runtimeScheduler?.start();
+titleDetailsScheduler?.start();
 seasonCatalogScheduler?.start();
 gameArtworkScheduler?.start();
 steamRefreshScheduler?.start();

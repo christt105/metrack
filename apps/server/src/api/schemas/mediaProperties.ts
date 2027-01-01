@@ -33,12 +33,15 @@ const timeSpentMinutes = {
   maximum: MAX_TIME_SPENT_MINUTES,
 };
 
+const animeOverride = { type: ['boolean', 'null'] };
+
 const common: Properties = { slug: nullableSlug, tags: stringList };
 
 /** Editable fields of each collection. Images are changed through the image routes. */
 export const MEDIA_PROPERTIES: Record<Collection, Properties> = {
   movies: {
     ...common,
+    animeOverride,
     ...tracking,
     tmdbId: nullableInteger,
     jellyfinId: nullableString,
@@ -54,6 +57,7 @@ export const MEDIA_PROPERTIES: Record<Collection, Properties> = {
   },
   series: {
     ...common,
+    animeOverride,
     tmdbId: nullableInteger,
     tvdbId: nullableInteger,
     jellyfinId: nullableString,

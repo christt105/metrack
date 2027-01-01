@@ -7,6 +7,8 @@ export interface Movie extends Tracking, Artwork {
   jellyfinId: string | null;
   title: string;
   originalTitle: string | null;
+  /** TMDB's ISO 639-1 code of the original language, `xx` for none; null before it is known. */
+  originalLanguage: string | null;
   releaseDate: string | null;
   /** Earliest theatrical release in any country, once a release check confirmed one. */
   officialReleaseDate?: string | null;
@@ -25,4 +27,6 @@ export interface Movie extends Tracking, Artwork {
   /** File name the item had in the vault. It keeps exported page addresses stable. */
   slug: string | null;
   tags: string[];
+  /** This user's answer to whether it is anime; null lets its data decide. */
+  animeOverride: boolean | null;
 }

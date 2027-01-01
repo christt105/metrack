@@ -1,6 +1,6 @@
 # Skip the filler
 
-On the page of an animated series (a genre of Animation, Animación or Anime), "Skip the filler" marks the filler episodes as skipped, so the seasons can complete without them. It uses the episode lists of [AnimeFillerList](https://www.animefillerlist.com), which has no API: metrack reads the show's page each time the preview is opened, and, when the owner or a trusted user confirms, keeps the category of each episode so the season lists can flag the filler ones.
+On the page of an anime series (see "Anime" in [api.md](api.md)), and of any animated series whose original language is not known yet and that the user has not answered for, "Skip the filler" marks the filler episodes as skipped, so the seasons can complete without them. It uses the episode lists of [AnimeFillerList](https://www.animefillerlist.com), which has no API: metrack reads the show's page each time the preview is opened, and, when the owner or a trusted user confirms, keeps the category of each episode so the season lists can flag the filler ones.
 
 ## How it works
 

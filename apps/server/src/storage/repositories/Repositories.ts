@@ -8,7 +8,7 @@ import type { BookRepository } from './BookRepository.js';
 import type { ImageRepository } from './ImageRepository.js';
 import type { InviteRepository } from './InviteRepository.js';
 import type { MetadataStateRepository } from './MetadataStateRepository.js';
-import type { MovieRuntimeRepository } from './MovieRuntimeRepository.js';
+import type { TitleDetailsRepository } from './TitleDetailsRepository.js';
 import type { MovieRepository } from './MovieRepository.js';
 import type { PushSubscriptionRepository } from './PushSubscriptionRepository.js';
 import type { ReviewReminderRepository } from './ReviewReminderRepository.js';
@@ -47,7 +47,7 @@ export interface Repositories {
   gameArtwork: GameArtworkRepository;
   steamLibrary: SteamLibraryRepository;
   timeEntries: TimeEntryRepository;
-  movieRuntimes: MovieRuntimeRepository;
+  titleDetails: TitleDetailsRepository;
   movieDates: MovieDateRepository;
   releaseDateAlerts: ReleaseDateAlertRepository;
   seasonEpisodes: SeasonEpisodesRepository;

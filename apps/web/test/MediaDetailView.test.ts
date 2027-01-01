@@ -23,6 +23,8 @@ const movie = {
   rewatches: [],
   pendingReview: false,
   tags: [],
+  originalLanguage: null,
+  animeOverride: null,
   cover: null,
   banner: null,
   editedFields: [],
@@ -123,6 +125,18 @@ describe('MediaDetailView', () => {
     const anime = await mountDetail('series', { ...series, genres: ['Drama', 'Animación'] });
     await flushPromises();
     expect(anime.wrapper.find('[data-test="filler-open"]').exists()).toBe(true);
+    const animation = { ...series, genres: ['Animation'] };
+    for (const [detail, offered] of [
+      [{ ...animation, originalLanguage: 'ja' }, true],
+      [{ ...animation, originalLanguage: 'en' }, false],
+      [{ ...animation, originalLanguage: 'zh', tags: ['anime'] }, true],
+      [{ ...animation, originalLanguage: 'ja', animeOverride: false }, false],
+      [{ ...series, animeOverride: true }, true],
+    ] as const) {
+      const shown = await mountDetail('series', detail);
+      await flushPromises();
+      expect(shown.wrapper.find('[data-test="filler-open"]').exists()).toBe(offered);
+    }
     const film = await mountDetail('movies', { ...movie, genres: ['Animation'] });
     await flushPromises();
     expect(film.wrapper.find('[data-test="filler-open"]').exists()).toBe(false);

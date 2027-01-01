@@ -86,6 +86,7 @@ async function seed(db: D1Database): Promise<void> {
           ...emptySeries(),
           tmdbId: 500 + s,
           title: `S${s}`,
+          originalLanguage: 'en',
         });
         const watched: Record<string, { startedAt: null; finishedAt: string }[]> = {};
         for (const number of [1, 2]) {
